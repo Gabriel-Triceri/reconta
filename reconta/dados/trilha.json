@@ -1,0 +1,42 @@
+{
+  "etapas": [
+    {
+      "nome": "Dono do domínio", "nivel": "passivo", "ferramentas": ["whois"],
+      "faz": "Descobre quem registrou o domínio, quando ele vence e quais servidores DNS usa.",
+      "anote": "Datas, servidores DNS e o contato para denúncias.",
+      "comando": "whois {dominio}", "exemplo": "whois example.com"
+    },
+    {
+      "nome": "DNS", "nivel": "leve", "ferramentas": ["dig", "host", "nslookup", "dnsrecon"],
+      "faz": "Descobre para quais IPs o domínio aponta e quem cuida do e-mail.",
+      "anote": "IPs, servidores de e-mail (MX) e textos como o SPF.",
+      "comando": "dnsrecon -d {dominio}", "exemplo": "dig example.com"
+    },
+    {
+      "nome": "Subdomínios", "nivel": "passivo", "ferramentas": ["subfinder", "theHarvester"],
+      "faz": "Procura outros nomes do mesmo domínio em fontes públicas.",
+      "anote": "Nomes que dão pistas, como vpn, dev e admin.",
+      "comando": "subfinder -d {dominio}", "exemplo": "subfinder -d example.com"
+    },
+    {
+      "nome": "Máquinas ligadas", "nivel": "ativo", "ferramentas": ["arp-scan"],
+      "faz": "Mostra quais máquinas da rede respondem.",
+      "anote": "O IP de cada máquina do laboratório.",
+      "comando": null, "exemplo": "nmap -sn 192.168.56.0/24"
+    },
+    {
+      "nome": "Portas", "nivel": "ativo", "ferramentas": ["nmap"],
+      "faz": "Mostra quais serviços a máquina oferece na rede.",
+      "anote": "As portas abertas e as que não responderam.",
+      "comando": "nmap {ip}", "exemplo": "nmap 192.168.56.101"
+    },
+    {
+      "nome": "Programas e versões", "nivel": "ativo", "ferramentas": ["whatweb", "wafw00f", "sslscan"],
+      "faz": "Descobre o programa e a versão por trás de cada porta aberta.",
+      "anote": "Nome e versão de cada programa, para consultar as falhas conhecidas.",
+      "comando": "nmap -sV {portas}{ip}", "exemplo": "nmap -sV 192.168.56.101"
+    }
+  ],
+  "autorizacao": "A partir desta etapa, o alvo recebe pacotes seus. Só continue em máquina sua ou com autorização por escrito.",
+  "fim": "Esta é a última etapa. Quando souber as versões de todas as portas, consulte as falhas conhecidas, veja como se defender e escreva o que descobriu."
+}

@@ -7,10 +7,12 @@ from pathlib import Path
 
 import comandos
 import manual
+import ritmo
 from comum import BASE, bloco, nome_oficial, redes_da_maquina
 
 OPCOES = BASE["opcoes"]
 SCRIPTS_FORA = {"vuln", "exploit", "brute", "dos", "intrusive", "fuzzer", "malware", "external", "all"}
+FORA_DO_ESCOPO = "Isso passa do reconhecimento"
 SO_PORTAS = {"-p", "-p-", "-F", "--top-ports", "-sV", "-sC", "-O", "-A", "--open"}
 TRACOS = dict.fromkeys(map(ord, "‐‑‒–−"), "-") | {ord("—"): "--"}
 LINHA_PORTA = re.compile(
@@ -110,12 +112,6 @@ def _ver_alvo(alvo, redes):
                 )
             )
         return parte, avisos
-    if rede.version == 4 and rede.prefixlen < 24:
-        avisos.append(
-            bloco(
-                "aviso", "Rede muito grande", "Pode demorar bastante. Comece por uma faixa menor, como /24."
-            )
-        )
     if rede.is_loopback:
         avisos.append(bloco("info", "Alvo: sua própria máquina", "É seguro para praticar."))
     elif rede.version == 4 and any(rede.num_addresses == 1 and i.ip == rede.network_address for i in redes):
@@ -126,11 +122,11 @@ def _ver_alvo(alvo, redes):
                 "Este IP é do seu Kali. Se queria outra máquina, confira o endereço.",
             )
         )
-    elif rede.version == 4 and any(i.network.overlaps(rede) for i in redes):
+    elif rede.version == 4 and rede.prefixlen >= 8 and any(i.network.overlaps(rede) for i in redes):
         avisos.append(
             bloco("info", "Alvo na mesma rede da VM", "Confirme que essa máquina é do seu laboratório.")
         )
-    elif rede.is_private:
+    elif rede.is_private and rede.prefixlen >= 8:
         minhas = ", ".join(str(i.network) for i in redes)
         avisos.append(
             bloco(
@@ -176,6 +172,7 @@ def explicar_comando(linha, redes=None):
             "blocos": [bloco("erro", "Aspas sem fechar", "Há uma aspa aberta que não foi fechada.")],
             "usadas": {},
             "alvo": None,
+            "leve": None,
         }
     # <alvo> é um exemplo comum em aulas; não confundir com redirecionamento
     juntos = []
@@ -190,21 +187,22 @@ def explicar_comando(linha, redes=None):
             toks, sobra = toks[:i], " ".join(toks[i:])
             break
     sudo = "sudo" in toks[:1]
-    while toks and not nome_oficial(Path(toks[0]).name):
-        toks.pop(0)
-    nome = nome_oficial(Path(toks[0]).name) if toks else "nmap"
-    toks = toks[1:]
+    inicio = next((i for i, t in enumerate(toks) if nome_oficial(Path(t).name)), None)
+    if inicio is None:
+        cabeca, nome, toks = ["nmap"], "nmap", []
+    else:
+        cabeca, nome, toks = toks[: inicio + 1], nome_oficial(Path(toks[inicio]).name), toks[inicio + 1 :]
     if nome != "nmap":
-        r = comandos.explicar_comando(nome, toks, sobra, lambda a: _ver_alvo(a, redes))
+        r = comandos.explicar_comando(nome, cabeca, toks, sobra, lambda a: _ver_alvo(a, redes))
         r["blocos"] = problemas + [b for b in r["blocos"] if not (problemas and b["tipo"] == "ok")]
         return r
     if sudo:
         partes.append(bloco("parte", "sudo", "Roda o comando como administrador."))
     partes.append(bloco("parte", "nmap", "Programa que descobre máquinas, portas e serviços na rede."))
 
-    usadas, alvos, avisos, i = {}, [], [], 0
+    usadas, alvos, avisos, itens, i = {}, [], [], [], 0
     while i < len(toks):
-        tok = toks[i]
+        tok, comeco = toks[i], i
         i += 1
         if not tok.startswith("-") or tok == "-":
             alvos.append(tok)
@@ -249,6 +247,7 @@ def explicar_comando(linha, redes=None):
             avisos += comandos.aviso_versao("nmap", nome)
             if op.get("erro"):
                 problemas.append(bloco("erro", f"Não use {nome}", op["erro"]))
+        itens.append(([n for n, _ in achadas], toks[comeco:i]))
     ajuda = any(OPCOES[o].get("ajuda") for o in usadas)
     for a in alvos:
         parte, av = _ver_alvo(a, redes)
@@ -281,7 +280,7 @@ def explicar_comando(linha, redes=None):
                 0,
                 bloco(
                     "aviso",
-                    "Isso passa do reconhecimento",
+                    FORA_DO_ESCOPO,
                     f'A categoria "{", ".join(sorted(fora))}" pode testar ou explorar falhas, ou atrapalhar'
                     " o serviço. Só com autorização que inclua isso.",
                 ),
@@ -298,6 +297,9 @@ def explicar_comando(linha, redes=None):
     if sobra:
         partes.append(bloco("parte", sobra, "Esta parte é do terminal, não do nmap. Ainda não explico."))
 
+    lentos, leve = ([], None) if ajuda else ritmo.avaliar_nmap(cabeca, usadas, itens, alvos)
+    leve = None if sobra else leve  # não descartar em silêncio o que vem depois de | ou >
+    avisos = lentos + avisos
     nivel = None if ajuda else ("leve" if "-sL" in usadas else "ativo")
     if not problemas and not ajuda:
         problemas = [comandos.tudo_certo(partes)]
@@ -306,6 +308,7 @@ def explicar_comando(linha, redes=None):
         "blocos": problemas + avisos + comandos.aviso_instalacao("nmap") + partes,
         "usadas": usadas,
         "alvo": alvos[0] if alvos else None,
+        "leve": leve,
     }
 
 

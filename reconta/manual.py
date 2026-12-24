@@ -14,20 +14,26 @@ AJUDA = {"-h", "--help", "-V", "--version", "-version", "-v"}
 _textos, _opcoes = {}, {}
 
 
+def caminho(nome):
+    """Onde o programa está, mesmo que /usr/sbin não esteja no PATH da pessoa. None se não existir."""
+    programa = FERRAMENTAS[nome]["ajuda"][0]
+    return shutil.which(programa) or shutil.which(programa, path="/usr/sbin:/sbin")
+
+
 def instalada(nome):
     """True se a ferramenta existe neste computador."""
-    return shutil.which(FERRAMENTAS[nome]["ajuda"][0]) is not None
+    return caminho(nome) is not None
 
 
 def texto(nome):
     """Texto da ajuda, ou '' se a ferramenta não estiver instalada ou não responder."""
     if nome not in _textos:
         saida = ""
-        caminho = shutil.which(FERRAMENTAS[nome]["ajuda"][0])
-        if caminho:
+        programa = caminho(nome)
+        if programa:
             try:
                 p = subprocess.run(
-                    [caminho, *FERRAMENTAS[nome]["ajuda"][1:]],
+                    [programa, *FERRAMENTAS[nome]["ajuda"][1:]],
                     capture_output=True,
                     text=True,
                     errors="replace",

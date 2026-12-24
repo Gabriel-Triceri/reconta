@@ -9,12 +9,15 @@ import re
 import nmap
 import resultados
 import sugestoes
+import trilha
 from comum import FERRAMENTAS, SEM_CORES, bloco, maior, nome_oficial
 from correcao import corrigir_comando
 from duvidas import responder_duvida
 
+NOMES = "|".join(sorted(FERRAMENTAS, key=len, reverse=True)).replace("theHarvester", "the[Hh]arvester")
+# "host" também é uma palavra comum: só vale como comando se vier uma opção, um nome com ponto ou um IP
 LINHA_CMD = re.compile(
-    r"^(?:.*?[$#]\s+)?((?:sudo\s+(?:-\S+\s+)*)?(?:/usr/bin/)?(nmap|whois|dig|subfinder|the[Hh]arvester|whatweb)(?:\s+(.*))?)$"
+    rf"^(?:.*?[$#]\s+)?((?:sudo\s+(?:-\S+\s+)*)?(?:/usr/s?bin/)?(?!host(?!\s+(?:-|\S*[.:]\S)))({NOMES})(?:\s+(.*))?)$"
 )
 
 
@@ -75,6 +78,8 @@ def explicar(texto, redes=None):
         "lacuna": False,
         "resumo": "",
         "corrigido": None,
+        "leve": None,
+        "trilha": None,
     }
     if not texto:
         return r
@@ -87,7 +92,8 @@ def explicar(texto, redes=None):
         elif linha and not re.match(r"^[┌└]", linha):
             trechos[-1][1].append(linha)
     trechos = [t for t in trechos if t[0] or t[1]][:4]
-    varios, usadas = len(trechos) > 1 or bool(trechos and trechos[0][0] and trechos[0][1]), {}
+    varios = len(trechos) > 1 or bool(trechos and trechos[0][0] and trechos[0][1])
+    usadas, alvo = {}, None
     for cmd, linhas in trechos:
         a = {"usadas": {}, "alvo": None}
         nome = None
@@ -100,9 +106,11 @@ def explicar(texto, redes=None):
             r["blocos"] += a["blocos"]
             if any(b["tipo"] == "erro" for b in a["blocos"]):
                 r["corrigido"] = corrigir_comando(cmd, redes) or r["corrigido"]
-            usadas = a["usadas"]
+            elif not linhas and not any(b["titulo"] == nmap.FORA_DO_ESCOPO for b in a["blocos"]):
+                r["leve"] = a["leve"]  # só faz sentido antes de rodar e se o comando estiver certo
+            usadas, alvo = a["usadas"], a["alvo"]
         if linhas:
-            nome = resultados.detectar(linhas) or nome
+            nome = resultados.escolher(nome, linhas)
             if nome == "nmap" or nome is None:
                 blocos, desc, versoes = nmap.explicar_resultado(linhas)
             else:
@@ -136,6 +144,9 @@ def explicar(texto, redes=None):
         r["lacuna"] = True
     if r["ferramenta"] and r["nivel"]:
         r["defesa"] = sugestoes.defesa(r["ferramenta"], usadas)
+        r["trilha"] = trilha.montar(
+            r["ferramenta"], usadas, alvo, "\n".join(trechos[-1][1]), r["blocos"], r["versoes"]
+        )
     r["proximos"] = r["proximos"][:3]
     r["resumo"] = resumir(r["blocos"]) if r["nivel"] else ""
     r["lacuna"] = (

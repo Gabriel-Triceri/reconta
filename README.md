@@ -1,14 +1,28 @@
-# Reconta, versão 0.4
+# Reconta, versão 0.5
 
-Um assistente que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**: `nmap`, `whois`, `dig`, `subfinder`, `theHarvester` e `whatweb`.
+Um assistente que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**.
 
 Ele informa e ensina. Não ataca, não explora falhas e não roda o comando que você selecionou.
 
+| Assunto | Ferramentas |
+|---|---|
+| Domínio e nomes | `whois`, `subfinder`, `theHarvester` |
+| DNS | `dig`, `host`, `nslookup`, `dnsrecon` |
+| Rede | `nmap`, `arp-scan` |
+| Sites | `whatweb`, `wafw00f`, `sslscan` |
+
 ## Instalar ou atualizar
 
-Feche o programa, se estiver aberto (botão direito, **Sair**). Depois, na pasta do projeto, rode:
-
+    git clone https://github.com/Gabriel-Triceri/reconta.git
+    cd reconta
     bash instalar.sh
+
+Já tem uma versão? Feche o programa (botão direito, **Sair**), entre na pasta do projeto e rode:
+
+    git pull
+    bash instalar.sh
+
+Até a versão 0.4, o nome era Robozinho. O instalador traz as suas preferências, a chave da IA e as anotações.
 
 Procure por **Reconta** no menu do Kali.
 
@@ -25,6 +39,8 @@ O que ele mostra:
 
 - **Resumo** em uma linha, no topo
 - **Explicação** de cada parte, com erros comuns e o **comando já corrigido**
+- **Aviso de comando pesado:** diz se ele pode demorar, chamar atenção ou errar, e mostra uma versão mais leve
+- **Trilha:** em qual das 6 etapas do reconhecimento você está e qual é a próxima
 - **Nível de contato:** verde (passivo), amarelo (leve) ou vermelho (ativo)
 - **O que fazer agora:** próximo comando com o alvo preenchido, para copiar
 - **Visão de defesa:** como aquilo aparece para o alvo e como se proteger
@@ -59,6 +75,27 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 - "Possivelmente afetado" não quer dizer vulnerável, e "nenhuma falha encontrada" não quer dizer seguro.
 - As respostas da IA podem ter erros.
 - Feito para a área de trabalho padrão do Kali (Xfce).
+
+## Organização do código
+
+| Arquivo em `reconta/` | O que faz |
+|---|---|
+| `reconta.py` | Abre o programa: ícone, menu e posição na tela |
+| `balao.py`, `painel_*.py`, `estilo.py` | Balão de resposta e aparência |
+| `motor.py` | Ponto de entrada da análise: recebe o texto e junta as respostas |
+| `nmap.py`, `comandos.py` | Explicam comandos: do nmap e das outras ferramentas |
+| `resultados.py`, `leitor_*.py` | Reconhecem e explicam resultados |
+| `correcao.py`, `ritmo.py`, `sugestoes.py`, `trilha.py`, `duvidas.py` | Comando corrigido, aviso de comando pesado, próximo comando, trilha e dúvidas |
+| `manual.py`, `falhas.py`, `ia.py`, `atalho.py`, `config.py` | Ajuda instalada, NVD e EPSS, IA, atalho e preferências |
+| `dados/*.json` | Todos os textos em português, separados do código |
+
+Rodar os testes:
+
+    python3 -m unittest discover -s testes
+
+Conferir o estilo, com o [Ruff](https://docs.astral.sh/ruff/) instalado:
+
+    ruff check . && ruff format --check .
 
 ## Sugerir melhorias
 

@@ -17,6 +17,7 @@
     }
   },
   "whois": {
+    "colado": true,
     "descricao": "Consulta quem registrou um domínio ou bloco de IPs.",
     "ajuda": ["whois", "--help"], "pacote": "whois", "base": "5.5", "nivel": "passivo", "alvo": "dominio", "exemplo": "whois example.com",
     "opcoes": {
@@ -35,11 +36,13 @@
     }
   },
   "dig": {
+    "colado": true,
+    "dns": true,
     "descricao": "Faz perguntas ao DNS, o sistema que liga nomes a endereços IP.",
     "ajuda": ["dig", "-h"], "pacote": "bind9-dnsutils", "base": "9.20", "nivel": "leve", "alvo": "dominio", "exemplo": "dig example.com", "fora_da_ajuda": ["+time"],
     "opcoes": {
       "-x": {"texto": "Consulta reversa: descobre o nome ligado a um IP.", "valor": "IP", "alvo": true},
-      "-t": {"texto": "Escolhe o tipo de registro.", "valor": "tipo"},
+      "-t": {"texto": "Escolhe o tipo de registro.", "valor": "tipo", "tipo_dns": true},
       "-f": {"texto": "Lê as perguntas de um arquivo.", "valor": "arquivo", "alvo": true},
       "-p": {"texto": "Escolhe a porta do servidor DNS.", "valor": "porta"},
       "-q": {"texto": "Indica o nome a consultar.", "valor": "nome", "alvo": true},
@@ -101,6 +104,7 @@
     }
   },
   "theHarvester": {
+    "colado": true,
     "descricao": "Reúne e-mails, nomes e subdomínios ligados a um domínio em fontes públicas.",
     "ajuda": ["theHarvester", "-h"], "pacote": "theharvester", "base": "4.11.1", "nivel": "passivo", "alvo": "opcao", "exemplo": "theHarvester -d example.com -b crtsh",
     "opcoes": {
@@ -156,6 +160,209 @@
     "defesa": {
       "aparece": "O site registra a visita. Por padrão, o programa se identifica como \"WhatWeb\" no access.log. Nos níveis 3 e 4, aparecem muitos pedidos seguidos.",
       "proteger": "Esconda o número da versão: no Apache, use \"ServerTokens Prod\"; no nginx, \"server_tokens off\". Isso não substitui as atualizações."
+    }
+  },
+  "host": {
+    "descricao": "Pergunta ao DNS de forma simples: troca nomes por IPs e IPs por nomes.",
+    "ajuda": ["host", "-h"],
+    "pacote": "bind9-host",
+    "base": "9.20",
+    "nivel": "leve",
+    "alvo": "dominio",
+    "dns": true,
+    "colado": true,
+    "exemplo": "host example.com",
+    "opcoes": {
+      "-t": {"texto": "Escolhe o tipo de registro.", "valor": "tipo", "tipo_dns": true},
+      "-a": {"texto": "Pede todos os registros, com detalhes. Muitos servidores respondem pouco."},
+      "-A": {"texto": "Como -a, mas sem os registros de assinatura."},
+      "-l": {"texto": "Pede a lista de todos os nomes do domínio, com uma transferência de zona.", "nivel": "ativo", "aviso": "Pede uma cópia do DNS inteiro. Faça só em domínio seu ou com autorização por escrito."},
+      "-C": {"texto": "Compara os dados de administração em todos os servidores do domínio."},
+      "-v": {"texto": "Mostra a resposta completa.", "apelidos": ["-d"]},
+      "-r": {"texto": "Pede que o servidor responda só o que já sabe."},
+      "-c": {"texto": "Escolhe a classe da consulta. Quase sempre é IN.", "valor": "classe"},
+      "-N": {"texto": "Define quantos pontos o nome precisa ter para ser tratado como completo.", "valor": "pontos"},
+      "-R": {"texto": "Define quantas vezes tentar de novo.", "valor": "vezes"},
+      "-W": {"texto": "Define quantos segundos esperar.", "valor": "segundos"},
+      "-w": {"texto": "Espera a resposta sem limite de tempo."},
+      "-p": {"texto": "Escolhe a porta do servidor DNS.", "valor": "porta"},
+      "-m": {"texto": "Liga mensagens internas, úteis só para quem desenvolve o programa.", "valor": "tipo"},
+      "-s": {"texto": "Para quando um servidor responde com falha."},
+      "-T": {"texto": "Usa TCP em vez de UDP."},
+      "-U": {"texto": "Usa UDP."},
+      "-4": {"texto": "Usa só IPv4 para falar com o servidor."},
+      "-6": {"texto": "Usa só IPv6 para falar com o servidor."},
+      "-V": {"texto": "Mostra a versão.", "ajuda": true}
+    },
+    "defesa": {
+      "aparece": "Sua pergunta normalmente vai para o seu servidor DNS. O dono do domínio vê, no máximo, a consulta desse servidor.",
+      "proteger": "Bloqueie a transferência de zona (AXFR) para desconhecidos e não publique no DNS nomes de sistemas internos."
+    }
+  },
+  "nslookup": {
+    "descricao": "Pergunta ao DNS o endereço de um nome. Também existe no Windows.",
+    "ajuda": ["nslookup", "-version"],
+    "pacote": "bind9-dnsutils",
+    "base": "9.20",
+    "nivel": "leve",
+    "alvo": "dominio",
+    "dns": true,
+    "exemplo": "nslookup example.com",
+    "opcoes": {
+      "-type": {"texto": "Escolhe o tipo de registro.", "valor": "tipo", "tipo_dns": true, "apelidos": ["-query", "-q", "-querytype", "-ty"]},
+      "-port": {"texto": "Escolhe a porta do servidor DNS.", "valor": "porta"},
+      "-timeout": {"texto": "Define quantos segundos esperar.", "valor": "segundos"},
+      "-retry": {"texto": "Define quantas vezes tentar de novo.", "valor": "vezes"},
+      "-debug": {"texto": "Mostra a resposta completa."},
+      "-vc": {"texto": "Usa TCP em vez de UDP."},
+      "-norecurse": {"texto": "Pede que o servidor responda só o que já sabe."},
+      "-class": {"texto": "Escolhe a classe da consulta. Quase sempre é IN.", "valor": "classe"},
+      "-version": {"texto": "Mostra a versão.", "ajuda": true}
+    },
+    "defesa": {
+      "aparece": "Sua pergunta normalmente vai para o seu servidor DNS. O dono do domínio vê, no máximo, a consulta desse servidor.",
+      "proteger": "Bloqueie a transferência de zona (AXFR) para desconhecidos e não publique no DNS nomes de sistemas internos."
+    }
+  },
+  "dnsrecon": {
+    "descricao": "Junta várias consultas de DNS de um domínio em um só comando.",
+    "ajuda": ["dnsrecon", "-h"],
+    "pacote": "dnsrecon",
+    "base": "1.7",
+    "nivel": "leve",
+    "alvo": "opcao",
+    "exemplo": "dnsrecon -d example.com",
+    "opcoes": {
+      "-d": {"texto": "Indica o domínio.", "valor": "domínio", "alvo": true, "apelidos": ["--domain"]},
+      "-iL": {"texto": "Lê os domínios de um arquivo.", "valor": "arquivo", "alvo": true, "apelidos": ["--input-list"]},
+      "-n": {"texto": "Escolhe em qual servidor DNS perguntar.", "valor": "servidor", "apelidos": ["--name_server"]},
+      "-r": {"texto": "Procura os nomes ligados a uma faixa de IPs.", "valor": "faixa", "alvo": true, "apelidos": ["--range"]},
+      "-D": {"texto": "Arquivo com os nomes a testar na força bruta.", "valor": "arquivo", "apelidos": ["--dictionary"]},
+      "-t": {"texto": "Escolhe o tipo de busca.", "valor": "tipo", "apelidos": ["--type"], "valores": {"std": "Padrão: os registros mais comuns.", "rvl": "Reversa: nomes de uma faixa de IPs.", "brt": "Força bruta: testa muitos nomes, um por um.", "srv": "Procura serviços publicados no DNS.", "axfr": "Pede uma cópia do DNS inteiro a cada servidor.", "crt": "Procura nomes em certificados públicos, no crt.sh.", "bing": "Procura nomes no Bing.", "yand": "Procura nomes no Yandex.", "snoop": "Testa o que o servidor DNS guardou na memória.", "tld": "Testa o nome com outros finais, como .net e .org.", "zonewalk": "Percorre a zona pelas assinaturas do DNSSEC.", "caa": "Mostra quem pode emitir certificados."}, "nivel_valor": {"brt": "ativo", "axfr": "ativo", "snoop": "ativo", "zonewalk": "ativo"}},
+      "-a": {"texto": "Tenta também a transferência de zona.", "nivel": "ativo", "aviso": "Pede uma cópia do DNS inteiro. Faça só em domínio seu ou com autorização por escrito."},
+      "-s": {"texto": "Procura também os nomes das faixas de IP citadas no SPF."},
+      "-k": {"texto": "Procura também nomes em certificados públicos, no crt.sh."},
+      "-b": {"texto": "Procura também no Bing."},
+      "-y": {"texto": "Procura também no Yandex."},
+      "-w": {"texto": "Usa o whois para achar faixas de IP e procura os nomes delas."},
+      "-z": {"texto": "Percorre a zona pelas assinaturas do DNSSEC.", "nivel": "ativo", "aviso": "Pode listar quase todos os nomes do domínio. Só com autorização."},
+      "-f": {"texto": "Ignora respostas do tipo curinga na força bruta."},
+      "--iw": {"texto": "Continua a força bruta mesmo com resposta curinga."},
+      "--threads": {"texto": "Define quantas consultas fazer ao mesmo tempo.", "valor": "quantidade"},
+      "--lifetime": {"texto": "Define quantos segundos esperar.", "valor": "segundos"},
+      "--tcp": {"texto": "Usa TCP em vez de UDP."},
+      "-c": {"texto": "Salva em CSV, que abre em planilhas.", "valor": "arquivo", "apelidos": ["--csv"]},
+      "-j": {"texto": "Salva em JSON, para outros programas lerem.", "valor": "arquivo", "apelidos": ["--json"]},
+      "-x": {"texto": "Salva em XML, para outros programas lerem.", "valor": "arquivo", "apelidos": ["--xml"]},
+      "--db": {"texto": "Salva em um banco SQLite.", "valor": "arquivo"},
+      "-v": {"texto": "Mostra mais detalhes.", "apelidos": ["--verbose"]},
+      "-V": {"texto": "Mostra a versão.", "ajuda": true, "apelidos": ["--version"]},
+      "-h": {"texto": "Mostra a ajuda.", "ajuda": true, "apelidos": ["--help"]}
+    },
+    "fora_da_ajuda": ["-iL", "-b", "-y"],
+    "defesa": {
+      "aparece": "O servidor DNS do domínio vê muitas perguntas seguidas do mesmo endereço. Força bruta e transferência de zona chamam bastante atenção.",
+      "proteger": "Bloqueie a transferência de zona (AXFR) para desconhecidos, não publique nomes de sistemas internos e acompanhe picos de perguntas ao DNS."
+    }
+  },
+  "arp-scan": {
+    "descricao": "Procura máquinas ligadas na rede local usando ARP.",
+    "ajuda": ["arp-scan", "--help"],
+    "pacote": "arp-scan",
+    "base": "1.10",
+    "nivel": "ativo",
+    "alvo": "rede",
+    "root": true,
+    "colado": true,
+    "exemplo": "sudo arp-scan 192.168.56.0/24",
+    "opcoes": {
+      "-l": {"texto": "Varre toda a rede da sua placa.", "alvo": true, "apelidos": ["--localnet"]},
+      "-I": {"texto": "Escolhe a placa de rede.", "valor": "placa", "apelidos": ["--interface"]},
+      "-f": {"texto": "Lê os alvos de um arquivo.", "valor": "arquivo", "alvo": true, "apelidos": ["--file"]},
+      "-r": {"texto": "Define quantas vezes tentar cada máquina.", "valor": "vezes", "apelidos": ["--retry"]},
+      "-t": {"texto": "Define quanto esperar por cada resposta, em milésimos de segundo.", "valor": "tempo", "apelidos": ["--timeout"]},
+      "-B": {"texto": "Limita a velocidade de envio.", "valor": "velocidade", "apelidos": ["--bandwidth"]},
+      "-q": {"texto": "Mostra só o IP e o endereço físico.", "apelidos": ["--quiet"]},
+      "-x": {"texto": "Esconde o cabeçalho e o rodapé.", "apelidos": ["--plain"]},
+      "-g": {"texto": "Esconde respostas repetidas.", "apelidos": ["--ignoredups"]},
+      "-D": {"texto": "Mostra o tempo de resposta.", "apelidos": ["--rtt"]},
+      "-v": {"texto": "Mostra mais detalhes.", "apelidos": ["--verbose"]},
+      "-V": {"texto": "Mostra a versão.", "ajuda": true, "apelidos": ["--version"]},
+      "-h": {"texto": "Mostra a ajuda.", "ajuda": true, "apelidos": ["--help"]}
+    },
+    "defesa": {
+      "aparece": "Envia uma pergunta ARP para cada endereço da rede. Sistemas de monitoramento percebem muitas perguntas seguidas vindas da mesma máquina.",
+      "proteger": "Separe a rede em partes, limite quem pode se conectar a ela e monitore varreduras ARP. Não dá para bloquear o ARP: a rede local depende dele."
+    }
+  },
+  "wafw00f": {
+    "descricao": "Descobre se um site tem um firewall de aplicação (WAF) na frente.",
+    "ajuda": ["wafw00f", "--help"],
+    "pacote": "wafw00f",
+    "base": "2.3",
+    "nivel": "ativo",
+    "alvo": "site",
+    "colado": true,
+    "exemplo": "wafw00f http://192.168.56.101",
+    "atencao": ["Envia pedidos parecidos com ataques", "Ele imita alguns ataques conhecidos só para ver se o site bloqueia. Não explora falhas, mas pode disparar alarmes. Use só com autorização."],
+    "opcoes": {
+      "-a": {"texto": "Procura todos os firewalls possíveis, sem parar no primeiro.", "apelidos": ["--findall"]},
+      "-r": {"texto": "Não segue redirecionamentos.", "apelidos": ["--noredirect"]},
+      "-t": {"texto": "Testa só um firewall específico.", "valor": "nome", "apelidos": ["--test"]},
+      "-o": {"texto": "Salva o resultado em arquivo.", "valor": "arquivo", "apelidos": ["--output"]},
+      "-f": {"texto": "Escolhe o formato do arquivo.", "valor": "csv, json ou text", "apelidos": ["--format"]},
+      "-i": {"texto": "Lê os sites de um arquivo.", "valor": "arquivo", "alvo": true, "apelidos": ["--input-file"]},
+      "-l": {"texto": "Lista os firewalls que ele reconhece.", "ajuda": true, "apelidos": ["--list"]},
+      "-p": {"texto": "Passa os pedidos por um intermediário (proxy).", "valor": "endereço", "apelidos": ["--proxy"]},
+      "-H": {"texto": "Usa cabeçalhos escritos em um arquivo.", "valor": "arquivo", "apelidos": ["--headers"]},
+      "-v": {"texto": "Mostra mais detalhes.", "apelidos": ["--verbose"]},
+      "-V": {"texto": "Mostra a versão.", "ajuda": true, "apelidos": ["--version"]},
+      "-h": {"texto": "Mostra a ajuda.", "ajuda": true, "apelidos": ["--help"]}
+    },
+    "defesa": {
+      "aparece": "O site recebe pedidos que imitam ataques, como tentativas de injeção de código. Um firewall de aplicação costuma registrar e bloquear.",
+      "proteger": "Mantenha as regras do WAF atualizadas e revise os alertas. O WAF é uma camada a mais: corrija também as falhas do próprio site."
+    }
+  },
+  "sslscan": {
+    "descricao": "Mostra os protocolos, as cifras e o certificado HTTPS de um servidor.",
+    "ajuda": ["sslscan", "--help"],
+    "pacote": "sslscan",
+    "base": "2.1",
+    "nivel": "ativo",
+    "alvo": "site",
+    "exemplo": "sslscan 192.168.56.101:443",
+    "opcoes": {
+      "--targets": {"texto": "Lê os servidores de um arquivo.", "valor": "arquivo", "alvo": true},
+      "--sni-name": {"texto": "Define o nome do site pedido ao servidor.", "valor": "nome"},
+      "--show-certificate": {"texto": "Mostra o certificado completo."},
+      "--no-check-certificate": {"texto": "Não avisa sobre certificado fraco."},
+      "--no-ciphersuites": {"texto": "Não testa as cifras. Fica mais rápido."},
+      "--no-cipher-details": {"texto": "Mostra menos detalhes das cifras."},
+      "--no-heartbleed": {"texto": "Não verifica a falha Heartbleed."},
+      "--no-renegotiation": {"texto": "Não verifica a renegociação."},
+      "--no-compression": {"texto": "Não verifica a compressão."},
+      "--no-fallback": {"texto": "Não verifica a proteção contra volta a versões antigas."},
+      "--no-groups": {"texto": "Não lista os grupos de troca de chave."},
+      "--tlsall": {"texto": "Testa todas as versões do TLS."},
+      "--ssl2": {"texto": "Testa só o SSLv2."},
+      "--ssl3": {"texto": "Testa só o SSLv3."},
+      "--tls10": {"texto": "Testa só o TLS 1.0."},
+      "--tls11": {"texto": "Testa só o TLS 1.1."},
+      "--tls12": {"texto": "Testa só o TLS 1.2."},
+      "--tls13": {"texto": "Testa só o TLS 1.3."},
+      "--timeout": {"texto": "Define quantos segundos esperar por resposta.", "valor": "segundos"},
+      "--sleep": {"texto": "Faz uma pausa entre as conexões.", "valor": "tempo"},
+      "--xml": {"texto": "Salva em XML, para outros programas lerem.", "valor": "arquivo"},
+      "--no-colour": {"texto": "Desliga as cores.", "apelidos": ["--no-color"]},
+      "--verbose": {"texto": "Mostra mais detalhes."},
+      "--version": {"texto": "Mostra a versão.", "ajuda": true},
+      "--help": {"texto": "Mostra a ajuda.", "ajuda": true}
+    },
+    "fora_da_ajuda": ["--no-colour"],
+    "defesa": {
+      "aparece": "O servidor recebe dezenas de conexões HTTPS seguidas, cada uma com uma cifra ou versão diferente.",
+      "proteger": "Deixe ligados só o TLS 1.2 e o 1.3, desligue cifras antigas, renove o certificado antes do vencimento e mantenha o OpenSSL atualizado."
     }
   },
   "_resultados": {

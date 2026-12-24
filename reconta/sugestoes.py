@@ -44,6 +44,8 @@ def proximos(nome, linhas, alvo=None):
                         f"whatweb {'https' if https else 'http'}://{ip}{fim}",
                         "leve",
                     )
+                    if https:
+                        poe("Ver o certificado e os protocolos HTTPS", f"sslscan {ip}:{porta}", "ativo")
             filtradas = re.findall(r"^(\d+)/tcp\s+filtered\b(.*)$", p, re.M)
             if (
                 filtradas
@@ -77,8 +79,23 @@ def proximos(nome, linhas, alvo=None):
             d = m.group(1).lower()
             poe("Ver os servidores de e-mail", f"dig MX {d}", "leve")
             poe("Procurar subdomínios", f"subfinder -d {d}", "passivo")
-    elif nome == "dig":
-        ips = re.findall(r"\sIN\s+A\s+([\d.]+)", t)
+    elif nome == "arp-scan":
+        for ip in re.findall(r"^((?:\d{1,3}\.){3}\d{1,3})\s+(?:[0-9a-f]{2}:){5}", t, re.M | re.I):
+            if _interno(ip):
+                poe(f"Ver as portas de {ip}", f"nmap {ip}", "ativo")
+    elif nome == "dnsrecon":
+        m = re.search(rf"(?:against: |for domain: )({HOST}?)(?:\.\.\.|\s|$)", t)
+        if m and re.search(r"\sNS \S+\.", t):  # sem servidor DNS, o domínio não existe
+            poe("Procurar subdomínios", f"subfinder -d {m.group(1)}", "passivo")
+    elif nome == "wafw00f":
+        m = re.search(r"The site (https?://\S+) is behind|Checking (https?://\S+)", t)
+        site = m and (m.group(1) or m.group(2))
+        if site and SEGURO.fullmatch(site) and "appears to be down" not in t:
+            poe("Ver as tecnologias do site", f"whatweb {site}", "leve")
+    elif nome in ("dig", "host", "nslookup"):
+        frases = rf"^({HOST}) has address |^Name:\s+({HOST})$"
+        nomes = nomes or [a or b for a, b in re.findall(frases, t, re.M)]
+        ips = re.findall(r"(?:\sIN\s+A\s+| has address |^Address:\s+)([\d.]+)$", t, re.M)
         if ips and _interno(ips[0]) is False:
             poe("Ver de quem é este IP", f"whois {ips[0]}", "passivo")
         if nomes and "NXDOMAIN" not in t:

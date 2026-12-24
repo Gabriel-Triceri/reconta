@@ -4,6 +4,7 @@ import ipaddress
 import re
 
 import manual
+import ritmo
 from comum import FERRAMENTAS, bloco, maior
 
 EXEMPLO = re.compile(r"[<>\[\]{}]|^(ip|alvo|target|dominio|domínio|domain|site)$", re.I)
@@ -80,26 +81,33 @@ def achar(ops, tok, colado):
     return None
 
 
-def explicar_comando(nome, toks, sobra, ver_ip):
-    """ver_ip(alvo) devolve (parte, avisos) para endereços IP, usando a rede da VM."""
+def explicar_comando(nome, cabeca, toks, sobra, ver_ip):
+    """Explica um comando. cabeca é o que vem antes das opções, como ["sudo", "arp-scan"].
+
+    ver_ip(alvo) devolve (parte, avisos) para endereços IP, usando a rede da VM.
+    """
     f = FERRAMENTAS[nome]
     ops, problemas, avisos, partes = f["opcoes"], [], [], [bloco("parte", nome, f["descricao"])]
-    nivel, alvos, usadas, i = f["nivel"], [], {}, 0
+    nivel, alvos, usadas, itens, i = f["nivel"], [], {}, [], 0
+    tipos = FERRAMENTAS["dig"]["tipos"]
     while i < len(toks):
-        tok = toks[i]
+        tok, comeco = toks[i], i
         i += 1
         if nome == "dig" and tok.startswith("@"):
             partes.append(bloco("parte", tok, "Pergunta direto a este servidor DNS, em vez do seu."))
             continue
-        if nome == "dig" and tok.upper() in f["tipos"]:
+        if nome == "dig" and tok.upper() in tipos:
             tipo = tok.upper()
-            partes.append(bloco("parte", tok, f["tipos"][tipo]))
+            partes.append(bloco("parte", tok, tipos[tipo]))
             usadas["tipo"] = tipo
             continue
         if not (re.match(r"-\S", tok) or (nome == "dig" and tok.startswith("+"))):
-            alvos.append(tok)
+            if f.get("dns") and nome != "dig" and alvos:
+                partes.append(bloco("parte", tok, "Pergunta a este servidor DNS, em vez do seu."))
+            else:
+                alvos.append(tok)
             continue
-        achada = achar(ops, tok, f.get("colado") or nome in ("whois", "theHarvester", "dig"))
+        achada = achar(ops, tok, f.get("colado"))
         if not achada:
             b = opcao_desconhecida(nome, tok)
             if b.get("desconhecida"):
@@ -138,16 +146,19 @@ def explicar_comando(nome, toks, sobra, ver_ip):
             )
         )
         usadas[op] = valor
+        itens.append(([op], toks[comeco:i]))
         nivel = maior(nivel, o.get("nivel"))
         nivel = maior(nivel, o.get("nivel_valor", {}).get(valor))
         if o.get("aviso"):
             avisos.append(bloco("aviso", f"Atenção com {tok}", o["aviso"]))
         avisos += aviso_versao(nome, op, o.get("apelidos", ()))
-        if op == "-t" and nome == "dig" and valor:
+        if o.get("tipo_dns") and valor:
             usadas["tipo"] = valor.upper()
-            partes[-1]["texto"] += " " + f["tipos"].get(valor.upper(), "")
-        if o.get("alvo") and valor and o["valor"] != "arquivo":
+            partes[-1]["texto"] += " " + tipos.get(valor.upper(), "")
+        if o.get("alvo") and valor and o["valor"] not in ("arquivo", "faixa"):
             alvos.append(("opcao", valor))
+    if f.get("atencao"):
+        avisos.insert(0, bloco("aviso", *f["atencao"]))
     if usadas.get("tipo") == "AXFR":
         nivel = "ativo"
         avisos.insert(
@@ -180,7 +191,15 @@ def explicar_comando(nome, toks, sobra, ver_ip):
         for x in av:
             (problemas if x["tipo"] == "erro" else avisos).append(x)
     if not ajuda and not achou_alvo:
-        if nome == "dig":
+        if nome == "nslookup":
+            avisos.append(
+                bloco(
+                    "info",
+                    "Modo interativo",
+                    "Sem um nome, o nslookup fica esperando perguntas. Para sair, digite exit.",
+                )
+            )
+        elif nome == "dig":
             avisos.append(
                 bloco("info", "Sem nome para consultar", "Assim o dig só lista os servidores raiz do DNS.")
             )
@@ -192,21 +211,40 @@ def explicar_comando(nome, toks, sobra, ver_ip):
         )
     if sobra:
         partes.append(bloco("parte", sobra, f"Esta parte é do terminal, não do {nome}. Ainda não explico."))
+    if f.get("root") and not ajuda and "sudo" not in cabeca:
+        avisos.append(
+            bloco(
+                "info",
+                "Precisa de administrador",
+                f"O {nome} envia pacotes especiais. Rode com sudo no começo.",
+            )
+        )
+    leve = None
     if ajuda:
-        nivel = None
-    elif not problemas:
+        nivel, avisos = None, [a for a in avisos if a["tipo"] != "aviso"]
+    else:
+        lentos, leve = ritmo.avaliar_outra(
+            nome, cabeca, usadas, itens, [a for a in alvos if isinstance(a, str)]
+        )
+        avisos = lentos + avisos
+        leve = None if sobra else leve  # não descartar em silêncio o que vem depois de | ou >
+    if not ajuda and not problemas:
         problemas = [tudo_certo(partes)]
     return {
         "nivel": nivel,
         "blocos": problemas + avisos + aviso_instalacao(nome) + partes,
         "usadas": usadas,
+        "leve": leve,
         "alvo": next((a if isinstance(a, str) else a[1] for a in alvos), None),
     }
 
 
 def _ver_alvo(nome, alvo, nivel, ver_ip):
     """Confere o alvo e devolve (parte, avisos)."""
-    site = nome == "whatweb"
+    f = FERRAMENTAS[nome]
+    if f["alvo"] == "rede":
+        return ver_ip(alvo.split("-")[0])
+    site = f["alvo"] == "site"
     parte = bloco("parte", alvo, "O site a analisar." if site else "O que você quer consultar.")
     if EXEMPLO.search(alvo):
         return parte, [bloco("erro", "Troque pelo alvo de verdade", f'"{alvo}" é só um exemplo.')]
@@ -216,7 +254,7 @@ def _ver_alvo(nome, alvo, nivel, ver_ip):
     so_host = re.sub(r":\d+$", "", host)
     ip = re.fullmatch(r"[\d.]+(?:/\d+)?", alvo if re.fullmatch(r"[\d./]+", alvo) else so_host)
     if ip:
-        if nome in ("subfinder", "theHarvester"):
+        if f["alvo"] == "opcao":
             return parte, [
                 bloco("erro", "Aqui vai um domínio, não um IP", f"Exemplo: {FERRAMENTAS[nome]['exemplo']}")
             ]
@@ -245,6 +283,8 @@ def _ver_alvo(nome, alvo, nivel, ver_ip):
             )
         return parte, []
     if site:
+        if so_host == "localhost":
+            return parte, []
         if nivel == "ativo":
             return parte, [
                 bloco(
@@ -262,7 +302,7 @@ def _ver_alvo(nome, alvo, nivel, ver_ip):
         ]
     if nome == "whois" and alvo.lower().startswith("www."):
         return parte, [bloco("info", "Tire o www", f"O registro é do domínio principal: {alvo[4:]}")]
-    if nome != "dig" and "." not in alvo and nome != "theHarvester":
+    if not f.get("dns") and "." not in alvo and nome != "theHarvester":
         return parte, (
             [bloco("erro", "Domínio incompleto", "Faltou o final, como .com ou .com.br.")]
             if not re.match(r"(?i)as\d+$", alvo)

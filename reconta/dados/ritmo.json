@@ -1,0 +1,33 @@
+{
+  "motivos": {
+    "rede_grande": {"tipo": "demora", "texto": "A rede tem {enderecos} endereços."},
+    "rede_portas": {"tipo": "demora", "texto": "São {enderecos} endereços, com {portas} portas em cada máquina ligada. Descubra antes quais estão ligadas."},
+    "todas_portas": {"tipo": "demora", "texto": "São {portas} portas. O nmap comum olha 1.000."},
+    "udp": {"tipo": "demora", "texto": "Portas UDP são lentas: muitos alvos limitam as respostas. São {portas} portas para testar."},
+    "ritmo_lento": {"tipo": "demora", "texto": "Com -T{valor}, o nmap espera bastante entre um teste e outro. A varredura pode levar horas ou até dias."},
+    "completo": {"tipo": "barulho", "texto": "-A junta vários testes e aparece bastante nos registros do alvo."},
+    "muitas_portas": {"tipo": "barulho", "texto": "Testar tantas portas é fácil de notar."},
+    "ritmo_rapido": {"tipo": "precisao", "texto": "Com -T5, o nmap espera pouco e pode perder portas abertas."},
+    "taxa_minima": {"tipo": "precisao", "texto": "--min-rate {valor} força a velocidade. Pode perder portas ou sobrecarregar a rede."}
+  },
+  "titulos": {
+    "demora": "demorar",
+    "barulho": "chamar atenção",
+    "precisao": "errar resultados"
+  },
+  "outras": {
+    "subfinder": [
+      {"opcao": "-all", "tipo": "demora", "texto": "Consulta todas as fontes, uma a uma.", "troca": [], "mudanca": "Só as fontes padrão"}
+    ],
+    "theHarvester": [
+      {"opcao": "-b", "valor": "all", "tipo": "demora", "texto": "Consulta dezenas de fontes, e várias precisam de chave.", "troca": ["-b", "crtsh"], "mudanca": "Uma fonte só, que não precisa de chave"}
+    ],
+    "whatweb": [
+      {"opcao": "-a", "valor": "4", "tipo": "barulho", "texto": "Faz muitos pedidos ao site.", "troca": ["-a", "1"], "mudanca": "Intensidade normal, com um pedido"}
+    ],
+    "dnsrecon": [
+      {"opcao": "-t", "valor": "brt", "tipo": "demora", "texto": "Testa um nome por vez da lista inteira. O servidor DNS percebe.", "troca": ["-t", "crt"], "mudanca": "Busca em certificados públicos, sem força bruta"},
+      {"opcao": "-t", "valor": "tld", "tipo": "demora", "texto": "Testa mais de mil finais de domínio.", "troca": ["-t", "std"], "mudanca": "Busca padrão"}
+    ]
+  }
+}

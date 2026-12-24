@@ -18,7 +18,8 @@ def responder_duvida(texto):
     blocos = []
     simples = _simples(t)
     palavras = set(re.findall(r"[\w|]+", simples))
-    citada = next((n for n in FERRAMENTAS if n.lower() in palavras), None)
+    citadas = [n for n in FERRAMENTAS if n.lower() in palavras or n.lower() in simples.split()]
+    citada = next((n for n in citadas if n != "host"), citadas[0] if citadas else None)
     for tok in re.findall(r"(?<!\S)(?:--?|\+)[A-Za-z][\w-]*", t.translate(nmap.TRACOS)):
         if citada and citada != "nmap":
             ops = FERRAMENTAS[citada]["opcoes"]
@@ -45,9 +46,6 @@ def responder_duvida(texto):
             )
     if blocos:
         return blocos
-    if citada and len(palavras) <= 6:
-        f = FERRAMENTAS[citada]
-        return [bloco("sugestao", citada, f["descricao"] + " Exemplo:", comando=f["exemplo"])]
     if re.search(r"seems down|parece desligado|host.*(desligado|down)", simples):
         m = BASE["mensagens"][0]
         return [
@@ -57,6 +55,9 @@ def responder_duvida(texto):
                 f"{m['significa']}\nAtenção: {m['atencao']}\nPróximo passo: {m['passo']}",
             )
         ]
+    if citada and len(palavras) <= 6:
+        f = FERRAMENTAS[citada]
+        return [bloco("sugestao", citada, f["descricao"] + " Exemplo:", comando=f["exemplo"])]
     notas = []
     for d in BASE["duvidas"]:
         nota = (

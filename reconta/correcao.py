@@ -35,7 +35,7 @@ def corrigir_comando(linha, redes=None):
             if len(iguais) == 1:
                 args[n] = iguais[0]
                 mudancas.append(f"{t} virou {iguais[0]}")
-        elif "://" in t and nome != "whatweb":
+        elif "://" in t and FERRAMENTAS[nome].get("alvo") != "site":
             args[n] = re.sub(r"^\w+://", "", t).split("/")[0]
             mudancas.append("tirei o http://")
     if nome == "nmap":
@@ -44,7 +44,7 @@ def corrigir_comando(linha, redes=None):
             if base in args and nomes & nmap.SO_PORTAS:
                 args.remove(base)
                 mudancas.append(f"tirei {base} para ver as portas")
-    if nome in ("subfinder", "theHarvester"):
+    if FERRAMENTAS[nome].get("alvo") == "opcao":
         solto = [
             b["titulo"].split('"')[1]
             for b in nmap.explicar_comando(shlex.join(cabeca + args), redes)["blocos"]
@@ -57,7 +57,7 @@ def corrigir_comando(linha, redes=None):
         return None
     novo = shlex.join(cabeca + args)
     blocos = nmap.explicar_comando(novo, redes)["blocos"]
-    if any(b["tipo"] == "erro" or b["titulo"] == "Isso passa do reconhecimento" for b in blocos):
+    if any(b["tipo"] == "erro" or b["titulo"] == nmap.FORA_DO_ESCOPO for b in blocos):
         return None
     texto = ", ".join(mudancas)
     return {"comando": novo, "mudancas": texto[0].upper() + texto[1:] + "."}

@@ -10,17 +10,19 @@ from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 import atalho  # noqa: E402
 import ia  # noqa: E402
+from comum import FERRAMENTAS  # noqa: E402
 from estilo import bola, botao, classes, pilha, rotulo  # noqa: E402
 from motor import explicar  # noqa: E402
 from painel_falhas import PainelFalhas  # noqa: E402
 from painel_ia import PainelIA  # noqa: E402
+from painel_trilha import PainelTrilha  # noqa: E402
 
 NOMES = {None: "Pronto para ajudar", "passivo": "Passivo", "leve": "Contato leve", "ativo": "Ativo"}
 AVISOS = {"ativo": "Só em alvo seu ou com autorização por escrito."}
 LARG, MARGEM = 348, 15
 
 
-class Balao(PainelIA, PainelFalhas, Gtk.Window):
+class Balao(PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
     """Janela de resposta, presa ao ícone flutuante."""
 
     def __init__(self, icone):
@@ -240,11 +242,12 @@ class Balao(PainelIA, PainelFalhas, Gtk.Window):
         self.por(rotulo(dica))
         self.por(
             rotulo(
-                'Ou escreva acima um comando ou uma dúvida, como "o que é filtered". Eu entendo nmap, whois,'
-                " dig, subfinder, theHarvester e whatweb.",
+                'Ou escreva acima um comando ou uma dúvida, como "o que é filtered". Eu entendo nmap, dig,'
+                f" whois, whatweb e mais {len(FERRAMENTAS) - 4} ferramentas de reconhecimento.",
                 "suave",
             )
         )
+        self.por(botao("Ver a trilha do reconhecimento", lambda *_: self.trilha_inteira()))
         self.mostrar_campo(True)
 
     def analisar(self):
@@ -300,6 +303,8 @@ class Balao(PainelIA, PainelFalhas, Gtk.Window):
             self.comando(
                 self.caixa("Comando corrigido", r["corrigido"]["mudancas"], "ok"), r["corrigido"]["comando"]
             )
+        if r["leve"]:
+            self.comando(self.caixa("Versão mais leve", r["leve"]["mudancas"], "ok"), r["leve"]["comando"])
         for b in r["blocos"]:  # sugestões de comando: dúvidas e instalação
             if b.get("comando"):
                 self.comando(self.caixa(b["titulo"], b["texto"]), b["comando"])
@@ -309,6 +314,9 @@ class Balao(PainelIA, PainelFalhas, Gtk.Window):
         outras = r["proximos"][1:]
         if outras:
             self.abre("Outras sugestões", lambda d: [self.passo(p, d) for p in outras], str(len(outras)), g)
+
+        if r["trilha"]:
+            self.linha_trilha(r["trilha"], g)
 
         portas = [b for b in tipo("porta") if "/" in b["titulo"]]
         partes = tipo("parte")
