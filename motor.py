@@ -236,6 +236,51 @@ def explicar_comando(linha, redes=None):
     return {"nivel": nivel, "blocos": problemas + avisos + fer.aviso_instalacao("nmap") + partes, "usadas": usadas, "alvo": alvos[0] if alvos else None}
 
 
+def corrigir_comando(linha, redes=None):
+    """Conserta erros comuns. Só devolve {comando, mudancas} se o resultado não tiver nenhum erro."""
+    limpa = linha.translate(TRACOS)
+    if re.search(r"[|;<>&`$\n]", limpa):
+        return None
+    try:
+        toks = shlex.split(limpa)
+    except ValueError:
+        return None
+    i = next((n for n, t in enumerate(toks) if fer.nome_oficial(Path(t).name)), None)
+    if i is None:
+        return None
+    nome, cabeca, args = fer.nome_oficial(Path(toks[i]).name), toks[:i + 1], toks[i + 1:]
+    mudancas = ["troquei o traço errado"] if limpa != linha else []
+    ops = OPCOES if nome == "nmap" else fer.FERRAMENTAS[nome]["opcoes"]
+    for n, t in enumerate(args):
+        if t.startswith("-") and not (_achar_opcao(t) if nome == "nmap" else fer._achar(ops, t, True)) and not fer.manual.procurar(nome, t):
+            iguais = [o for o in ops if o.lower() == t.lower()]
+            if len(iguais) == 1:
+                args[n] = iguais[0]
+                mudancas.append(f"{t} virou {iguais[0]}")
+        elif "://" in t and nome != "whatweb":
+            args[n] = re.sub(r"^\w+://", "", t).split("/")[0]
+            mudancas.append("tirei o http://")
+    if nome == "nmap":
+        nomes = {o for t in args if t.startswith("-") for o, _ in _achar_opcao(t) or []}
+        for base in ("-sn", "-sL"):
+            if base in args and nomes & SO_PORTAS:
+                args.remove(base)
+                mudancas.append(f"tirei {base} para ver as portas")
+    if nome in ("subfinder", "theHarvester"):
+        solto = [b["titulo"].split('"')[1] for b in explicar_comando(shlex.join(cabeca + args), redes)["blocos"] if b["titulo"].endswith("ficou solto")]
+        if len(solto) == 1 and "-d" not in args and solto[0] in args:
+            args.insert(args.index(solto[0]), "-d")
+            mudancas.append("coloquei -d antes do domínio")
+    if not mudancas:
+        return None
+    novo = shlex.join(cabeca + args)
+    blocos = explicar_comando(novo, redes)["blocos"]
+    if any(b["tipo"] == "erro" or b["titulo"] == "Isso passa do reconhecimento" for b in blocos):
+        return None
+    texto = ", ".join(mudancas)
+    return {"comando": novo, "mudancas": texto[0].upper() + texto[1:] + "."}
+
+
 # ---------------------------------------------------------------- resultado
 
 def resumir(blocos):
@@ -285,7 +330,7 @@ def achar_versoes(texto):
 
 
 def explicar_resultado(linhas):
-    blocos, desconhecidas, vistas, estados = [], [], set(), set()
+    blocos, desconhecidas, vistas = [], [], set()
     tudo = "\n".join(linhas)
     for bruta in linhas:
         l = bruta.strip()
@@ -312,15 +357,13 @@ def explicar_resultado(linhas):
             if razao:
                 motivo = razao.group().split()[0]
                 texto += f"\nMotivo ({motivo}): {BASE['razoes'][motivo]}"
-            if estado not in estados:                       # explica cada estado por inteiro só uma vez
-                estados.add(estado)
-                passo = e["passo"]
-                if estado == "open" and versao:
-                    passo = "Veja no botão se esta versão tem falha conhecida." if achar_versoes(versao) else "Anote o programa e a versão."
-                if razao:                                   # o motivo já está na tela: não mandar usar --reason de novo
-                    passo = passo.replace(" A opção --reason mostra o motivo.", "")
-                texto += f"\nAtenção: {e['atencao']}\nPróximo passo: {passo}"
-            blocos.append(bloco("porta", f"{porta}/{proto}  {estado}", texto, estado=estado))
+            passo = e["passo"]
+            if estado == "open" and versao:
+                passo = "Veja em \"Falhas conhecidas\" se esta versão tem problema." if achar_versoes(versao) else "Anote o programa e a versão."
+            if razao:                                   # o motivo já está na tela: não mandar usar --reason de novo
+                passo = passo.replace(" A opção --reason mostra o motivo.", "")
+            texto += f"\nAtenção: {e['atencao']}\nPróximo passo: {passo}"
+            blocos.append(bloco("porta", f"{porta}/{proto}  {estado}", texto, estado=estado, servico=versao or serv))
             continue
         achou = False
         for msg in BASE["mensagens"]:
@@ -389,7 +432,7 @@ def responder_duvida(texto):
 def explicar(texto, redes=None):
     """Ponto de entrada. Devolve nivel, blocos, versoes, desconhecidas, ferramenta, proximos, defesa e lacuna."""
     texto = fer.manual.SEM_CORES.sub("", texto.replace("\r", "").replace("\u00a0", " ")).strip()[:20000]
-    r = {"nivel": None, "blocos": [], "versoes": [], "desconhecidas": [], "ferramenta": None, "proximos": [], "defesa": None, "lacuna": False, "resumo": ""}
+    r = {"nivel": None, "blocos": [], "versoes": [], "desconhecidas": [], "ferramenta": None, "proximos": [], "defesa": None, "lacuna": False, "resumo": "", "corrigido": None}
     if not texto:
         return r
     texto = re.sub(r"\\\n\s*", " ", texto)                   # comando quebrado com barra
@@ -412,6 +455,8 @@ def explicar(texto, redes=None):
             if varios:
                 r["blocos"].append(bloco("secao", cmd))
             r["blocos"] += a["blocos"]
+            if any(b["tipo"] == "erro" for b in a["blocos"]):
+                r["corrigido"] = corrigir_comando(cmd, redes) or r["corrigido"]
             usadas = a["usadas"]
         if linhas:
             nome = fer.detectar(linhas) or nome
@@ -451,6 +496,7 @@ if __name__ == "__main__":                                  # uso rápido no ter
     print("NÍVEL:", saida["nivel"])
     for b in saida["blocos"]:
         print(f"[{b['tipo']}] {b['titulo']}\n    " + b["texto"].replace("\n", "\n    "))
+    print("corrigido:", saida["corrigido"])
     print("RESUMO:", saida["resumo"])
     print("próximos:", saida["proximos"], "| defesa:", bool(saida["defesa"]), "| lacuna:", saida["lacuna"])
     print("versões:", saida["versoes"], "| não conheço:", saida["desconhecidas"])

@@ -1,6 +1,6 @@
-# Robozinho (nome provisório), versão 0.3.1
+# Robozinho (nome provisório), versão 0.4
 
-Um robozinho que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**: `nmap`, `whois`, `dig`, `subfinder`, `theHarvester` e `whatweb`.
+Um assistente que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**: `nmap`, `whois`, `dig`, `subfinder`, `theHarvester` e `whatweb`.
 
 Ele informa e ensina. Não ataca, não explora falhas e não roda o comando que você selecionou.
 
@@ -19,10 +19,12 @@ Procure por **Robozinho** no menu do Kali.
 
 Prefere o teclado? Botão direito nele, **Atalho Ctrl+Alt+E**. Depois, é só selecionar o texto e apertar o atalho. Se essa combinação já estiver em uso, ele avisa e não muda nada.
 
+O balão começa claro. Para trocar: botão direito, **Balão escuro**.
+
 O que ele mostra:
 
 - **Resumo** em uma linha, no topo
-- **Explicação** de cada parte e erros comuns no comando
+- **Explicação** de cada parte, com erros comuns e o **comando já corrigido**
 - **Nível de contato:** verde (passivo), amarelo (leve) ou vermelho (ativo)
 - **O que fazer agora:** próximo comando com o alvo preenchido, para copiar
 - **Visão de defesa:** como aquilo aparece para o alvo e como se proteger

@@ -217,6 +217,33 @@ class OutrasFerramentas(unittest.TestCase):
                 self.assertIn(esperado, ver(d)[1])
 
 
+class Corrigido(unittest.TestCase):
+    def test_corrige(self):
+        for ruim, bom in {
+            "nmap –sV 192.168.56.101": "nmap -sV 192.168.56.101", "nmap -sv 192.168.56.101": "nmap -sV 192.168.56.101",
+            "nmap -sn -p 80 192.168.56.101": "nmap -p 80 192.168.56.101", "sudo nmap -sn -sV 192.168.56.101": "sudo nmap -sV 192.168.56.101",
+            "nmap http://lab.local/": "nmap lab.local", "whois http://example.com/x": "whois example.com",
+            "subfinder example.com -silent": "subfinder -d example.com -silent", "theHarvester -b crtsh example.com": "theHarvester -b crtsh -d example.com",
+        }.items():
+            with self.subTest(ruim):
+                self.assertEqual((ver(ruim)[0]["corrigido"] or {}).get("comando"), bom)
+
+    def test_nao_inventa(self):
+        for cmd in ("nmap -sV", "nmap 192.168.56.256", "nmap -sn -p 80 192.168.56.256", "nmap -sV <alvo>", "nmap -iR 5 -sv", "nmap -sv --script exploit 192.168.56.101",
+                    "nmap -sv 192.168.56.101; reboot", "nmap -sv $(id)", "nmap -sv 'a", "nmap -sV 192.168.56.101", "whois exemplo"):
+            with self.subTest(cmd):
+                self.assertIsNone(ver(cmd)[0]["corrigido"])
+
+
+class FalhasEmPortugues(unittest.TestCase):
+    def test_textos(self):
+        from motor import BASE
+        self.assertGreaterEqual(len(BASE["falhas"]), 27)
+        for cve, f in BASE["falhas"].items():
+            self.assertRegex(cve, r"^CVE-\d{4}-\d{4,}$")
+            self.assertTrue(f["resumo"].endswith(".") and set(f) <= {"resumo", "condicao", "correcao"}, cve)
+
+
 class Resumo(unittest.TestCase):
     def test_resumos(self):
         for texto, esperado in {
