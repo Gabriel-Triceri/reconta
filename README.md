@@ -1,4 +1,4 @@
-# Reconta, versão 0.7
+# Reconta, versão 0.8
 
 Um assistente que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**.
 
@@ -31,9 +31,9 @@ Procure por **Reconta** no menu do Kali.
 1. Selecione um comando ou resultado no terminal.
 2. Clique no ícone.
 
-Prefere o teclado? Botão direito nele, **Atalho Ctrl+Alt+E**. Depois, é só selecionar o texto e apertar o atalho. Se essa combinação já estiver em uso, ele avisa e não muda nada.
+Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é só selecionar o texto e apertar o atalho. Se essa combinação já estiver em uso, ele avisa e não muda nada.
 
-O balão começa claro. Para trocar: botão direito, **Balão escuro**.
+**Configurações:** clique na engrenagem ⚙ no topo do balão. Lá ficam a chave da IA, o balão escuro, as curiosidades automáticas, o atalho e o início junto com o Kali.
 
 O que ele mostra:
 
@@ -67,13 +67,13 @@ Se uma opção não tem explicação em português, ele mostra o texto original 
 
 ## IA opcional
 
-Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gratuito do Groq, com a **sua** chave, criada em console.groq.com/keys. Cadastre em botão direito, **Chave da IA (Groq)**. Cada pessoa deve usar a própria chave.
+Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gratuito do Groq, com a **sua** chave, criada em console.groq.com/keys. Cadastre na engrenagem ⚙, em **Chave da IA**. Cada pessoa deve usar a própria chave.
 
 ## Privacidade
 
 - Ele só lê o texto selecionado quando você clica. Não vigia a tela.
 - Ele roda sozinho apenas pedidos de ajuda, como `nmap --help`, e `ip addr`, para saber a rede da VM. Se você ligar o atalho, usa também `xfconf-query`.
-- **Curiosidades:** ao explicar um texto, envia sozinho o nome do programa ao endoflife.date e o domínio principal ao órgão que o registra. Não envia IPs, versões nem nomes internos, como `.local`. Para desligar: botão direito, **Curiosidades automáticas**. Desligue se o domínio do seu trabalho for confidencial.
+- **Curiosidades:** ao explicar um texto, envia sozinho o nome do programa ao endoflife.date e o domínio principal ao órgão que o registra. Não envia IPs, versões nem nomes internos, como `.local`. Para desligar: engrenagem ⚙, **Curiosidades automáticas**. Desligue se o domínio do seu trabalho for confidencial.
 - **Falhas:** só quando você pede, envia ao NVD o nome e a versão da tecnologia, e ao EPSS os números das falhas.
 - **IA:** mostra o texto antes de enviar e troca IPs, domínios, e-mails e endereços físicos por nomes falsos. Confira sempre: nomes de pessoas ou empresas escritos no meio do texto não são trocados.
 - A chave fica em `~/.config/reconta/chave_groq`, que só o seu usuário lê. Ela não é criptografada.
@@ -98,7 +98,8 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 | `comparar.py`, `relatorio.py` | O que mudou entre dois resultados e o resumo para copiar |
 | `correcao.py`, `ritmo.py`, `sugestoes.py`, `trilha.py`, `duvidas.py` | Comando corrigido, aviso de comando pesado, próximo comando, trilha e dúvidas |
 | `rede.py`, `falhas.py`, `curiosidades.py`, `ia.py` | Consultas à internet: base comum, NVD e EPSS, curiosidades e IA |
-| `manual.py`, `atalho.py`, `config.py` | Ajuda instalada, atalho e preferências |
+| `regras_nmap.py` | Valores e combinações que o nmap recusa |
+| `manual.py`, `atalho.py`, `inicio.py`, `config.py` | Ajuda instalada, atalho, início automático e preferências |
 | `dados/*.json` | Todos os textos em português, separados do código |
 
 Rodar os testes:

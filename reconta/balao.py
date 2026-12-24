@@ -16,7 +16,8 @@ import relatorio  # noqa: E402
 from comum import FERRAMENTAS  # noqa: E402
 from config import ler_cfg  # noqa: E402
 from estilo import bola, botao, classes, pilha, rotulo  # noqa: E402
-from motor import explicar  # noqa: E402
+from motor import MAX_LETRAS, explicar  # noqa: E402
+from painel_config import PainelConfig  # noqa: E402
 from painel_falhas import PainelFalhas  # noqa: E402
 from painel_ia import PainelIA  # noqa: E402
 from painel_trilha import PainelTrilha  # noqa: E402
@@ -26,7 +27,7 @@ AVISOS = {"ativo": "Só em alvo seu ou com autorização por escrito."}
 LARG, MARGEM = 348, 15
 
 
-class Balao(PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
+class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
     """Janela de resposta, presa ao ícone flutuante."""
 
     def __init__(self, icone):
@@ -51,6 +52,10 @@ class Balao(PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
         self.sinal = Gtk.Box(spacing=8)
         self.topo.pack_start(self.sinal, True, True, 0)
         self.topo.pack_end(botao("Fechar", lambda *_: self.hide(), "link"), False, False, 0)
+        engrenagem = botao("⚙", lambda *_: self.configuracoes(), "link", "icone")
+        engrenagem.set_tooltip_text("Configurações")
+        engrenagem.get_accessible().set_name("Configurações")
+        self.topo.pack_end(engrenagem, False, False, 0)
         self.topo.pack_end(
             botao("Escrever", lambda *_: self.mostrar_campo(not self.escrita.get_visible()), "link"),
             False,
@@ -140,7 +145,7 @@ class Balao(PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
 
     def explicar_texto(self, texto):
         """Vindo da seleção ou da cópia: a caixa de texto fica escondida."""
-        self.escrever(texto.strip()[:20000])
+        self.escrever(texto.strip()[: MAX_LETRAS + 1])  # um a mais, para o motor saber que cortou
         self.analisar()
         self.mostrar_campo(False)
 

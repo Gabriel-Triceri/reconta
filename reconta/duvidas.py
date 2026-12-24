@@ -1,6 +1,7 @@
 """Responde dúvidas curtas escritas em português, como "o que é filtered"."""
 
 import re
+import shutil
 import unicodedata
 
 import comandos
@@ -20,6 +21,9 @@ def responder_duvida(texto):
     palavras = set(re.findall(r"[\w|]+", simples))
     citadas = [n for n in FERRAMENTAS if n.lower() in palavras or n.lower() in simples.split()]
     citada = next((n for n in citadas if n != "host"), citadas[0] if citadas else None)
+    primeira = t.split()[0]
+    if not citada and re.match(r"\S+\s+-", t) and shutil.which(primeira):
+        return []  # é o comando de outro programa, como ls -la: as opções não são do nmap
     for tok in re.findall(r"(?<!\S)(?:--?|\+)[A-Za-z][\w-]*", t.translate(nmap.TRACOS)):
         if citada and citada != "nmap":
             ops = FERRAMENTAS[citada]["opcoes"]

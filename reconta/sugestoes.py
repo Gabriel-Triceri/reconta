@@ -32,11 +32,16 @@ def proximos(nome, linhas, alvo=None):
             ):  # o texto vem de fora: nada estranho entra num comando pronto
                 continue
             abertas = re.findall(r"^(\d+)/tcp\s+open\s+(\S+)[ \t]*(.*)$", p, re.M)
+            seis = "-6 " if ":" in ip else ""
             sem_versao = [a[0] for a in abertas if not a[2].strip()]
             if sem_versao:
-                poe("Descobrir programas e versões", f"nmap -sV -p {','.join(sem_versao[:20])} {ip}", "ativo")
+                poe(
+                    "Descobrir programas e versões",
+                    f"nmap {seis}-sV -p {','.join(sem_versao[:20])} {ip}",
+                    "ativo",
+                )
             for porta, serv, _ in abertas:
-                if "http" in serv:
+                if "http" in serv and not seis:
                     https = "https" in serv or serv.startswith("ssl")
                     fim = "" if porta == ("443" if https else "80") else f":{porta}"
                     poe(
@@ -54,13 +59,13 @@ def proximos(nome, linhas, alvo=None):
             ):
                 poe(
                     "Ver por que as portas não responderam",
-                    f"nmap --reason -p {','.join(f[0] for f in filtradas[:20])} {ip}",
+                    f"nmap {seis}--reason -p {','.join(f[0] for f in filtradas[:20])} {ip}",
                     "ativo",
                 )
             if re.search(r"All \d+ scanned ports|Not shown: 1000", p):
-                poe("Testar todas as portas e ver o motivo", f"nmap -p- --reason {ip}", "ativo")
+                poe("Testar todas as portas e ver o motivo", f"nmap {seis}-p- --reason {ip}", "ativo")
             elif not re.search(r"^\d+/", p, re.M) and "Host is up" in p:
-                poe("Ver as portas desta máquina", f"nmap {ip}", "ativo")
+                poe("Ver as portas desta máquina", f"nmap {seis}{ip}", "ativo")
         if "Host seems down" in t and alvo and SEGURO.fullmatch(alvo):
             poe(
                 "Tentar sem o teste inicial, depois de conferir o IP e a rede",

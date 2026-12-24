@@ -1,4 +1,4 @@
-"""Parte do balão que cadastra a chave e pergunta à IA."""
+"""Parte do balão que pergunta à IA."""
 
 import threading
 
@@ -15,53 +15,6 @@ from estilo import botao, classes, rotulo  # noqa: E402
 
 class PainelIA:
     """Métodos de IA usados pela classe Balao."""
-
-    def pedir_chave(self, depois=None):
-        """Formulário da chave do Groq. Chama depois() quando ela é salva."""
-        c = self.caixa(
-            "Cadastrar chave gratuita do Groq",
-            "1. Crie a chave em console.groq.com/keys, com a sua conta.\n2. Cole abaixo.\nEla fica só neste"
-            " computador. Não divida a sua chave com ninguém.",
-            "ia",
-        )
-        campo = Gtk.Entry(
-            visibility=False, placeholder_text="gsk_…", input_purpose=Gtk.InputPurpose.PASSWORD, width_chars=8
-        )
-        aviso = rotulo("", "suave")
-
-        def salvar(*_):
-            try:
-                ia.gravar_chave(campo.get_text())
-            except ia.FalhaIA as e:
-                return aviso.set_text(str(e)) or self.mudou()
-            except OSError:
-                return aviso.set_text("Não consegui salvar a chave neste computador.") or self.mudou()
-            campo.set_text("")
-            self.saida.remove(c)
-            (
-                depois()
-                if depois
-                else self.caixa(
-                    "Chave salva", 'Quando eu não souber algo, vai aparecer o botão "Perguntar à IA".', "ok"
-                )
-            )
-
-        campo.connect("activate", salvar)
-        linha = Gtk.Box(spacing=8)
-        linha.pack_start(botao("Salvar chave", salvar, "forte"), False, False, 0)
-        if ia.ler_chave():
-            linha.pack_start(
-                botao(
-                    "Apagar a salva",
-                    lambda b: (ia.apagar_chave(), b.set_label("Apagada"), b.set_sensitive(False)),
-                ),
-                False,
-                False,
-                0,
-            )
-        for w in (campo, linha, aviso):
-            self.por(w, c)
-        self.rolar_fim()
 
     def preparar_ia(self, texto, r):
         """Mostra o texto já com os dados trocados e só envia se a pessoa confirmar."""

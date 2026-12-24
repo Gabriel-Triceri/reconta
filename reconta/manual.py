@@ -11,6 +11,7 @@ import subprocess
 from comum import FERRAMENTAS, SEM_CORES
 
 AJUDA = {"-h", "--help", "-V", "--version", "-version", "-v"}
+NOME_LONGO = r"(?:/--[\w-]+)?"  # como em -g/--source-port
 _textos, _opcoes = {}, {}
 
 
@@ -97,10 +98,15 @@ def procurar(nome, opcao):
 
 
 def pede_valor(nome, opcao):
-    """True se o manual mostra que a opção vem seguida de um valor, como "-D <decoy1>"."""
+    """True se o manual mostra que a opção vem seguida de um valor.
+
+    Exemplos: "-D <decoy1>" e "-g/--source-port <portnum>".
+    """
     t = procurar(nome, opcao) or ""
     return "=" not in opcao and bool(
-        re.search(re.escape(opcao) + r"(?:\s+<|=|\s+[A-Z][A-Z_]+\b|\s+(?:string|int|value)\b)", t)
+        re.search(
+            re.escape(opcao) + r"(?:/--[\w-]+)?(?:\s+<|=|\s+[A-Z][A-Z_]+\b|\s+(?:string|int|value)\b)", t
+        )
     )
 
 

@@ -20,24 +20,37 @@ NOMES = "|".join(sorted(FERRAMENTAS, key=len, reverse=True)).replace("theHarvest
 # antes da ferramenta pode vir outro programa, como em: cat ips.txt | nmap -iL -
 ANTES = rf"(?:(?:sudo\s+)?(?:{'|'.join(TERMINAL['programas'])})\s[^|;&]*[|;&]+\s*)?"
 LINHA_CMD = re.compile(
-    rf"^(?:.*?[$#]\s+)?({ANTES}(?:sudo\s+(?:-\S+\s+)*)?(?:/usr/s?bin/)?"
+    rf"^(?:.*?[$#]\s+)?({ANTES}(?:sudo\s+(?:-[ugCpRT]\s+\S+\s+|-\S+\s+)*)?(?:/usr/s?bin/)?"
     rf"(?!host(?!\s+(?:-|\S*[.:]\S)))({NOMES})(?:\s+(.*))?)$"
+)
+
+
+MAX_LETRAS = 200_000
+MAX_LINHA = 4000
+MAX_COMANDOS = 30
+NAO_INSTALADO = re.compile(
+    r"command not found: (\S+)$|(\S+): (?:command not found|comando não encontrado)$"  # zsh e bash
 )
 
 
 def resumir(blocos):
     """Uma ou duas frases com o principal, para mostrar no topo."""
-    portas = {}
-    for b in blocos:
+    portas, maquinas, atual = {}, set(), 0
+    for i, b in enumerate(blocos):
+        if b["tipo"] == "secao":
+            atual = i
         if b["tipo"] == "porta" and "/" in b["titulo"]:
+            maquinas.add(atual)
             portas.setdefault(b["estado"], []).append(b["titulo"].split("/")[0])
     if portas:
+        onde = f" em {len(maquinas)} máquinas" if len(maquinas) > 1 else ""
 
         def lista(p):
+            p = list(dict.fromkeys(p))
             return ", ".join(p[:6]) + ("…" if len(p) > 6 else "")
 
         partes = [
-            f"{len(p)} porta{'s' if len(p) > 1 else ''} {nome[len(p) > 1]} ({lista(p)})"
+            f"{len(p)} porta{'s' if len(p) > 1 else ''} {nome[len(p) > 1]}{onde} ({lista(p)})"
             for est, nome in (
                 ("open", ("aberta", "abertas")),
                 ("filtered", ("sem resposta clara", "sem resposta clara")),
@@ -68,9 +81,22 @@ def resumir(blocos):
     return ""
 
 
+def _nao_instalado(programa):
+    """Bloco para a mensagem do terminal de que o programa não existe."""
+    nome = nome_oficial(programa)
+    texto = "O terminal não encontrou o programa."
+    if not nome:
+        return bloco("mensagem", f"{programa} não está instalado", texto + " Confira também a digitação.")
+    comando = f"sudo apt install {FERRAMENTAS[nome]['pacote']}"
+    return bloco(
+        "info", f"{nome} não está instalado", texto + " Instale com o comando abaixo.", comando=comando
+    )
+
+
 def explicar(texto, redes=None):
     """Analisa o texto e devolve um dicionário com tudo o que o balão precisa mostrar."""
-    texto = SEM_CORES.sub("", texto.replace("\r", "").replace("\u00a0", " ")).strip()[:20000]
+    texto = SEM_CORES.sub("", texto.replace("\r", "").replace("\u00a0", " ")).strip()
+    cortado, texto = len(texto) > MAX_LETRAS, texto[:MAX_LETRAS]
     r = {
         "nivel": None,
         "blocos": [],
@@ -93,13 +119,20 @@ def explicar(texto, redes=None):
         return r
     texto = re.sub(r"\\\n\s*", " ", texto)  # comando quebrado com barra
     trechos = [[None, []]]  # cada comando com as linhas que vieram depois dele
-    for linha in (x.strip() for x in texto.split("\n")):
+    for linha in (x.strip()[:MAX_LINHA] for x in texto.split("\n")):
         m = LINHA_CMD.match(linha)
         if m and not (linha.endswith("?") or re.match(r"(?:e|é|faz|serve|scan report)\b", m.group(3) or "")):
             trechos.append([m.group(1), []])
         elif linha and not re.match(r"^[┌└]", linha):
             trechos[-1][1].append(linha)
-    trechos = [t for t in trechos if t[0] or t[1]][:4]
+    trechos = [t for t in trechos if t[0] or t[1]]
+    if cortado or len(trechos) > MAX_COMANDOS:
+        r["blocos"].append(
+            bloco(
+                "aviso", "Texto grande demais", "Li só o começo. Selecione uma parte menor para ver o resto."
+            )
+        )
+        trechos = trechos[:MAX_COMANDOS]
     varios = len(trechos) > 1 or bool(trechos and trechos[0][0] and trechos[0][1])
     usadas, alvo = {}, None
     for cmd, linhas in trechos:
@@ -118,6 +151,9 @@ def explicar(texto, redes=None):
                 r["leve"] = a["leve"]  # só faz sentido antes de rodar e se o comando estiver certo
             usadas, alvo = a["usadas"], a["alvo"]
             r["alvo"] = alvo
+        for m in [m for x in linhas if (m := NAO_INSTALADO.search(x))]:
+            r["blocos"].append(_nao_instalado(m.group(1) or m.group(2)))
+            linhas = [x for x in linhas if not NAO_INSTALADO.search(x)]
         if linhas:
             nome = resultados.escolher(nome, linhas)
             if nome == "nmap" or nome is None:

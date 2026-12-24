@@ -120,13 +120,12 @@
     {"padrao": "Operation not permitted", "titulo": "Operação não permitida", "significa": "O sistema impediu o nmap de enviar o pacote. Pode ser falta de privilégio ou o firewall da sua própria VM.", "passo": "Tente com sudo e confira o firewall do Kali."},
     {"padrao": "[Nn]etwork is unreachable", "titulo": "Rede inacessível", "significa": "Sua VM não tem caminho até esse endereço.", "passo": "Confira a placa de rede da VM com: ip addr"},
     {"padrao": "unrecognized option|invalid option", "titulo": "Opção não reconhecida", "significa": "O nmap não conhece uma das opções digitadas.", "passo": "Confira maiúsculas e minúsculas: -sV e -sv são diferentes."},
-    {"padrao": "nmap: command not found|comando não encontrado", "titulo": "O nmap não está instalado", "significa": "O terminal não encontrou o programa.", "passo": "Instale com: sudo apt install nmap"},
     {"padrao": "Too many fingerprints match", "titulo": "Sistema operacional indefinido", "significa": "Vários sistemas combinam com as respostas, então o nmap não escolheu um."},
     {"padrao": "OSScan results may be unreliable", "titulo": "Palpite de sistema pouco confiável", "significa": "Para identificar bem o sistema, o nmap precisa de pelo menos uma porta aberta e uma fechada."},
     {"padrao": "^(?:OS details|Running|Aggressive OS guesses)", "titulo": "Palpite de sistema operacional", "significa": "O nmap comparou as respostas da rede com as de sistemas conhecidos.", "atencao": "É uma estimativa, não uma certeza."},
     {"padrao": "^Service Info:", "titulo": "Informações extras dos serviços", "significa": "Dados que os próprios serviços informaram, como o sistema. Podem estar errados ou alterados."}
   ],
-  "ignorar": ["^SF[:-]", "^Host script results:", "^Starting Nmap", "^Nmap done", "^Service detection performed", "^PORT\\s+STATE", "^OS detection performed", "^Read data files", "^Network Distance", "^OS CPE", "^Device type", "^Initiating ", "^Completed ", "^Scanning ", "^Discovered ", "^Raw packets", "^TRACEROUTE", "^HOP ", "^Other addresses", "^rDNS record", "^#", "^\\s*$"],
+  "ignorar": ["^\\d+\\s+(?:[\\d.]+ ms|\\.\\.\\.)", "^OS and Service detection performed", "^No exact OS matches", "^RTTVAR has grown", "^Stats: ", "^SF[:-]", "^Host script results:", "^Starting Nmap", "^Nmap done", "^Service detection performed", "^PORT\\s+STATE", "^OS detection performed", "^Read data files", "^Network Distance", "^OS CPE", "^Device type", "^Initiating ", "^Completed ", "^Scanning ", "^Discovered ", "^Raw packets", "^TRACEROUTE", "^HOP ", "^Other addresses", "^rDNS record", "^#", "^\\s*$"],
   "produtos": [
     {"nome": "Apache", "padrao": "\\bApache(?: httpd |[/ \\[])v?(\\d+\\.\\d+(?:\\.\\d+)?)\\b", "cpe": "apache:http_server", "suporte": "apache-http-server"},
     {"nome": "OpenSSH", "padrao": "\\bOpenSSH[ _]v?(\\d+\\.\\d+(?:\\.\\d+)?(?:p\\d+)?)\\b", "cpe": "openbsd:openssh"},

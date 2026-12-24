@@ -8,6 +8,7 @@ from pathlib import Path
 import comandos
 import leitor_scripts
 import manual
+import regras_nmap
 import ritmo
 import terminal
 from comum import BASE, bloco, maior, nome_oficial, redes_da_maquina
@@ -26,6 +27,8 @@ RAZAO = re.compile(r"^(?:" + "|".join(BASE["razoes"]) + r")(?: ttl \d+)?(?:\s+|$
 
 def achar_opcao(tok):
     """Devolve [(opção, valor colado ou None)], ou None se for desconhecida."""
+    if tok in regras_nmap.NOMES_ANTIGOS:
+        return [(regras_nmap.NOMES_ANTIGOS[tok], None)]
     if tok in OPCOES:
         return [(tok, None)]
     if "=" in tok:
@@ -73,7 +76,9 @@ def _ver_alvo(alvo, redes):
             ]
     rede, texto = None, f"O alvo: {alvo}"
     try:
-        rede = ipaddress.ip_network(alvo, strict=False)
+        # o nmap aceita zeros à esquerda, como 192.168.056.001
+        numerico = re.fullmatch(r"[\d.]+(?:/\d+)?", alvo)
+        rede = ipaddress.ip_network(re.sub(r"\b0+(?=\d)", "", alvo) if numerico else alvo, strict=False)
         n = rede.num_addresses
         texto = (
             "O alvo: uma única máquina"
@@ -82,6 +87,14 @@ def _ver_alvo(alvo, redes):
         )
     except ValueError:
         if re.fullmatch(r"[\d.,*-]+", alvo) and alvo.count(".") == 3:
+            if not regras_nmap.faixa_valida(alvo):
+                return bloco("parte", alvo, "Faixa inválida"), [
+                    bloco(
+                        "erro",
+                        "Esta faixa está escrita errada",
+                        "Use números de 0 a 255, do menor para o maior, como em 192.168.56.1-50.",
+                    )
+                ]
             texto = "O alvo: uma faixa de endereços"
             ini = ".".join("0" if p == "*" else re.split("[-,]", p)[0] or "0" for p in alvo.split("."))
             try:
@@ -96,9 +109,9 @@ def _ver_alvo(alvo, redes):
             texto = "O alvo, indicado pelo nome"
     parte, avisos = bloco("parte", alvo, texto), []
     if rede is None:
-        if alvo == "localhost":
+        if alvo.lower() == "localhost":
             avisos.append(bloco("info", "Alvo: sua própria máquina", "É seguro para praticar."))
-        elif alvo == "scanme.nmap.org":
+        elif alvo.lower() == "scanme.nmap.org":
             avisos.append(
                 bloco(
                     "info",
@@ -184,7 +197,8 @@ def explicar_comando(linha, redes=None):
             juntos[-1] += (" " if juntos[-1] != "<" and t != ">" else "") + t
         else:
             juntos.append(t)
-    comandos_da_linha = terminal.dividir(juntos)
+    comentario = next((i for i, t in enumerate(juntos) if t.startswith("#")), len(juntos))
+    comandos_da_linha = terminal.dividir(juntos[:comentario])
     # o comando principal é o primeiro com uma ferramenta conhecida
     conhecido = [any(nome_oficial(Path(t).name) for t in c[1]) for c in comandos_da_linha]
     principal = conhecido.index(True) if True in conhecido else 0
@@ -205,10 +219,21 @@ def explicar_comando(linha, redes=None):
         r["blocos"] += [terminal.explicar_desvio(*d) for d in desvios]
     if len(comandos_da_linha) > 1 or comandos_da_linha[0][2]:
         r["leve"] = None  # não descartar em silêncio o que vem depois de | ou >
-    r["blocos"] = problemas + r["blocos"]
+    r["blocos"] = _sem_repetir(problemas + r["blocos"])
     if any(b["tipo"] == "erro" for b in r["blocos"]):
         r["blocos"] = [b for b in r["blocos"] if b["tipo"] != "ok"]
     return r
+
+
+def _sem_repetir(blocos):
+    """Tira avisos iguais, que aparecem quando há mais de um alvo. As partes ficam todas."""
+    vistos, unicos = set(), []
+    for b in blocos:
+        chave = (b["titulo"], b["texto"])
+        if b["tipo"] == "parte" or chave not in vistos:
+            unicos.append(b)
+        vistos.add(chave)
+    return unicos
 
 
 def _juntar(antes, novo):
@@ -270,6 +295,8 @@ def _explicar_um(toks, redes):
                     problemas.append(
                         bloco("erro", f"Faltou o valor de {nome}", f"Depois de {nome} vem: {op['valor']}.")
                     )
+            if nome == "-T":
+                valor = regras_nmap.normalizar_ritmo(valor)
             if len(achadas) == 1:
                 rotulo = tok if tok != nome and "=" not in tok else nome
             if valor is not None and rotulo == nome:
@@ -298,6 +325,8 @@ def _explicar_um(toks, redes):
         problemas.append(
             bloco("erro", "Faltou o alvo", "O nmap não sabe o que varrer. Coloque o IP no final." + dica)
         )
+    if not ajuda:
+        problemas += regras_nmap.conferir(usadas, itens, alvos)
     if "-sn" in usadas or "-sL" in usadas:
         base = "-sn" if "-sn" in usadas else "-sL"
         conflito = sorted(SO_PORTAS & usadas.keys())
@@ -310,7 +339,7 @@ def _explicar_um(toks, redes):
                 )
             )
     if usadas.get("--script"):
-        fora = SCRIPTS_FORA & set(re.split(r"[^\w-]+", usadas["--script"]))
+        fora = SCRIPTS_FORA & set(re.split(r"[^\w-]+", re.sub(r"\bnot\s+[\w-]+", "", usadas["--script"])))
         if fora:
             avisos.insert(
                 0,

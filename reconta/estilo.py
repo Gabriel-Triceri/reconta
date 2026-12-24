@@ -75,6 +75,7 @@ window.pop { background: transparent; }
 .pop button.link, .pop button.abre { background: transparent; padding: 2px 4px; }
 .pop button.abre { padding: 7px 2px; }
 .pop button.link:hover label { color: @tinta; }
+.pop .icone label { font-size: 17px; }
 .pop button:disabled label { color: @suave; }
 .pop textview, .pop textview text, .pop entry { background: @campo; color: @tinta; caret-color: @tinta; }
 .pop textview { font-family: monospace; font-size: 13px; }
@@ -86,7 +87,8 @@ _estilo = Gtk.CssProvider()
 
 def tema():
     """Nome do tema escolhido, ou claro."""
-    return ler_cfg().get("tema") if ler_cfg().get("tema") in TEMAS else "claro"
+    escolhido = ler_cfg().get("tema")
+    return escolhido if isinstance(escolhido, str) and escolhido in TEMAS else "claro"
 
 
 def aplicar_tema(nome=None):

@@ -96,9 +96,9 @@ def explicar_comando(nome, cabeca, toks, ver_ip):
         if nome == "dig" and tok.startswith("@"):
             partes.append(bloco("parte", tok, "Pergunta direto a este servidor DNS, em vez do seu."))
             continue
-        if nome == "dig" and tok.upper() in tipos:
+        if nome == "dig" and (tok.upper() in tipos or re.fullmatch(r"(?i)TYPE\d+", tok)):
             tipo = tok.upper()
-            partes.append(bloco("parte", tok, tipos[tipo]))
+            partes.append(bloco("parte", tok, tipos.get(tipo, "Escolhe o tipo de registro pelo número.")))
             usadas["tipo"] = tipo
             continue
         if not (re.match(r"-\S", tok) or (nome == "dig" and tok.startswith("+"))):
@@ -137,7 +137,10 @@ def explicar_comando(nome, cabeca, toks, ver_ip):
                 )
         texto = o["texto"]
         if valor is not None and o.get("valores"):
-            texto += " " + o["valores"].get(valor, "Este valor não existe.")
+            escolhidos = valor.split(",") if o.get("lista") else [valor]
+            texto += " " + " ".join(o["valores"].get(v, "Este valor não existe.") for v in escolhidos)
+            for v in escolhidos:
+                nivel = maior(nivel, o.get("nivel_valor", {}).get(v))
         partes.append(
             bloco(
                 "parte",
@@ -148,7 +151,6 @@ def explicar_comando(nome, cabeca, toks, ver_ip):
         usadas[op] = valor
         itens.append(([op], toks[comeco:i]))
         nivel = maior(nivel, o.get("nivel"))
-        nivel = maior(nivel, o.get("nivel_valor", {}).get(valor))
         if o.get("aviso"):
             avisos.append(bloco("aviso", f"Atenção com {tok}", o["aviso"]))
         avisos += aviso_versao(nome, op, o.get("apelidos", ()))
@@ -189,6 +191,8 @@ def explicar_comando(nome, cabeca, toks, ver_ip):
         if solto:
             partes.append(b)
         for x in av:
+            if x["titulo"] == "Consulta de IP" and "-x" in usadas:
+                continue  # já está fazendo a consulta reversa
             (problemas if x["tipo"] == "erro" else avisos).append(x)
     if not ajuda and not achou_alvo:
         if nome == "nslookup":
@@ -240,7 +244,9 @@ def _ver_alvo(nome, alvo, nivel, ver_ip):
     """Confere o alvo e devolve (parte, avisos)."""
     f = FERRAMENTAS[nome]
     if f["alvo"] == "rede":
-        return ver_ip(alvo.split("-")[0])
+        primeiro, faixa, _ = alvo.partition("-")
+        parte, avisos = ver_ip(primeiro)
+        return (bloco("parte", alvo, "O alvo: uma faixa de endereços") if faixa else parte), avisos
     site = f["alvo"] == "site"
     parte = bloco("parte", alvo, "O site a analisar." if site else "O que você quer consultar.")
     if EXEMPLO.search(alvo):

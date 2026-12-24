@@ -80,7 +80,9 @@ def registros(regs):
     nome = regs[0][0].rstrip(".")
     if regs[0][2] in ENDERECOS:  # o resumo fala só dos endereços, sem misturar com e-mail e outros
         regs = [r for r in regs if r[2] in ENDERECOS and (r[0].rstrip(".") == nome or "CNAME" in tipos)]
-    res = ", ".join(r[3] for r in regs[:2]) + (f" e mais {len(regs) - 2}" if len(regs) > 2 else "")
+    res = ", ".join(r[3].rstrip(".") for r in regs[:2]) + (
+        f" e mais {len(regs) - 2}" if len(regs) > 2 else ""
+    )
     return [
         bloco(
             "mensagem",

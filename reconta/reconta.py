@@ -8,7 +8,6 @@ import math
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 import gi
 
@@ -16,15 +15,11 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
-import atalho  # noqa: E402
 import ia  # noqa: E402
 from balao import LARG, Balao  # noqa: E402
 from config import gravar_cfg, ler_cfg  # noqa: E402
-from estilo import CORES, aplicar_tema, tema  # noqa: E402
+from estilo import CORES, aplicar_tema  # noqa: E402
 
-AUTOSTART = (
-    Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "autostart" / "reconta.desktop"
-)
 TAM = 64
 
 
@@ -208,22 +203,10 @@ class Icone(Gtk.Window):
     def menu(self, e):
         """Menu do botão direito."""
         m = Gtk.Menu()
-        ini = Gtk.CheckMenuItem(label="Iniciar junto com o Kali", active=AUTOSTART.exists())
-        ini.connect("toggled", lambda w: self.autostart(w.get_active()))
-        tecla = Gtk.CheckMenuItem(label=f"Atalho {atalho.NOME}", active=atalho.ligado())
-        tecla.connect("toggled", lambda w: self.mudar_atalho(w.get_active()))
-        escuro = Gtk.CheckMenuItem(label="Balão escuro", active=tema() == "escuro")
-        escuro.connect(
-            "toggled", lambda w: (gravar_cfg(tema="escuro" if w.get_active() else "claro"), aplicar_tema())
-        )
-        curioso = Gtk.CheckMenuItem(
-            label="Curiosidades automáticas (internet)", active=ler_cfg().get("curiosidades", True)
-        )
-        curioso.connect("toggled", lambda w: gravar_cfg(curiosidades=w.get_active()))
+        ajustes = Gtk.MenuItem(label="Configurações")
+        ajustes.connect("activate", lambda *_: (self.popup.configuracoes(), self.abrir()))
         limpar = Gtk.MenuItem(label="Limpar texto e explicação")
         limpar.connect("activate", lambda *_: (self.popup.escrever(""), self.popup.boas_vindas()))
-        chave = Gtk.MenuItem(label="Chave da IA (Groq)")
-        chave.connect("activate", lambda *_: (self.popup.limpar(), self.popup.pedir_chave(), self.abrir()))
         lista = Gtk.MenuItem(label="Ver o que não ajudou", sensitive=ia.ARQ_FEEDBACK.exists())
         lista.connect(
             "activate",
@@ -240,41 +223,12 @@ class Icone(Gtk.Window):
         )
         sair = Gtk.MenuItem(label="Sair")
         sair.connect("activate", lambda *_: self.sair())
-        for i in (ini, tecla, escuro, curioso, limpar, chave, lista, esconder, Gtk.SeparatorMenuItem(), sair):
+        for i in (ajustes, limpar, lista, esconder, Gtk.SeparatorMenuItem(), sair):
             m.append(i)
         m.show_all()
         m.attach_to_widget(self)
         m.popup_at_pointer(e)
         self.menu_aberto = m
-
-    def mudar_atalho(self, ligar):
-        """Liga ou desliga o atalho de teclado e conta o que aconteceu."""
-        try:
-            atalho.ligar() if ligar else atalho.desligar()
-            titulo, texto, classe = (
-                ("Atalho ligado", f"Selecione um texto e aperte {atalho.NOME}.", "ok")
-                if ligar
-                else ("Atalho desligado", "", None)
-            )
-        except atalho.FalhaAtalho as e:
-            titulo, texto, classe = "Não liguei o atalho", str(e), "aviso"
-        self.popup.limpar()
-        self.popup.caixa(titulo, texto, classe)
-        self.abrir()
-
-    def autostart(self, ligar):
-        """Liga ou desliga o início junto com o sistema."""
-        try:
-            if ligar:
-                AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
-                AUTOSTART.write_text(
-                    "[Desktop Entry]\nType=Application\nName=Reconta\n"
-                    f'Exec=/usr/bin/python3 "{Path(__file__).resolve()}"\n'
-                )
-            else:
-                AUTOSTART.unlink(missing_ok=True)
-        except OSError as e:
-            print("Não consegui mudar o início automático:", e, file=sys.stderr)
 
 
 def main():
