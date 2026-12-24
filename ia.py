@@ -101,7 +101,7 @@ def montar(texto_escondido, trecho_manual=""):
 def perguntar(pedido, chave):
     corpo = json.dumps({"model": MODELO, "temperature": 0.2, "max_completion_tokens": 1500, "reasoning_effort": "low",
                         "messages": [{"role": "system", "content": INSTRUCOES}, {"role": "user", "content": pedido}]}).encode()
-    req = urllib.request.Request(URL, corpo, {"Authorization": f"Bearer {chave}", "Content-Type": "application/json", "User-Agent": "robozinho-recon/0.2"})
+    req = urllib.request.Request(URL, corpo, {"Authorization": f"Bearer {chave}", "Content-Type": "application/json", "User-Agent": "robozinho-recon/0.3"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             resposta = json.load(r)["choices"][0]["message"]["content"].strip()

@@ -22,7 +22,7 @@ class FalhaConsulta(Exception):
 
 
 def _baixar(url):
-    pedido = urllib.request.Request(url, headers={"User-Agent": "robozinho-recon/0.2"})
+    pedido = urllib.request.Request(url, headers={"User-Agent": "robozinho-recon/0.3"})
     with urllib.request.urlopen(pedido, timeout=45) as r:
         return json.load(r)
 

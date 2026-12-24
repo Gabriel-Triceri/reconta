@@ -182,7 +182,8 @@ class OutrasFerramentas(unittest.TestCase):
     def test_harvester_real_do_kali(self):
         r, t = ver("[*] Target: example.com\n[*] Searching CRTsh.\n[*] No IPs found.\n[*] No emails found.\n[*] No people found.\n[*] No hosts found.")
         self.assertEqual(r["ferramenta"], "theHarvester")
-        self.assertIn("Nenhum subdomínio encontrado", t)
+        self.assertIn("Não encontrei IPs, e-mails, pessoas nem subdomínios", t)
+        self.assertEqual(len(r["blocos"]), 1)
         self.assertEqual(r["desconhecidas"], [])
         self.assertNotIn("erro:", ver("theHarvester -d example.com -b crtsh -e 1.1.1.1")[1])
 
@@ -190,6 +191,8 @@ class OutrasFerramentas(unittest.TestCase):
         r, t = ver("ERROR Opening: http://10.0.2.15:8080 - execution expired")
         self.assertEqual(r["ferramenta"], "whatweb")
         self.assertIn("o próprio whatweb também pode estar lento", r["blocos"][0]["texto"])
+        self.assertEqual(r["proximos"][0][1], "curl -I -m 10 http://10.0.2.15:8080")
+        self.assertEqual(ver("ERROR Opening: http://a.com/$(id) - execution expired")[0]["proximos"], [])
 
     def test_whatweb(self):
         r, t = ver("http://192.168.56.101 [200 OK] Apache[2.2.8], Country[RESERVED][ZZ], HTTPServer[Ubuntu Linux][Apache/2.2.8 (Ubuntu) DAV/2], IP[192.168.56.101], PHP[5.2.4-2ubuntu5.10], Title[Metasploitable2 - Linux, teste]")
@@ -211,6 +214,26 @@ class OutrasFerramentas(unittest.TestCase):
                             "o que faz -d no subfinder": "parte:-d", "quais tecnologias o site usa": "tecnologias de um site"}.items():
             with self.subTest(d):
                 self.assertIn(esperado, ver(d)[1])
+
+
+class Resumo(unittest.TestCase):
+    def test_resumos(self):
+        for texto, esperado in {
+            "Nmap scan report for 10.0.2.15\nHost is up.\n22/tcp filtered ssh\n8080/tcp open http": "1 porta aberta (8080) e 1 porta sem resposta clara (22).",
+            "21/tcp open ftp\n22/tcp open ssh\n443/tcp closed https": "2 portas abertas (21, 22) e 1 porta fechada (443).",
+            "Note: Host seems down. If it is really up": "O host parece desligado.",
+            "Nmap scan report for 10.0.0.1\nHost is up.\nNmap scan report for 10.0.0.2\nHost is up.": "2 máquinas responderam.",
+            "nmap -sn -p 80 192.168.56.256": "O comando tem 2 problemas para corrigir.",
+            "nmap -sV 192.168.56.101": "",
+            "example.com. 80 IN A 1.1.1.1\nexample.com. 80 IN A 1.0.0.1\nexample.com. 80 IN A 1.0.0.2": "example.com aponta para 1.1.1.1, 1.0.0.1 e mais 1.",
+            "   Domain Name: EXAMPLE.COM\n   Registry Expiry Date: 2027-08-13T04:00:00Z": "EXAMPLE.COM, vence em 13/08/2027.",
+            "http://a.com [200 OK] Apache[2.4.49], PHP[7.4.3], Title[x]": "O site respondeu com o código 200. Usa Apache 2.4.49, PHP 7.4.3.",
+            "www.a.com\nvpn.a.com": "2 nomes em fontes públicas.",
+            "ERROR Opening: http://10.0.2.15:8080 - execution expired": "O whatweb não conseguiu abrir o site.",
+            "o que é filtered": "",
+        }.items():
+            with self.subTest(texto[:40]):
+                self.assertEqual(ver(texto)[0]["resumo"], esperado)
 
 
 class ProximoComando(unittest.TestCase):

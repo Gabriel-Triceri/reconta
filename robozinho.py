@@ -15,8 +15,9 @@ import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
+import atalho  # noqa: E402
 import falhas  # noqa: E402
 import ia  # noqa: E402
 import manual  # noqa: E402
@@ -51,6 +52,8 @@ CSS = b"""
 .pop .ok { background: #1a4030; }
 .pop entry { background: #0d151c; color: #eef3f6; border: 1px solid #4a5f6f; }
 .pop expander title { color: #eef3f6; font-weight: bold; font-size: 14px; }
+.pop .resumo { background: #24506e; padding: 10px 12px; }
+.pop .resumo label { font-size: 16px; font-weight: bold; }
 .pop .ia { background: #2b2747; }
 .pop .mono { font-family: monospace; }
 .pop .secao { font-weight: bold; font-size: 15px; padding-top: 8px; }
@@ -162,7 +165,7 @@ class Popup(Gtk.Window):
         self.limpar()
         self.robo.mudar(None)
         self.cartao("Como usar", "1. Selecione um comando ou resultado no terminal.\n2. Clique no robozinho.\n\nEu entendo nmap, whois, dig, subfinder, theHarvester e whatweb.\n\n"
-                    "Você também pode escrever aqui, por exemplo: \"o que é filtered\". Ctrl+Enter explica, Esc fecha.")
+                    "Você também pode ligar um atalho de teclado, com o botão direito em mim, ou escrever aqui, por exemplo: \"o que é filtered\". Ctrl+Enter explica, Esc fecha.")
 
     def escrever(self, texto):
         self.campo.get_buffer().set_text(texto)
@@ -212,6 +215,17 @@ class Popup(Gtk.Window):
             faixa.pack_start(self.bola(r["nivel"]), False, False, 0)
             faixa.pack_start(rotulo(BASE["niveis"][r["nivel"]]), True, True, 0)
             self.por(faixa)
+        if r["resumo"]:
+            c = Gtk.Box()
+            for classe in ("bloco", "resumo"):
+                c.get_style_context().add_class(classe)
+            c.pack_start(rotulo(r["resumo"]), True, True, 0)
+            self.por(c)
+        self.agora(r["proximos"])
+        for v in r["versoes"]:
+            self.convite(v)
+        if (r["proximos"] or r["versoes"]) and r["blocos"]:
+            self.por(rotulo("Explicação", "secao"))
         for x in r["blocos"]:
             if x["tipo"] == "secao":
                 self.por(rotulo(x["titulo"], "secao"))
@@ -220,22 +234,9 @@ class Popup(Gtk.Window):
             c = self.cartao(x["titulo"], x["texto"], classe, mono=x["tipo"] in ("parte", "porta"))
             if x.get("comando"):
                 self.comando(c, x["comando"])
-        for v in r["versoes"]:
-            self.convite(v)
         if r["desconhecidas"]:
             n = len(r["desconhecidas"])
             self.cartao(f"{n} linha{'s' if n > 1 else ''} que ainda não conheço", "\n".join(l[:90] for l in r["desconhecidas"][:5]) + ("\n…" if n > 5 else ""))
-        if r["proximos"]:
-            c = self.cartao("O que fazer agora")
-            for titulo, cmd, nivel in r["proximos"]:
-                linha = Gtk.Box(spacing=8, margin_top=6)
-                linha.pack_start(self.bola(nivel), False, False, 0)
-                linha.pack_start(rotulo(f"{titulo} ({NOMES[nivel].lower()})"), True, True, 0)
-                c.pack_start(linha, False, False, 0)
-                self.comando(c, cmd)
-            if any(n == "ativo" for *_, n in r["proximos"]):
-                c.pack_start(rotulo("Os comandos ativos são só para alvo seu ou com autorização por escrito.", "fraco"), False, False, 0)
-            c.show_all()
         if r["defesa"]:
             c = Gtk.Box()
             c.get_style_context().add_class("bloco")
@@ -246,6 +247,18 @@ class Popup(Gtk.Window):
             self.por(c)
         self.rodape(texto, r)
 
+    def agora(self, proximos):
+        if not proximos:
+            return
+        c = self.cartao("O que fazer agora")
+        for titulo, cmd, nivel in proximos:
+            linha = Gtk.Box(spacing=8, margin_top=6)
+            linha.pack_start(self.bola(nivel), False, False, 0)
+            linha.pack_start(rotulo(f"{titulo} ({NOMES[nivel].lower()})"), True, True, 0)
+            c.pack_start(linha, False, False, 0)
+            self.comando(c, cmd)
+        c.show_all()
+
     def bola(self, nivel):
         b = Gtk.DrawingArea(width_request=16, height_request=16, valign=Gtk.Align.START, margin_top=2)
         cor = Gdk.RGBA()
@@ -254,10 +267,12 @@ class Popup(Gtk.Window):
         return b
 
     def comando(self, c, texto):
-        c.pack_start(rotulo(texto, "mono"), False, False, 0)
-        b = botao("Copiar comando", lambda w: self.copiar(w, texto))
-        b.set_halign(Gtk.Align.START)
-        c.pack_start(b, False, False, 0)
+        linha = Gtk.Box(spacing=8)
+        linha.pack_start(rotulo(texto, "mono"), True, True, 0)
+        b = botao("Copiar", lambda w: self.copiar(w, texto))
+        b.set_valign(Gtk.Align.START)
+        linha.pack_end(b, False, False, 0)
+        c.pack_start(linha, False, False, 0)
         c.show_all()
 
     # ---- IA e "não ajudou"
@@ -414,29 +429,40 @@ class Popup(Gtk.Window):
         if not lista:
             junta(rotulo("Nenhuma falha encontrada nesta base. Isso não significa que é seguro."))
         else:
-            n = len(lista)
-            junta(rotulo(f"Possivelmente afetado: {n} falha{'s' if n > 1 else ''} no NVD, das mais urgentes para as menos.", "nome"))
+            reais, outras = [f for f in lista if f["ataques"]], [f for f in lista if not f["ataques"]]
+            junta(rotulo("Possivelmente afetado", "nome"))
             t = "A versão sozinha não prova a falha. Ela pode depender da configuração ou já ter sido corrigida."
             if v["distro"]:
                 t += " Aqui isso é ainda mais provável: o programa veio de uma distribuição, que costuma corrigir falhas sem mudar o número principal da versão."
             junta(rotulo(t))
-            mostradas = [0]
-            area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=6)
-
-            def mais(*_):
-                for f in lista[mostradas[0]:mostradas[0] + (3 if not mostradas[0] else 10)]:
-                    area.pack_start(self.falha(f), False, False, 0)
-                    mostradas[0] += 1
-                area.show_all()
-                resta = n - mostradas[0]
-                ver.set_label(f"Ver mais ({resta} restantes)")
-                ver.set_visible(resta > 0)
-            ver = botao("", mais)
-            ver.set_no_show_all(True)
-            junta(area)
-            cartao.pack_start(ver, False, False, 0)
-            mais()
+            junta(self.grupo(f"Usadas em ataques reais ({len(reais)})", reais, True) if reais else rotulo("Nenhuma consta como usada em ataques reais."))
+            if outras:
+                junta(self.grupo(f"Outras falhas conhecidas ({len(outras)})", outras, False))
         junta(rotulo(falhas.AVISO_NVD, "fraco"))
+
+    def grupo(self, titulo, lista, aberto):
+        """Grupo que abre e fecha. As falhas só são desenhadas quando ele abre."""
+        g = Gtk.Expander(label=titulo, margin_top=6)
+        area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_top=8)
+        ver = botao("", lambda *_: mais(10))
+        ver.set_no_show_all(True)
+        corpo = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        corpo.pack_start(area, False, False, 0)
+        corpo.pack_start(ver, False, False, 0)
+        g.add(corpo)
+        mostradas = [0]
+
+        def mais(n):
+            for f in lista[mostradas[0]:mostradas[0] + n]:
+                area.pack_start(self.falha(f), False, False, 0)
+                mostradas[0] += 1
+            area.show_all()
+            resta = len(lista) - mostradas[0]
+            ver.set_label(f"Ver mais ({resta})")
+            ver.set_visible(resta > 0)
+        g.connect("notify::expanded", lambda *_: g.get_expanded() and not mostradas[0] and mais(3))
+        g.set_expanded(aberto)
+        return g
 
     def falha(self, f):
         c = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
@@ -446,8 +472,7 @@ class Popup(Gtk.Window):
         c.pack_start(rotulo(f["resumo"] or "Ainda sem explicação em português. Texto original: " + orig), False, False, 0)
         if f["condicao"]:
             c.pack_start(rotulo(f["condicao"]), False, False, 0)
-        fatos = [f"Usada em ataques reais: {'sim' if f['ataques'] else 'não consta'}",
-                 f"Exploit público: {'sim' if f['exploit'] else 'não consta'}"]
+        fatos = [f"Exploit público: {'sim' if f['exploit'] else 'não consta'}"]
         if f["epss"] is not None:
             p = f["epss"] * 100
             fatos.append("Chance de exploração em 30 dias (EPSS): " + ("menos de 1%" if p < 1 else "mais de 99%" if p > 99 else f"{p:.0f}%"))
@@ -459,14 +484,14 @@ class Popup(Gtk.Window):
 
 
 class Robo(Gtk.Window):
-    def __init__(self):
+    def __init__(self, sair=Gtk.main_quit):
         super().__init__(title="Robozinho", decorated=False, skip_taskbar_hint=True, skip_pager_hint=True, resizable=False)
+        self.sair = sair
         self.set_type_hint(Gdk.WindowTypeHint.UTILITY)
         self.set_keep_above(True)
         self.set_accept_focus(False)
         self.stick()
         self.set_app_paintable(True)
-        self.set_tooltip_text("Selecione um texto e clique em mim")
         visual = self.get_screen().get_rgba_visual()
         if visual:
             self.set_visual(visual)
@@ -478,7 +503,7 @@ class Robo(Gtk.Window):
         self.connect("motion-notify-event", self.moveu)
         self.connect("button-release-event", self.soltou)
         self.connect("configure-event", self.mudou_lugar)
-        self.connect("destroy", Gtk.main_quit)
+        self.connect("destroy", lambda *_: self.sair())
         self.gravacao = 0
         self.popup = Popup(self)
         area, cfg = self.area(), ler_cfg()
@@ -493,7 +518,6 @@ class Robo(Gtk.Window):
 
     def mudar(self, nivel):
         self.nivel = nivel
-        self.set_tooltip_text(f"Nível: {NOMES[nivel]}" if nivel else "Selecione um texto e clique em mim")
         self.queue_draw()
 
     def desenhar(self, _, c):
@@ -563,14 +587,16 @@ class Robo(Gtk.Window):
     def clicou(self):
         if self.popup.get_visible():
             return self.popup.hide()
-        prim = Gtk.Clipboard.get(Gdk.SELECTION_PRIMARY)
+        self.explicar_selecao()
 
+    def explicar_selecao(self):
+        """Usado pelo clique e pelo atalho de teclado."""
         def chegou(_, texto):
             if texto and texto.strip():
                 self.popup.escrever(texto.strip()[:20000])
                 self.popup.analisar()
             self.abrir()
-        prim.request_text(chegou)
+        Gtk.Clipboard.get(Gdk.SELECTION_PRIMARY).request_text(chegou)
 
     def abrir(self):
         area, (x, y) = self.area(), self.get_position()
@@ -586,6 +612,8 @@ class Robo(Gtk.Window):
         m = Gtk.Menu()
         ini = Gtk.CheckMenuItem(label="Iniciar junto com o Kali", active=AUTOSTART.exists())
         ini.connect("toggled", lambda w: self.autostart(w.get_active()))
+        tecla = Gtk.CheckMenuItem(label=f"Atalho {atalho.NOME}", active=atalho.ligado())
+        tecla.connect("toggled", lambda w: self.mudar_atalho(w.get_active()))
         limpar = Gtk.MenuItem(label="Limpar texto e explicação")
         limpar.connect("activate", lambda *_: (self.popup.escrever(""), self.popup.boas_vindas()))
         chave = Gtk.MenuItem(label="Chave da IA (Groq)")
@@ -595,13 +623,23 @@ class Robo(Gtk.Window):
         esconder = Gtk.MenuItem(label="Esconder por 10 minutos")
         esconder.connect("activate", lambda *_: (self.popup.hide(), self.hide(), GLib.timeout_add_seconds(600, lambda: self.show_all() and False)))
         sair = Gtk.MenuItem(label="Sair")
-        sair.connect("activate", lambda *_: Gtk.main_quit())
-        for i in (ini, limpar, chave, lista, esconder, Gtk.SeparatorMenuItem(), sair):
+        sair.connect("activate", lambda *_: self.sair())
+        for i in (ini, tecla, limpar, chave, lista, esconder, Gtk.SeparatorMenuItem(), sair):
             m.append(i)
         m.show_all()
         m.attach_to_widget(self)
         m.popup_at_pointer(e)
         self.menu_aberto = m
+
+    def mudar_atalho(self, ligar):
+        try:
+            atalho.ligar() if ligar else atalho.desligar()
+            titulo, texto, classe = ("Atalho ligado", f"Selecione um texto e aperte {atalho.NOME}.", "ok") if ligar else ("Atalho desligado", "", None)
+        except atalho.FalhaAtalho as e:
+            titulo, texto, classe = "Não liguei o atalho", str(e), "aviso"
+        self.popup.limpar()
+        self.popup.cartao(titulo, texto, classe)
+        self.abrir()
 
     def autostart(self, ligar):
         try:
@@ -623,8 +661,24 @@ def main():
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), estilo, Gtk.STYLE_PROVIDER_PRIORITY_USER)
     import signal
     signal.signal(signal.SIGINT, signal.SIG_DFL)
-    Robo().show_all()
-    Gtk.main()
+    robo = []
+
+    def chamado(app, linha):
+        """Roda na primeira abertura e a cada nova chamada, como a do atalho: nunca há dois robôs."""
+        if not robo:
+            robo.append(Robo(app.quit))
+            app.hold()
+        robo[0].show_all()
+        if "--explicar" in linha.get_arguments():
+            robo[0].explicar_selecao()
+        return 0
+    app = Gtk.Application(application_id="br.robozinho.Recon", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+    try:
+        app.register()
+    except GLib.Error:                                      # sem D-Bus: abre assim mesmo, mas o atalho não funciona
+        app = Gtk.Application(flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE | Gio.ApplicationFlags.NON_UNIQUE)
+    app.connect("command-line", chamado)
+    app.run(sys.argv)
 
 
 if __name__ == "__main__":

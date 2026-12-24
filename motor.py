@@ -239,6 +239,36 @@ def explicar_comando(linha, redes=None):
 
 # ---------------------------------------------------------------- resultado
 
+def resumir(blocos):
+    """Uma ou duas frases com o principal, para mostrar no topo."""
+    portas = {}
+    for b in blocos:
+        if b["tipo"] == "porta" and "/" in b["titulo"]:
+            portas.setdefault(b["estado"], []).append(b["titulo"].split("/")[0])
+    if portas:
+        def lista(p):
+            return ", ".join(p[:6]) + ("…" if len(p) > 6 else "")
+        partes = [f"{len(p)} porta{'s' if len(p) > 1 else ''} {nome[len(p) > 1]} ({lista(p)})" for est, nome in
+                  (("open", ("aberta", "abertas")), ("filtered", ("sem resposta clara", "sem resposta clara")), ("closed", ("fechada", "fechadas"))) if (p := portas.get(est))]
+        outros = sum(len(p) for e, p in portas.items() if e not in ("open", "filtered", "closed"))
+        if outros:
+            partes.append(f"{outros} indefinida{'s' if outros > 1 else ''}")
+        return (", ".join(partes[:-1]) + " e " + partes[-1] if len(partes) > 1 else partes[0]) + "."
+    prontos = list(dict.fromkeys(b["resumo"] for b in blocos if b.get("resumo")))
+    if prontos:
+        return " ".join(prontos[:2])
+    for b in blocos:
+        if b["tipo"] == "mensagem" and b["titulo"] in ("O host parece desligado", "Nenhuma porta foi confirmada como aberta", "O nome do alvo não foi encontrado"):
+            return b["titulo"] + "."
+    ligadas = sum(b["tipo"] == "secao" and b["titulo"].startswith("Resultado de") for b in blocos)
+    if ligadas:
+        return "1 máquina respondeu." if ligadas == 1 else f"{ligadas} máquinas responderam."
+    erros = [b for b in blocos if b["tipo"] == "erro"]
+    if erros:
+        return f"O comando tem {len(erros)} problema{'s' if len(erros) > 1 else ''} para corrigir."
+    return ""
+
+
 def achar_versoes(texto):
     """Tecnologias com versão que sabemos consultar, sem repetir."""
     achadas, vistos = [], set()
@@ -281,7 +311,9 @@ def explicar_resultado(linhas):
                 texto += f"\nPrograma: {versao}"
             if estado not in estados:                       # explica cada estado por inteiro só uma vez
                 estados.add(estado)
-                passo = e["passo"] if not (estado == "open" and versao) else "Consulte se essa versão tem falha conhecida, se o botão aparecer abaixo."
+                passo = e["passo"]
+                if estado == "open" and versao:
+                    passo = "Veja no botão se esta versão tem falha conhecida." if achar_versoes(versao) else "Anote o programa e a versão."
                 texto += f"\nAtenção: {e['atencao']}\nPróximo passo: {passo}"
             blocos.append(bloco("porta", f"{porta}/{proto}  {estado}", texto, estado=estado))
             continue
@@ -352,7 +384,7 @@ def responder_duvida(texto):
 def explicar(texto, redes=None):
     """Ponto de entrada. Devolve nivel, blocos, versoes, desconhecidas, ferramenta, proximos, defesa e lacuna."""
     texto = fer.manual.SEM_CORES.sub("", texto.replace("\r", "").replace("\u00a0", " ")).strip()[:20000]
-    r = {"nivel": None, "blocos": [], "versoes": [], "desconhecidas": [], "ferramenta": None, "proximos": [], "defesa": None, "lacuna": False}
+    r = {"nivel": None, "blocos": [], "versoes": [], "desconhecidas": [], "ferramenta": None, "proximos": [], "defesa": None, "lacuna": False, "resumo": ""}
     if not texto:
         return r
     texto = re.sub(r"\\\n\s*", " ", texto)                   # comando quebrado com barra
@@ -403,6 +435,7 @@ def explicar(texto, redes=None):
     if r["ferramenta"] and r["nivel"]:
         r["defesa"] = fer.defesa(r["ferramenta"], usadas)
     r["proximos"] = r["proximos"][:3]
+    r["resumo"] = resumir(r["blocos"]) if r["nivel"] else ""
     r["lacuna"] = r["lacuna"] or bool(r["desconhecidas"]) or any(b.get("manual") or b.get("desconhecida") for b in r["blocos"])
     return r
 
@@ -413,5 +446,6 @@ if __name__ == "__main__":                                  # uso rápido no ter
     print("NÍVEL:", saida["nivel"])
     for b in saida["blocos"]:
         print(f"[{b['tipo']}] {b['titulo']}\n    " + b["texto"].replace("\n", "\n    "))
+    print("RESUMO:", saida["resumo"])
     print("próximos:", saida["proximos"], "| defesa:", bool(saida["defesa"]), "| lacuna:", saida["lacuna"])
     print("versões:", saida["versoes"], "| não conheço:", saida["desconhecidas"])

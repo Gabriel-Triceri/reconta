@@ -8,7 +8,7 @@ if ! /usr/bin/python3 -c 'import gi, cairo; gi.require_version("Gtk","3.0"); fro
   sudo apt update && sudo apt install -y python3-gi python3-gi-cairo gir1.2-gtk-3.0
 fi
 mkdir -p "$DESTINO" "$HOME/.local/share/applications"
-cp robozinho.py motor.py ferramentas.py manual.py falhas.py ia.py conhecimento.json ferramentas.json testes.py "$DESTINO/"
+cp robozinho.py motor.py ferramentas.py manual.py falhas.py ia.py atalho.py conhecimento.json ferramentas.json testes.py "$DESTINO/"
 cat > "$HOME/.local/share/applications/robozinho.desktop" <<FIM
 [Desktop Entry]
 Type=Application
