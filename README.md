@@ -34,7 +34,7 @@ O que ele mostra:
 | Informação | Fonte | Atualização |
 |---|---|---|
 | Opções de cada ferramenta | A ajuda instalada no seu Kali | Junto com o Kali |
-| Explicações em português | `conhecimento.json` e `ferramentas.json` | Neste repositório |
+| Explicações em português | `conhecimento.json` e `ferramentas.json` | Neste repositório, pelo autor |
 | Falhas conhecidas | NVD e EPSS | Na hora da consulta |
 
 Se uma opção não tem explicação em português, ele mostra o texto original do manual.
@@ -58,9 +58,9 @@ Quando o robozinho não sabe algo, aparece **Perguntar à IA**. Ela usa o plano 
 - As respostas da IA podem ter erros.
 - Feito para a área de trabalho padrão do Kali (Xfce).
 
-## Melhorar as explicações
+## Sugerir melhorias
 
-Edite `conhecimento.json` (nmap e resultados) ou `ferramentas.json` (as outras) e confira com `python3 testes.py`. Depois rode `bash instalar.sh` de novo.
+Achou um erro ou falta uma explicação? Abra uma **issue** neste repositório e conte o que aconteceu. Não cole IPs, domínios nem dados de outras pessoas.
 
 ## Remover
 
@@ -69,3 +69,14 @@ Edite `conhecimento.json` (nmap e resultados) ou `ferramentas.json` (as outras) 
 Use as ferramentas só em alvos seus ou com autorização por escrito.
 
 This product uses the NVD API but is not endorsed or certified by the NVD.
+
+## Licença
+
+Copyright (c) 2026 Gabriel Tricerri Andre Niacaris.
+
+Uso gratuito para fins **não comerciais**, pela [PolyForm Strict License 1.0.0](LICENSE.md). Em resumo:
+
+- **Pode:** usar para estudo, pesquisa e projetos pessoais, e em escolas, universidades e órgãos públicos.
+- **Não pode:** vender, usar comercialmente, modificar ou redistribuir. Para compartilhar, envie o link deste repositório.
+
+O texto em inglês de `LICENSE.md` é o que vale. Para outros usos, fale com o autor.
