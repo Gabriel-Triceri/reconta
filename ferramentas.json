@@ -102,7 +102,7 @@
   },
   "theHarvester": {
     "descricao": "Reúne e-mails, nomes e subdomínios ligados a um domínio em fontes públicas.",
-    "ajuda": ["theHarvester", "-h"], "pacote": "theharvester", "base": "código de dezembro de 2026", "nivel": "passivo", "alvo": "opcao", "exemplo": "theHarvester -d example.com -b crtsh",
+    "ajuda": ["theHarvester", "-h"], "pacote": "theharvester", "base": "4.11.1", "nivel": "passivo", "alvo": "opcao", "exemplo": "theHarvester -d example.com -b crtsh",
     "opcoes": {
       "-d": {"texto": "Indica o domínio ou a empresa a pesquisar.", "valor": "domínio", "alvo": true, "apelidos": ["--domain"]},
       "-b": {"texto": "Escolhe as fontes de pesquisa. Algumas precisam de chave.", "valor": "fontes", "apelidos": ["--source"]},
@@ -113,6 +113,7 @@
       "-s": {"texto": "Consulta o Shodan sobre os IPs achados. Precisa de chave.", "apelidos": ["--shodan"]},
       "-r": {"texto": "Verifica no DNS quais nomes existem.", "nivel": "leve", "apelidos": ["--dns-resolve"]},
       "-n": {"texto": "Faz consultas reversas de DNS nas faixas de IP encontradas.", "nivel": "leve", "apelidos": ["--dns-lookup"]},
+      "-e": {"texto": "Escolhe o servidor DNS usado nas verificações. Só existe em algumas versões.", "valor": "servidor", "apelidos": ["--dns-server"]},
       "-c": {"texto": "Tenta adivinhar subdomínios por força bruta no DNS.", "nivel": "ativo", "aviso": "Força bruta gera muitas consultas. Use só com autorização.", "apelidos": ["--dns-brute"]},
       "-t": {"texto": "Verifica se algum subdomínio poderia ser tomado por outra pessoa.", "nivel": "ativo", "aviso": "Acessa os sistemas do alvo. Use só com autorização.", "apelidos": ["--take-over"]},
       "-a": {"texto": "Procura caminhos comuns de API nos sites.", "nivel": "ativo", "aviso": "Acessa os sistemas do alvo. Use só com autorização.", "apelidos": ["--api-scan"]},

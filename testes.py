@@ -179,6 +179,13 @@ class OutrasFerramentas(unittest.TestCase):
         self.assertIn("Fontes puladas", t)
         self.assertNotIn("joao", str(r["blocos"]))
 
+    def test_harvester_real_do_kali(self):
+        r, t = ver("[*] Target: example.com\n[*] Searching CRTsh.\n[*] No IPs found.\n[*] No emails found.\n[*] No people found.\n[*] No hosts found.")
+        self.assertEqual(r["ferramenta"], "theHarvester")
+        self.assertIn("Nenhum subdomínio encontrado", t)
+        self.assertEqual(r["desconhecidas"], [])
+        self.assertNotIn("erro:", ver("theHarvester -d example.com -b crtsh -e 1.1.1.1")[1])
+
     def test_whatweb(self):
         r, t = ver("http://192.168.56.101 [200 OK] Apache[2.2.8], Country[RESERVED][ZZ], HTTPServer[Ubuntu Linux][Apache/2.2.8 (Ubuntu) DAV/2], IP[192.168.56.101], PHP[5.2.4-2ubuntu5.10], Title[Metasploitable2 - Linux, teste]")
         self.assertEqual([(v["nome"], v["versao"], v["distro"]) for v in r["versoes"]], [("Apache", "2.2.8", True), ("PHP", "5.2.4", True)])
