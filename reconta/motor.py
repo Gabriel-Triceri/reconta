@@ -13,11 +13,15 @@ import trilha
 from comum import FERRAMENTAS, SEM_CORES, bloco, maior, nome_oficial
 from correcao import corrigir_comando
 from duvidas import responder_duvida
+from terminal import TERMINAL
 
 NOMES = "|".join(sorted(FERRAMENTAS, key=len, reverse=True)).replace("theHarvester", "the[Hh]arvester")
 # "host" também é uma palavra comum: só vale como comando se vier uma opção, um nome com ponto ou um IP
+# antes da ferramenta pode vir outro programa, como em: cat ips.txt | nmap -iL -
+ANTES = rf"(?:(?:sudo\s+)?(?:{'|'.join(TERMINAL['programas'])})\s[^|;&]*[|;&]+\s*)?"
 LINHA_CMD = re.compile(
-    rf"^(?:.*?[$#]\s+)?((?:sudo\s+(?:-\S+\s+)*)?(?:/usr/s?bin/)?(?!host(?!\s+(?:-|\S*[.:]\S)))({NOMES})(?:\s+(.*))?)$"
+    rf"^(?:.*?[$#]\s+)?({ANTES}(?:sudo\s+(?:-\S+\s+)*)?(?:/usr/s?bin/)?"
+    rf"(?!host(?!\s+(?:-|\S*[.:]\S)))({NOMES})(?:\s+(.*))?)$"
 )
 
 
@@ -81,6 +85,9 @@ def explicar(texto, redes=None):
         "leve": None,
         "trilha": None,
         "dominio": None,
+        "alvo": None,
+        "resultado": False,  # há resultado, e não só comando
+        "portas": False,
     }
     if not texto:
         return r
@@ -110,10 +117,12 @@ def explicar(texto, redes=None):
             elif not linhas and not any(b["titulo"] == nmap.FORA_DO_ESCOPO for b in a["blocos"]):
                 r["leve"] = a["leve"]  # só faz sentido antes de rodar e se o comando estiver certo
             usadas, alvo = a["usadas"], a["alvo"]
+            r["alvo"] = alvo
         if linhas:
             nome = resultados.escolher(nome, linhas)
             if nome == "nmap" or nome is None:
                 blocos, desc, versoes = nmap.explicar_resultado(linhas)
+                r["portas"] = r["portas"] or any(b["tipo"] == "porta" and "/" in b["titulo"] for b in blocos)
             else:
                 blocos, desc = resultados.explicar_resultado(nome, linhas, a["usadas"])
                 versoes = nmap.achar_versoes("\n".join(linhas))
@@ -123,6 +132,7 @@ def explicar(texto, redes=None):
                 r["nivel"] = maior(r["nivel"], None if cmd else FERRAMENTAS[nome]["nivel"])
                 r["blocos"] += blocos
                 r["desconhecidas"] += desc
+                r["resultado"] = True
             elif cmd:
                 r["desconhecidas"] += desc
             elif not versoes:

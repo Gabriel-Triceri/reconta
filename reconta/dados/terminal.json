@@ -1,0 +1,49 @@
+{
+  "operadores": {
+    "|": "Manda o resultado do comando anterior para este.",
+    "|&": "Manda o resultado e os erros do comando anterior para este.",
+    "&&": "Só roda se o comando anterior der certo.",
+    "||": "Só roda se o comando anterior falhar.",
+    ";": "Roda depois do anterior, mesmo que ele falhe.",
+    "&": "Deixa o comando anterior rodando em segundo plano. Se o & faz parte de um endereço de site, coloque o endereço entre aspas."
+  },
+  "redirecionamentos": {
+    ">": "Salva o resultado em {alvo}. Se o arquivo já existir, o conteúdo antigo é apagado.",
+    ">>": "Acrescenta o resultado no fim de {alvo}, sem apagar o que já existe.",
+    "<": "Lê a entrada do arquivo {alvo}.",
+    "2>": "Salva só as mensagens de erro em {alvo}.",
+    "2>>": "Acrescenta as mensagens de erro no fim de {alvo}.",
+    "&>": "Salva o resultado e os erros em {alvo}.",
+    ">&": "Junta as mensagens com outra saída."
+  },
+  "especiais": {
+    "2>&1": "Junta as mensagens de erro com o resultado.",
+    "2>/dev/null": "Esconde as mensagens de erro. Se algo falhar, você não vai ver o motivo.",
+    ">/dev/null": "Descarta o resultado: nada aparece na tela."
+  },
+  "programas": {
+    "grep": {"texto": "Mostra só as linhas que têm o texto procurado.", "opcoes": {"-i": "não diferencia maiúsculas", "-v": "mostra as linhas que não têm o texto", "-E": "aceita padrões avançados", "-P": "aceita padrões do Perl", "-o": "mostra só o trecho encontrado", "-c": "conta as linhas", "-n": "mostra o número da linha", "-w": "procura a palavra inteira", "-A": "mostra também linhas depois", "-B": "mostra também linhas antes", "-C": "mostra linhas antes e depois"}},
+    "awk": {"texto": "Separa cada linha em colunas. $1 é a primeira coluna, e $NF é a última."},
+    "cut": {"texto": "Corta um pedaço de cada linha.", "opcoes": {"-d": "define o separador", "-f": "escolhe a coluna", "-c": "escolhe as letras pela posição"}},
+    "sed": {"texto": "Troca ou apaga textos em cada linha.", "opcoes": {"-n": "só mostra o que for pedido", "-i": "altera o próprio arquivo"}},
+    "tr": {"texto": "Troca ou apaga letras.", "opcoes": {"-d": "apaga as letras indicadas"}},
+    "sort": {"texto": "Coloca as linhas em ordem.", "opcoes": {"-u": "tira as repetidas", "-n": "ordena como números", "-r": "inverte a ordem", "-V": "ordena versões e IPs do jeito certo"}},
+    "uniq": {"texto": "Tira linhas repetidas que estão juntas. Por isso, costuma vir depois do sort.", "opcoes": {"-c": "conta as repetições"}},
+    "wc": {"texto": "Conta linhas, palavras e letras.", "opcoes": {"-l": "conta só as linhas"}},
+    "head": {"texto": "Mostra só o começo.", "opcoes": {"-n": "define quantas linhas"}},
+    "tail": {"texto": "Mostra só o fim.", "opcoes": {"-n": "define quantas linhas", "-f": "continua mostrando as linhas novas"}},
+    "less": {"texto": "Mostra uma tela por vez. Para sair, aperte q."},
+    "more": {"texto": "Mostra uma tela por vez. Para sair, aperte q."},
+    "tee": {"texto": "Mostra na tela e salva em arquivo ao mesmo tempo.", "opcoes": {"-a": "acrescenta, sem apagar o que já existe"}},
+    "xargs": {"texto": "Usa cada linha recebida como argumento de outro comando.", "opcoes": {"-n": "define quantas por vez", "-I": "define onde colocar a linha", "-P": "roda vários ao mesmo tempo"}},
+    "jq": {"texto": "Lê e filtra textos no formato JSON.", "opcoes": {"-r": "mostra o texto sem aspas"}},
+    "cat": {"texto": "Mostra o conteúdo de um arquivo."},
+    "echo": {"texto": "Escreve um texto na tela."},
+    "sleep": {"texto": "Espera alguns segundos."},
+    "ping": {"texto": "Verifica se uma máquina responde."},
+    "curl": {"texto": "Baixa ou consulta um endereço na internet."},
+    "sh": {"texto": "Executa como comando tudo o que receber.", "aviso": "Só use se você confia na origem e já leu o conteúdo."},
+    "bash": {"texto": "Executa como comando tudo o que receber.", "aviso": "Só use se você confia na origem e já leu o conteúdo."},
+    "rm": {"texto": "Apaga arquivos. Não vão para a lixeira.", "aviso": "Confira o nome antes: não dá para desfazer."}
+  }
+}

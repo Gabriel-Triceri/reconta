@@ -81,7 +81,7 @@ def achar(ops, tok, colado):
     return None
 
 
-def explicar_comando(nome, cabeca, toks, sobra, ver_ip):
+def explicar_comando(nome, cabeca, toks, ver_ip):
     """Explica um comando. cabeca é o que vem antes das opções, como ["sudo", "arp-scan"].
 
     ver_ip(alvo) devolve (parte, avisos) para endereços IP, usando a rede da VM.
@@ -209,8 +209,6 @@ def explicar_comando(nome, cabeca, toks, sobra, ver_ip):
         avisos.append(
             bloco("info", "Escolha a fonte com -b", "Sem isso, algumas versões não pesquisam nada.")
         )
-    if sobra:
-        partes.append(bloco("parte", sobra, f"Esta parte é do terminal, não do {nome}. Ainda não explico."))
     if f.get("root") and not ajuda and "sudo" not in cabeca:
         avisos.append(
             bloco(
@@ -227,7 +225,6 @@ def explicar_comando(nome, cabeca, toks, sobra, ver_ip):
             nome, cabeca, usadas, itens, [a for a in alvos if isinstance(a, str)]
         )
         avisos = lentos + avisos
-        leve = None if sobra else leve  # não descartar em silêncio o que vem depois de | ou >
     if not ajuda and not problemas:
         problemas = [tudo_certo(partes)]
     return {

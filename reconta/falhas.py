@@ -70,7 +70,17 @@ def consultar(produtos, versao):
 
     Alguns programas têm dois nomes no NVD, separados por "|". Neste caso, junta as duas listas.
     """
-    juntas = {f["id"]: f for produto in produtos.split("|") for f in _consultar_um(produto, versao)}
+    return _juntar([_consultar_um(produto, versao) for produto in produtos.split("|")])
+
+
+def ja_consultadas(produtos, versao):
+    """A mesma lista de consultar, sem usar a internet, ou None se ainda não foi consultada."""
+    listas = [_memoria.get((produto, versao)) for produto in produtos.split("|")]
+    return None if None in listas else _juntar(listas)
+
+
+def _juntar(listas):
+    juntas = {f["id"]: f for lista in listas for f in lista}
     return sorted(juntas.values(), key=lambda f: (f["ataques"], f["epss"] or 0, f["nota"] or 0), reverse=True)
 
 

@@ -9,8 +9,10 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 import atalho  # noqa: E402
+import comparar  # noqa: E402
 import curiosidades  # noqa: E402
 import ia  # noqa: E402
+import relatorio  # noqa: E402
 from comum import FERRAMENTAS  # noqa: E402
 from config import ler_cfg  # noqa: E402
 from estilo import bola, botao, classes, pilha, rotulo  # noqa: E402
@@ -29,7 +31,8 @@ class Balao(PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
 
     def __init__(self, icone):
         super().__init__(title="Reconta", decorated=False, skip_taskbar_hint=True, resizable=False)
-        self.icone, self.vez, self.texto = icone, 0, ""
+        self.icone, self.vez = icone, 0
+        self.memoria, self.extras = comparar.Memoria(), []
         self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
         self.set_keep_above(True)
         self.set_app_paintable(True)
@@ -170,23 +173,17 @@ class Balao(PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
             c.pack_start(rotulo(texto), False, False, 0)
         return self.por(c, onde)
 
+    @staticmethod
+    def copiar(b, texto):
+        """Copia o texto e confirma no próprio botão."""
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(texto, -1)
+        b.set_label("Copiado")
+
     def comando(self, c, texto):
         """Acrescenta um comando com o botão Copiar."""
         linha = Gtk.Box(spacing=8)
         linha.pack_start(rotulo(texto, "mono"), True, True, 0)
-        linha.pack_end(
-            botao(
-                "Copiar",
-                lambda b: (
-                    Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(texto, -1),
-                    b.set_label("Copiado"),
-                ),
-                "forte",
-            ),
-            False,
-            False,
-            0,
-        )
+        linha.pack_end(botao("Copiar", lambda b: self.copiar(b, texto), "forte"), False, False, 0)
         self.por(linha, c)
 
     def abre(self, titulo, preencher, detalhe="", onde=None, aberto=False, colunas=None):
@@ -299,6 +296,11 @@ class Balao(PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
             self.por(rotulo(resumo.rstrip("."), "resumo"))
         if r["nivel"] in AVISOS:
             self.por(rotulo(AVISOS[r["nivel"]], "suave"))
+        self.extras = []  # frases que não estão em r, mas entram no resumo para copiar
+        mudanca = self.memoria.registrar(texto, r["alvo"]) if r["portas"] else None
+        if mudanca:
+            self.extras += [f"Mudança: {frase}" for frase in mudanca["texto"].split("\n")]
+            self.caixa(mudanca["titulo"], mudanca["texto"], "ok")
         for b in tipo("erro", "aviso", "vazio"):
             self.caixa(b["titulo"], b["texto"], b["tipo"] if b["tipo"] != "vazio" else None)
         if r["corrigido"]:
@@ -403,6 +405,7 @@ class Balao(PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
 
         def chegou(texto, fonte):
             if vez == self.vez:
+                self.extras.append(texto)
                 self.por(rotulo(f"Fonte: {fonte}.", "suave"), self.caixa("Curiosidade", texto, "ia", area))
             return False
 
@@ -460,6 +463,13 @@ class Balao(PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
         if r["lacuna"]:
             linha.pack_start(
                 botao("Perguntar à IA", lambda b: (b.set_sensitive(False), self.preparar_ia(texto, r))),
+                False,
+                False,
+                0,
+            )
+        if r["resultado"] and r["nivel"]:
+            linha.pack_start(
+                botao("Copiar resumo", lambda b: self.copiar(b, relatorio.montar(texto, r, self.extras))),
                 False,
                 False,
                 0,

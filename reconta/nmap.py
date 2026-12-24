@@ -9,7 +9,8 @@ import comandos
 import leitor_scripts
 import manual
 import ritmo
-from comum import BASE, bloco, nome_oficial, redes_da_maquina
+import terminal
+from comum import BASE, bloco, maior, nome_oficial, redes_da_maquina
 
 OPCOES = BASE["opcoes"]
 DISTRO = re.compile(r"(?i:ubuntu|debian)|deb\d|\.el\d|Red ?Hat|CentOS|Fedora")
@@ -153,7 +154,7 @@ def _ver_alvo(alvo, redes):
 def explicar_comando(linha, redes=None):
     """Devolve nivel, blocos, ferramenta, usadas e alvo."""
     redes = redes_da_maquina() if redes is None else redes
-    problemas, partes = [], []
+    problemas = []
     corrigida = linha.translate(TRACOS)
     if corrigida != linha:
         problemas.append(
@@ -183,11 +184,46 @@ def explicar_comando(linha, redes=None):
             juntos[-1] += (" " if juntos[-1] != "<" and t != ">" else "") + t
         else:
             juntos.append(t)
-    toks, sobra = juntos, None
-    for i, t in enumerate(toks):
-        if re.fullmatch(r"[|;<>&]+", t):
-            toks, sobra = toks[:i], " ".join(toks[i:])
-            break
+    comandos_da_linha = terminal.dividir(juntos)
+    # o comando principal é o primeiro com uma ferramenta conhecida
+    conhecido = [any(nome_oficial(Path(t).name) for t in c[1]) for c in comandos_da_linha]
+    principal = conhecido.index(True) if True in conhecido else 0
+    r = None
+    for n, (operador, partes_do_comando, desvios) in enumerate(comandos_da_linha):
+        if conhecido[n] or n == principal:
+            novo = _explicar_um(partes_do_comando, redes)
+            if operador == "|":  # o alvo pode vir do comando anterior
+                novo["blocos"] = [b for b in novo["blocos"] if b["titulo"] != "Faltou o alvo"]
+            if operador:
+                primeira = next((i for i, b in enumerate(novo["blocos"]) if b["tipo"] == "parte"), 0)
+                novo["blocos"].insert(primeira, terminal.explicar_operador(operador))
+            r = _juntar(r, novo) if r else novo
+        else:
+            extras = terminal.explicar_programa(operador, partes_do_comando)
+            r = r or {"nivel": None, "blocos": [], "usadas": {}, "alvo": None, "leve": None}
+            r["blocos"] += extras
+        r["blocos"] += [terminal.explicar_desvio(*d) for d in desvios]
+    if len(comandos_da_linha) > 1 or comandos_da_linha[0][2]:
+        r["leve"] = None  # não descartar em silêncio o que vem depois de | ou >
+    r["blocos"] = problemas + r["blocos"]
+    if any(b["tipo"] == "erro" for b in r["blocos"]):
+        r["blocos"] = [b for b in r["blocos"] if b["tipo"] != "ok"]
+    return r
+
+
+def _juntar(antes, novo):
+    """Junta a explicação de dois comandos da mesma linha. Vale o nível de contato mais alto."""
+    vistos = [b["titulo"] for b in antes["blocos"] if b["tipo"] != "parte"]
+    antes["blocos"] += [b for b in novo["blocos"] if b["titulo"] not in vistos]
+    antes["nivel"] = maior(antes["nivel"], novo["nivel"])
+    antes["usadas"] = antes["usadas"] or novo["usadas"]
+    antes["alvo"] = antes["alvo"] or novo["alvo"]
+    return antes
+
+
+def _explicar_um(toks, redes):
+    """Explica um comando só, sem | nem &&. Devolve nivel, blocos, usadas, alvo e leve."""
+    problemas, partes = [], []
     sudo = "sudo" in toks[:1]
     inicio = next((i for i, t in enumerate(toks) if nome_oficial(Path(t).name)), None)
     if inicio is None:
@@ -195,9 +231,7 @@ def explicar_comando(linha, redes=None):
     else:
         cabeca, nome, toks = toks[: inicio + 1], nome_oficial(Path(toks[inicio]).name), toks[inicio + 1 :]
     if nome != "nmap":
-        r = comandos.explicar_comando(nome, cabeca, toks, sobra, lambda a: _ver_alvo(a, redes))
-        r["blocos"] = problemas + [b for b in r["blocos"] if not (problemas and b["tipo"] == "ok")]
-        return r
+        return comandos.explicar_comando(nome, cabeca, toks, lambda a: _ver_alvo(a, redes))
     if sudo:
         partes.append(bloco("parte", "sudo", "Roda o comando como administrador."))
     partes.append(bloco("parte", "nmap", "Programa que descobre máquinas, portas e serviços na rede."))
@@ -296,11 +330,8 @@ def explicar_comando(linha, redes=None):
                 f"{', '.join(root)} usa recursos de administrador. Se der erro, rode com sudo.",
             )
         )
-    if sobra:
-        partes.append(bloco("parte", sobra, "Esta parte é do terminal, não do nmap. Ainda não explico."))
 
     lentos, leve = ([], None) if ajuda else ritmo.avaliar_nmap(cabeca, usadas, itens, alvos)
-    leve = None if sobra else leve  # não descartar em silêncio o que vem depois de | ou >
     avisos = lentos + avisos
     nivel = None if ajuda else ("leve" if "-sL" in usadas else "ativo")
     if not problemas and not ajuda:

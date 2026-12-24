@@ -1,4 +1,4 @@
-# Reconta, versão 0.6
+# Reconta, versão 0.7
 
 Um assistente que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**.
 
@@ -38,7 +38,7 @@ O balão começa claro. Para trocar: botão direito, **Balão escuro**.
 O que ele mostra:
 
 - **Resumo** em uma linha, no topo
-- **Explicação** de cada parte, com erros comuns e o **comando já corrigido**
+- **Explicação** da linha inteira, inclusive `| grep`, `>` e `&&`, com erros comuns e o **comando já corrigido**
 - **Aviso de comando pesado:** diz se ele pode demorar, chamar atenção ou errar, e mostra uma versão mais leve
 - **Trilha:** em qual das 6 etapas do reconhecimento você está e qual é a próxima
 - **Nível de contato:** verde (passivo), amarelo (leve) ou vermelho (ativo)
@@ -46,6 +46,8 @@ O que ele mostra:
 - **Visão de defesa:** como aquilo aparece para o alvo e como se proteger
 - **Merece atenção:** o que os scripts do nmap (`-sC`) acharam de importante, como FTP sem senha, e como corrigir
 - **Falhas conhecidas** de Apache, nginx, IIS, Tomcat, PHP, WordPress, OpenSSH, vsftpd, ProFTPD, Samba, MySQL e MariaDB
+- **O que mudou:** compara dois resultados do nmap do mesmo alvo, enquanto o programa está aberto
+- **Copiar resumo:** alvo, portas, versões, falhas e correções, para colar no relatório da aula
 - **Curiosidade:** pesquisa sozinho se a versão ainda recebe correções e quem registrou o domínio
 - **Isso não ajudou:** anota o que faltou, só no seu computador
 
@@ -92,6 +94,8 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 | `motor.py` | Ponto de entrada da análise: recebe o texto e junta as respostas |
 | `nmap.py`, `comandos.py` | Explicam comandos: do nmap e das outras ferramentas |
 | `resultados.py`, `leitor_*.py` | Reconhecem e explicam resultados e scripts do nmap |
+| `terminal.py` | Explica o que não é da ferramenta: `\|`, `&&`, `>`, `grep` |
+| `comparar.py`, `relatorio.py` | O que mudou entre dois resultados e o resumo para copiar |
 | `correcao.py`, `ritmo.py`, `sugestoes.py`, `trilha.py`, `duvidas.py` | Comando corrigido, aviso de comando pesado, próximo comando, trilha e dúvidas |
 | `rede.py`, `falhas.py`, `curiosidades.py`, `ia.py` | Consultas à internet: base comum, NVD e EPSS, curiosidades e IA |
 | `manual.py`, `atalho.py`, `config.py` | Ajuda instalada, atalho e preferências |
