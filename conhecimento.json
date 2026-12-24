@@ -112,11 +112,11 @@
   ],
   "ignorar": ["^Starting Nmap", "^Nmap done", "^Service detection performed", "^PORT\\s+STATE", "^OS detection performed", "^Read data files", "^Network Distance", "^OS CPE", "^Device type", "^Initiating ", "^Completed ", "^Scanning ", "^Discovered ", "^Raw packets", "^TRACEROUTE", "^HOP ", "^Other addresses", "^rDNS record", "^#", "^\\s*$"],
   "produtos": [
-    {"nome": "Apache", "padrao": "\\bApache(?: httpd |/| )v?(\\d+\\.\\d+(?:\\.\\d+)?)\\b", "cpe": "apache:http_server"},
+    {"nome": "Apache", "padrao": "\\bApache(?: httpd |[/ \\[])v?(\\d+\\.\\d+(?:\\.\\d+)?)\\b", "cpe": "apache:http_server"},
     {"nome": "OpenSSH", "padrao": "\\bOpenSSH[ _]v?(\\d+\\.\\d+(?:\\.\\d+)?(?:p\\d+)?)\\b", "cpe": "openbsd:openssh"},
-    {"nome": "nginx", "padrao": "\\bnginx[ /]v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "f5:nginx"},
-    {"nome": "PHP", "padrao": "\\bPHP[ /]v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "php:php"},
-    {"nome": "WordPress", "padrao": "\\bWordPress[ /]v?(\\d+\\.\\d+(?:\\.\\d+)?)\\b", "cpe": "wordpress:wordpress"}
+    {"nome": "nginx", "padrao": "\\bnginx[ /\\[]v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "f5:nginx"},
+    {"nome": "PHP", "padrao": "\\bPHP[ /\\[]v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "php:php"},
+    {"nome": "WordPress", "padrao": "\\bWordPress[ /\\[]v?(\\d+\\.\\d+(?:\\.\\d+)?)\\b", "cpe": "wordpress:wordpress"}
   ],
   "falhas": {
     "CVE-2021-41773": {"resumo": "Permite ler arquivos fora da pasta do site e, com CGI ativado, pode permitir executar comandos.", "condicao": "Depende da configuração: as pastas precisam estar sem a regra \"Require all denied\".", "correcao": "2.4.51 ou mais nova (a correção da 2.4.50 foi incompleta)"},
@@ -127,6 +127,11 @@
     "CVE-2024-6387": {"resumo": "Uma falha de tempo no servidor SSH pode permitir executar código remotamente (\"regreSSHion\").", "condicao": "Afeta principalmente Linux com glibc, e é difícil de acontecer na prática.", "correcao": "9.8p1 ou mais nova, ou a atualização da sua distribuição"}
   },
   "duvidas": [
+    {"palavras": ["registrou", "dono", "titular", "whois"], "titulo": "Ver quem registrou um domínio", "comando": "whois example.com", "texto": "Mostra datas, servidores e, quando não está escondido, o titular."},
+    {"palavras": ["subdominio", "subdominios"], "titulo": "Procurar subdomínios", "comando": "subfinder -d example.com", "texto": "Pesquisa em fontes públicas, sem tocar no alvo."},
+    {"palavras": ["tecnologia", "tecnologias", "site", "feito"], "titulo": "Ver as tecnologias de um site", "comando": "whatweb http://192.168.56.101", "texto": "Mostra servidor, linguagem e sistema do site."},
+    {"palavras": ["dns", "dominio", "endereco"], "titulo": "Ver o IP de um domínio", "comando": "dig +short example.com", "texto": "Pergunta ao DNS qual é o endereço do nome."},
+    {"palavras": ["email", "emails", "mail"], "titulo": "Ver os servidores de e-mail de um domínio", "comando": "dig MX example.com", "texto": "Mostra quem recebe os e-mails do domínio."},
     {"palavras": ["porta", "aberta"], "titulo": "Ver quais portas estão abertas", "comando": "nmap 192.168.56.101", "texto": "Testa as 1000 portas TCP mais comuns. Troque o IP pelo da sua máquina de laboratório."},
     {"palavras": ["todas", "portas"], "titulo": "Testar todas as portas", "comando": "nmap -p- 192.168.56.101", "texto": "Testa as 65535 portas TCP. Demora mais."},
     {"palavras": ["versao", "servico", "programa"], "titulo": "Descobrir programas e versões", "comando": "nmap -sV 192.168.56.101", "texto": "Mostra o programa por trás de cada porta aberta."},

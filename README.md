@@ -1,43 +1,68 @@
-# Robozinho (nome provisório), versão 0.1
+# Robozinho (nome provisório), versão 0.2
 
-Um robozinho que fica no canto da tela do Kali e explica, em português, comandos e resultados do `nmap`.
+Um robozinho que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**: `nmap`, `whois`, `dig`, `subfinder`, `theHarvester` e `whatweb`.
 
-## Instalar
+Ele informa e ensina. Não ataca, não explora falhas e não roda o comando que você selecionou.
 
-Dentro da VM, abra o terminal na pasta e rode:
+## Instalar ou atualizar
+
+Feche o robozinho, se estiver aberto (botão direito, **Sair**). Depois, na pasta do projeto, rode:
 
     bash instalar.sh
 
-Depois, procure por **Robozinho** no menu do Kali.
+Procure por **Robozinho** no menu do Kali.
 
 ## Usar
 
-1. Selecione um comando ou resultado do `nmap` no terminal.
+1. Selecione um comando ou resultado no terminal.
 2. Clique no robozinho.
 
-Botão direito nele: iniciar com o Kali, limpar, esconder ou sair. Arraste para mudar de lugar.
+O que ele mostra:
+
+- **Explicação** de cada parte e erros comuns no comando
+- **Nível de contato:** verde (passivo), amarelo (leve) ou vermelho (ativo)
+- **O que fazer agora:** próximo comando com o alvo preenchido, para copiar
+- **Visão de defesa:** como aquilo aparece para o alvo e como se proteger
+- **Falhas conhecidas** de Apache, nginx, OpenSSH, PHP e WordPress
+- **Isso não ajudou:** anota o que faltou, só no seu computador
+
+## De onde vêm as informações
+
+| Informação | Fonte | Atualização |
+|---|---|---|
+| Opções de cada ferramenta | A ajuda instalada no seu Kali | Junto com o Kali |
+| Explicações em português | `conhecimento.json` e `ferramentas.json` | Neste repositório |
+| Falhas conhecidas | NVD e EPSS | Na hora da consulta |
+
+Se uma opção não tem explicação em português, ele mostra o texto original do manual.
+
+## IA opcional
+
+Quando o robozinho não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gratuito do Groq, com a **sua** chave, criada em console.groq.com/keys. Cadastre em botão direito, **Chave da IA (Groq)**. Cada pessoa deve usar a própria chave.
 
 ## Privacidade
 
-- Ele só lê o texto selecionado quando você clica. Não vigia a tela e não executa comandos.
-- Só a consulta de falhas usa a internet. Ela envia ao NVD o nome e a versão da tecnologia, e ao EPSS os números das falhas.
-- Em disco, ele guarda apenas a posição na tela.
+- Ele só lê o texto selecionado quando você clica. Não vigia a tela.
+- Ele roda sozinho apenas pedidos de ajuda, como `nmap --help`, e `ip addr`, para saber a rede da VM.
+- **Falhas:** envia ao NVD o nome e a versão da tecnologia, e ao EPSS os números das falhas.
+- **IA:** mostra o texto antes de enviar e troca IPs, domínios, e-mails e endereços físicos por nomes falsos. Confira sempre: nomes de pessoas ou empresas escritos no meio do texto não são trocados.
+- A chave fica em `~/.config/robozinho/chave_groq`, que só o seu usuário lê. Ela não é criptografada.
+- As anotações ficam em `~/.local/share/robozinho-dados`, também com os dados trocados.
 
 ## Limites
 
-- Entende só o `nmap`.
-- Consulta falhas de Apache, nginx, OpenSSH, PHP e WordPress.
 - "Possivelmente afetado" não quer dizer vulnerável, e "nenhuma falha encontrada" não quer dizer seguro.
+- As respostas da IA podem ter erros.
+- Feito para a área de trabalho padrão do Kali (Xfce).
 
 ## Melhorar as explicações
 
-Edite `conhecimento.json` e confira com `python3 testes.py`. Não precisa programar para mudar os textos.
-Depois rode `bash instalar.sh` de novo.
+Edite `conhecimento.json` (nmap e resultados) ou `ferramentas.json` (as outras) e confira com `python3 testes.py`. Depois rode `bash instalar.sh` de novo.
 
 ## Remover
 
     bash desinstalar.sh
 
-Use o `nmap` só em máquinas suas ou com autorização por escrito.
+Use as ferramentas só em alvos seus ou com autorização por escrito.
 
 This product uses the NVD API but is not endorsed or certified by the NVD.

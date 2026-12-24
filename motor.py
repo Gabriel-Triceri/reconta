@@ -1,7 +1,7 @@
-"""Analisa comandos e resultados do nmap e devolve explicações.
+"""Analisa o texto do usuário e devolve explicações. A parte do nmap fica aqui; as outras, em ferramentas.py.
 
 Este arquivo não usa a rede e não executa nenhum comando do usuário.
-As explicações ficam em conhecimento.json, que qualquer pessoa pode editar.
+As explicações ficam em conhecimento.json e ferramentas.json, que qualquer pessoa pode editar.
 """
 import ipaddress
 import json
@@ -11,12 +11,14 @@ import subprocess
 import unicodedata
 from pathlib import Path
 
+import ferramentas as fer
+
 BASE = json.loads((Path(__file__).parent / "conhecimento.json").read_text("utf-8"))
 OPCOES = BASE["opcoes"]
 SCRIPTS_FORA = {"vuln", "exploit", "brute", "dos", "intrusive", "fuzzer", "malware", "external", "all"}
 SO_PORTAS = {"-p", "-p-", "-F", "--top-ports", "-sV", "-sC", "-O", "-A", "--open"}
 TRACOS = dict.fromkeys(map(ord, "‐‑‒–−"), "-") | {ord("—"): "--"}
-LINHA_NMAP = re.compile(r"^(?:.*?[$#]\s+)?(?:sudo\s+(?:-\S+\s+)*)?(?:/usr/bin/)?nmap(?:\s+(?!scan report)(.*))?$")
+LINHA_CMD = re.compile(r"^(?:.*?[$#]\s+)?((?:sudo\s+(?:-\S+\s+)*)?(?:/usr/bin/)?(nmap|whois|dig|subfinder|the[Hh]arvester|whatweb)(?:\s+(.*))?)$")
 LINHA_PORTA = re.compile(
     r"^(\d+)/(tcp|udp|sctp)\s+(open\|filtered|closed\|filtered|open|closed|filtered|unfiltered)\b\s*(\S+)?\s*(.*)$")
 RAZAO = re.compile(r"^(?:syn-ack|reset|conn-refused|no-response|udp-response|port-unreach|host-unreach|"
@@ -122,6 +124,7 @@ def _ver_alvo(alvo, redes):
 
 
 def explicar_comando(linha, redes=None):
+    """Devolve nivel, blocos, ferramenta, usadas e alvo."""
     redes = redes_da_maquina() if redes is None else redes
     problemas, partes = [], []
     corrigida = linha.translate(TRACOS)
@@ -133,7 +136,7 @@ def explicar_comando(linha, redes=None):
         lex.whitespace_split, lex.commenters = True, ""
         toks = list(lex)
     except ValueError:
-        return {"nivel": None, "blocos": [bloco("erro", "Aspas sem fechar", "Há uma aspa aberta que não foi fechada.")]}
+        return {"nivel": None, "blocos": [bloco("erro", "Aspas sem fechar", "Há uma aspa aberta que não foi fechada.")], "usadas": {}, "alvo": None}
     # <alvo> é um exemplo comum em aulas; não confundir com redirecionamento
     juntos = []
     for t in toks:
@@ -147,9 +150,14 @@ def explicar_comando(linha, redes=None):
             toks, sobra = toks[:i], " ".join(toks[i:])
             break
     sudo = "sudo" in toks[:1]
-    while toks and Path(toks[0]).name != "nmap":
+    while toks and not fer.nome_oficial(Path(toks[0]).name):
         toks.pop(0)
+    nome = fer.nome_oficial(Path(toks[0]).name) if toks else "nmap"
     toks = toks[1:]
+    if nome != "nmap":
+        r = fer.explicar_comando(nome, toks, sobra, lambda a: _ver_alvo(a, redes))
+        r["blocos"] = problemas + [b for b in r["blocos"] if not (problemas and b["tipo"] == "ok")]
+        return r
     if sudo:
         partes.append(bloco("parte", "sudo", "Roda o comando como administrador."))
     partes.append(bloco("parte", "nmap", "Programa que descobre máquinas, portas e serviços na rede."))
@@ -163,8 +171,12 @@ def explicar_comando(linha, redes=None):
             continue
         achadas = _achar_opcao(tok)
         if not achadas:
-            partes.append(bloco("parte", tok, "Ainda não conheço esta opção. Procure com: man nmap"))
-            similar = [o for o in OPCOES if o.lower() == tok.lower()]
+            b = fer.opcao_desconhecida("nmap", tok)
+            if fer.manual.pede_valor("nmap", tok) and i < len(toks) and not toks[i].startswith("-"):
+                b["titulo"] += f" {toks[i]}"
+                i += 1
+            partes.append(b)
+            similar = [o for o in OPCOES if o.lower() == tok.lower()] if b.get("desconhecida") else []
             if similar:
                 problemas.append(bloco("erro", f"{tok} não existe", f"Você quis dizer {similar[0]}? Maiúsculas fazem diferença."))
             continue
@@ -186,6 +198,7 @@ def explicar_comando(linha, redes=None):
             partes.append(bloco("parte", rotulo, texto))
             if op.get("aviso"):
                 avisos.append(bloco("aviso", f"Atenção com {nome}", op["aviso"]))
+            avisos += fer.aviso_versao("nmap", nome)
             if op.get("erro"):
                 problemas.append(bloco("erro", f"Não use {nome}", op["erro"]))
     ajuda = any(OPCOES[o].get("ajuda") for o in usadas)
@@ -220,8 +233,8 @@ def explicar_comando(linha, redes=None):
 
     nivel = None if ajuda else ("leve" if "-sL" in usadas else "ativo")
     if not problemas and not ajuda:
-        problemas = [bloco("ok", "Não achei erros no comando", "Mesmo assim, confira o IP antes de rodar.")]
-    return {"nivel": nivel, "blocos": problemas + avisos + partes}
+        problemas = [fer.tudo_certo(partes)]
+    return {"nivel": nivel, "blocos": problemas + avisos + fer.aviso_instalacao("nmap") + partes, "usadas": usadas, "alvo": alvos[0] if alvos else None}
 
 
 # ---------------------------------------------------------------- resultado
@@ -303,16 +316,27 @@ def _simples(s):
 def responder_duvida(texto):
     t = texto.strip()
     blocos = []
-    for tok in re.findall(r"(?<!\S)--?[A-Za-z][\w-]*", t.translate(TRACOS)):
-        for nome, _ in _achar_opcao(tok) or []:
-            blocos.append(bloco("parte", nome, OPCOES[nome]["texto"]))
     simples = _simples(t)
     palavras = set(re.findall(r"[\w|]+", simples))
+    citada = next((n for n in fer.FERRAMENTAS if n.lower() in palavras), None)
+    for tok in re.findall(r"(?<!\S)(?:--?|\+)[A-Za-z][\w-]*", t.translate(TRACOS)):
+        if citada and citada != "nmap":
+            ops = fer.FERRAMENTAS[citada]["opcoes"]
+            achada = fer._achar(ops, tok, False)
+            blocos.append(bloco("parte", tok, ops[achada[0]]["texto"]) if achada else fer.opcao_desconhecida(citada, tok))
+            continue
+        for nome, _ in _achar_opcao(tok) or []:
+            blocos.append(bloco("parte", nome, OPCOES[nome]["texto"] + ("" if citada else " (no nmap)")))
+        if not _achar_opcao(tok):
+            blocos.append(fer.opcao_desconhecida("nmap", tok))
     for estado, e in BASE["estados"].items():
         if estado in palavras:
             blocos.append(bloco("porta", estado, f"{e['significa']}\nAtenção: {e['atencao']}\nPróximo passo: {e['passo']}", estado=estado))
     if blocos:
         return blocos
+    if citada and len(palavras) <= 6:
+        f = fer.FERRAMENTAS[citada]
+        return [bloco("sugestao", citada, f["descricao"] + " Exemplo:", comando=f["exemplo"])]
     if re.search(r"seems down|parece desligado|host.*(desligado|down)", simples):
         m = BASE["mensagens"][0]
         return [bloco("mensagem", m["titulo"], f"{m['significa']}\nAtenção: {m['atencao']}\nPróximo passo: {m['passo']}")]
@@ -326,38 +350,60 @@ def responder_duvida(texto):
 
 
 def explicar(texto, redes=None):
-    """Ponto de entrada. Devolve nivel, blocos, versoes e desconhecidas."""
-    texto = texto.replace("\r", "").replace("\u00a0", " ").strip()[:20000]
-    r = {"nivel": None, "blocos": [], "versoes": [], "desconhecidas": []}
+    """Ponto de entrada. Devolve nivel, blocos, versoes, desconhecidas, ferramenta, proximos, defesa e lacuna."""
+    texto = fer.manual.SEM_CORES.sub("", texto.replace("\r", "").replace("\u00a0", " ")).strip()[:20000]
+    r = {"nivel": None, "blocos": [], "versoes": [], "desconhecidas": [], "ferramenta": None, "proximos": [], "defesa": None, "lacuna": False}
     if not texto:
         return r
     texto = re.sub(r"\\\n\s*", " ", texto)                   # comando quebrado com barra
-    comandos, resto = [], []
-    for l in texto.split("\n"):
-        m = LINHA_NMAP.match(l.strip())
-        (comandos if m else resto).append(l.strip())
-    comandos = [c for c in comandos if not re.match(r"nmap: ", c)]
-    resto = [l for l in resto if l and not re.match(r"^[┌└].*", l)]
-    for c in comandos[:3]:
-        c = re.sub(r"^.*?[$#]\s+(?=(sudo|nmap|/usr))", "", c)
-        a = explicar_comando(c, redes)
-        r["nivel"] = a["nivel"] or r["nivel"]
-        if len(comandos) > 1 or resto:
-            r["blocos"].append(bloco("secao", c))
-        r["blocos"] += a["blocos"]
-    if resto:
-        blocos, desconhecidas, r["versoes"] = explicar_resultado(resto)
-        if blocos:
-            r["nivel"] = "ativo"
-            r["blocos"] += blocos
-            r["desconhecidas"] = desconhecidas
-        elif not comandos and not r["versoes"]:
-            r["blocos"] = responder_duvida(texto)
-            if not r["blocos"]:
-                r["blocos"] = [bloco("vazio", "Ainda não conheço isso",
-                                     "Por enquanto eu entendo só o nmap: comandos, resultados e dúvidas simples, como \"o que é filtered\".")]
-        elif not blocos and not r["versoes"]:
-            r["desconhecidas"] = desconhecidas
+    trechos = [[None, []]]                                    # cada comando com as linhas que vieram depois dele
+    for l in (x.strip() for x in texto.split("\n")):
+        m = LINHA_CMD.match(l)
+        if m and not (l.endswith("?") or re.match(r"(?:e|é|faz|serve|scan report)\b", m.group(3) or "")):
+            trechos.append([m.group(1), []])
+        elif l and not re.match(r"^[┌└]", l):
+            trechos[-1][1].append(l)
+    trechos = [t for t in trechos if t[0] or t[1]][:4]
+    varios, usadas = len(trechos) > 1 or bool(trechos and trechos[0][0] and trechos[0][1]), {}
+    for cmd, linhas in trechos:
+        a = {"usadas": {}, "alvo": None}
+        nome = None
+        if cmd:
+            a = explicar_comando(cmd, redes)
+            nome = fer.nome_oficial(LINHA_CMD.match(cmd).group(2))
+            r["nivel"] = fer.maior(r["nivel"], a["nivel"])
+            if varios:
+                r["blocos"].append(bloco("secao", cmd))
+            r["blocos"] += a["blocos"]
+            usadas = a["usadas"]
+        if linhas:
+            nome = fer.detectar(linhas) or nome
+            if nome == "nmap" or nome is None:
+                blocos, desc, versoes = explicar_resultado(linhas)
+            else:
+                blocos, desc = fer.explicar_resultado(nome, linhas, a["usadas"])
+                versoes = achar_versoes("\n".join(linhas))
+            r["versoes"] += [v for v in versoes if v not in r["versoes"]]
+            if blocos:
+                nome = nome or "nmap"
+                r["nivel"] = fer.maior(r["nivel"], None if cmd else fer.FERRAMENTAS[nome]["nivel"])
+                r["blocos"] += blocos
+                r["desconhecidas"] += desc
+            elif cmd:
+                r["desconhecidas"] += desc
+            elif not versoes:
+                r["blocos"] += responder_duvida("\n".join(linhas))
+            if nome:
+                r["proximos"] += [p for p in fer.proximos(nome, linhas, a["alvo"]) if p not in r["proximos"]]
+        r["ferramenta"] = nome or r["ferramenta"]
+    if not r["blocos"] and not r["versoes"]:
+        r["blocos"] = [bloco("vazio", "Ainda não conheço isso", "Eu entendo comandos e resultados de: " + ", ".join(fer.FERRAMENTAS) +
+                             ". Também respondo dúvidas simples, como \"o que é filtered\".")]
+        r["lacuna"] = True
+    if r["ferramenta"] and r["nivel"]:
+        r["defesa"] = fer.defesa(r["ferramenta"], usadas)
+    r["proximos"] = r["proximos"][:3]
+    r["lacuna"] = r["lacuna"] or bool(r["desconhecidas"]) or any(b.get("manual") or b.get("desconhecida") for b in r["blocos"])
     return r
 
 
@@ -367,4 +413,5 @@ if __name__ == "__main__":                                  # uso rápido no ter
     print("NÍVEL:", saida["nivel"])
     for b in saida["blocos"]:
         print(f"[{b['tipo']}] {b['titulo']}\n    " + b["texto"].replace("\n", "\n    "))
+    print("próximos:", saida["proximos"], "| defesa:", bool(saida["defesa"]), "| lacuna:", saida["lacuna"])
     print("versões:", saida["versoes"], "| não conheço:", saida["desconhecidas"])

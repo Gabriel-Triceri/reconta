@@ -1,11 +1,12 @@
 #!/usr/bin/python3
-"""Robozinho flutuante que explica comandos e resultados do nmap.
+"""Robozinho flutuante que explica comandos e resultados de ferramentas de reconhecimento.
 
-Só lê o texto selecionado quando você clica. Não executa comandos nem vigia a tela.
+Só lê o texto selecionado quando você clica. Não executa o comando selecionado nem vigia a tela.
 """
 import json
 import math
 import os
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -17,6 +18,8 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 import falhas  # noqa: E402
+import ia  # noqa: E402
+import manual  # noqa: E402
 from motor import BASE, explicar  # noqa: E402
 
 PASTA_CFG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
@@ -46,6 +49,9 @@ CSS = b"""
 .pop .erro { background: #4a1f26; }
 .pop .aviso { background: #453612; }
 .pop .ok { background: #1a4030; }
+.pop entry { background: #0d151c; color: #eef3f6; border: 1px solid #4a5f6f; }
+.pop expander title { color: #eef3f6; font-weight: bold; font-size: 14px; }
+.pop .ia { background: #2b2747; }
 .pop .mono { font-family: monospace; }
 .pop .secao { font-weight: bold; font-size: 15px; padding-top: 8px; }
 """
@@ -118,7 +124,7 @@ class Popup(Gtk.Window):
         self.saida = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.rolagem.add(self.saida)
         caixa.pack_start(self.rolagem, True, True, 0)
-        caixa.pack_start(rotulo("O texto fica neste computador. Só a consulta de falhas usa a internet.", "fraco"), False, False, 0)
+        caixa.pack_start(rotulo("O texto fica neste computador. Só a consulta de falhas e a IA usam a internet, quando você pede.", "fraco"), False, False, 0)
         caixa.show_all()
         self.boas_vindas()
 
@@ -155,7 +161,7 @@ class Popup(Gtk.Window):
     def boas_vindas(self):
         self.limpar()
         self.robo.mudar(None)
-        self.cartao("Como usar", "1. Selecione um comando ou resultado do nmap no terminal.\n2. Clique no robozinho.\n\n"
+        self.cartao("Como usar", "1. Selecione um comando ou resultado no terminal.\n2. Clique no robozinho.\n\nEu entendo nmap, whois, dig, subfinder, theHarvester e whatweb.\n\n"
                     "Você também pode escrever aqui, por exemplo: \"o que é filtered\". Ctrl+Enter explica, Esc fecha.")
 
     def escrever(self, texto):
@@ -177,15 +183,33 @@ class Popup(Gtk.Window):
         if not texto.strip():
             return self.boas_vindas()
         self.limpar()
-        r = explicar(texto)
+        vez = self.vez
+        espera = self.por(rotulo("Analisando…", "fraco"))     # a primeira leitura do manual pode levar alguns segundos
+
+        def trabalho():
+            try:
+                r = explicar(texto)
+            except Exception as e:                          # nunca deixar o pop-up preso em "Analisando"
+                r = f"{type(e).__name__}: {e}"
+            GLib.idle_add(pronto, r)
+
+        def pronto(r):
+            if vez == self.vez:
+                self.saida.remove(espera)
+                if isinstance(r, str):
+                    self.cartao("Algo deu errado aqui", f"Este é um defeito do robozinho. Detalhe: {r}", "erro")
+                elif not r["blocos"] and not r["versoes"]:
+                    self.boas_vindas()
+                else:
+                    self.mostrar(texto, r)
+            return False
+        threading.Thread(target=trabalho, daemon=True).start()
+
+    def mostrar(self, texto, r):
         self.robo.mudar(r["nivel"])
         if r["nivel"]:
             faixa = Gtk.Box(spacing=8)
-            bola = Gtk.DrawingArea(width_request=16, height_request=16, valign=Gtk.Align.START, margin_top=2)
-            cor = Gdk.RGBA()
-            cor.parse(CORES[r["nivel"]])
-            bola.connect("draw", lambda _, c: (Gdk.cairo_set_source_rgba(c, cor), c.arc(8, 8, 7, 0, math.tau), c.fill()) and False)
-            faixa.pack_start(bola, False, False, 0)
+            faixa.pack_start(self.bola(r["nivel"]), False, False, 0)
             faixa.pack_start(rotulo(BASE["niveis"][r["nivel"]]), True, True, 0)
             self.por(faixa)
         for x in r["blocos"]:
@@ -195,14 +219,149 @@ class Popup(Gtk.Window):
             classe = x["tipo"] if x["tipo"] in ("erro", "aviso", "ok") else None
             c = self.cartao(x["titulo"], x["texto"], classe, mono=x["tipo"] in ("parte", "porta"))
             if x.get("comando"):
-                c.pack_start(rotulo(x["comando"], "mono"), False, False, 0)
-                c.pack_start(botao("Copiar comando", lambda w, t=x["comando"]: self.copiar(w, t)), False, False, 0)
-                c.show_all()
+                self.comando(c, x["comando"])
         for v in r["versoes"]:
             self.convite(v)
         if r["desconhecidas"]:
             n = len(r["desconhecidas"])
             self.cartao(f"{n} linha{'s' if n > 1 else ''} que ainda não conheço", "\n".join(l[:90] for l in r["desconhecidas"][:5]) + ("\n…" if n > 5 else ""))
+        if r["proximos"]:
+            c = self.cartao("O que fazer agora")
+            for titulo, cmd, nivel in r["proximos"]:
+                linha = Gtk.Box(spacing=8, margin_top=6)
+                linha.pack_start(self.bola(nivel), False, False, 0)
+                linha.pack_start(rotulo(f"{titulo} ({NOMES[nivel].lower()})"), True, True, 0)
+                c.pack_start(linha, False, False, 0)
+                self.comando(c, cmd)
+            if any(n == "ativo" for *_, n in r["proximos"]):
+                c.pack_start(rotulo("Os comandos ativos são só para alvo seu ou com autorização por escrito.", "fraco"), False, False, 0)
+            c.show_all()
+        if r["defesa"]:
+            c = Gtk.Box()
+            c.get_style_context().add_class("bloco")
+            e = Gtk.Expander(label=r["defesa"]["titulo"], hexpand=True)
+            e.add(rotulo(r["defesa"]["texto"]))
+            e.get_child().set_margin_top(6)
+            c.pack_start(e, True, True, 0)
+            self.por(c)
+        self.rodape(texto, r)
+
+    def bola(self, nivel):
+        b = Gtk.DrawingArea(width_request=16, height_request=16, valign=Gtk.Align.START, margin_top=2)
+        cor = Gdk.RGBA()
+        cor.parse(CORES[nivel])
+        b.connect("draw", lambda _, c: (Gdk.cairo_set_source_rgba(c, cor), c.arc(8, 8, 7, 0, math.tau), c.fill()) and False)
+        return b
+
+    def comando(self, c, texto):
+        c.pack_start(rotulo(texto, "mono"), False, False, 0)
+        b = botao("Copiar comando", lambda w: self.copiar(w, texto))
+        b.set_halign(Gtk.Align.START)
+        c.pack_start(b, False, False, 0)
+        c.show_all()
+
+    # ---- IA e "não ajudou"
+    def rodape(self, texto, r):
+        linha = Gtk.Box(spacing=8)
+        if r["lacuna"]:
+            linha.pack_start(botao("Perguntar à IA", lambda b: (b.set_sensitive(False), self.preparar_ia(texto, r))), False, False, 0)
+
+        def guardar(b):
+            try:
+                ia.nao_ajudou(texto, r["ferramenta"])
+                b.set_label("Anotado neste computador")
+            except OSError:
+                b.set_label("Não consegui anotar")
+            b.set_sensitive(False)
+        linha.pack_start(botao("Isso não ajudou", guardar), False, False, 0)
+        self.por(linha)
+
+    def pedir_chave(self, depois=None):
+        c = self.cartao("Cadastrar chave gratuita do Groq", "1. Crie a chave em console.groq.com/keys, com a sua conta.\n2. Cole abaixo.\nEla fica só neste computador. Não divida a sua chave com ninguém.", "ia")
+        campo = Gtk.Entry(visibility=False, placeholder_text="gsk_…", input_purpose=Gtk.InputPurpose.PASSWORD)
+        aviso = rotulo("", "fraco")
+
+        def salvar(*_):
+            try:
+                ia.gravar_chave(campo.get_text())
+            except ia.FalhaIA as e:
+                return aviso.set_text(str(e))
+            except OSError:
+                return aviso.set_text("Não consegui salvar a chave neste computador.")
+            campo.set_text("")
+            self.saida.remove(c)
+            depois() if depois else self.cartao("Chave salva", "Quando eu não souber algo, vai aparecer o botão \"Perguntar à IA\".", "ok")
+        campo.connect("activate", salvar)
+        linha = Gtk.Box(spacing=8)
+        linha.pack_start(botao("Salvar chave", salvar, "forte"), False, False, 0)
+        if ia.ler_chave():
+            linha.pack_start(botao("Apagar a chave salva", lambda b: (ia.apagar_chave(), b.set_label("Apagada"), b.set_sensitive(False))), False, False, 0)
+        for w in (campo, linha, aviso):
+            c.pack_start(w, False, False, 0)
+        c.show_all()
+        self.rolar_fim()
+
+    def rolar_fim(self):
+        def f():
+            a = self.rolagem.get_vadjustment()
+            a.set_value(a.get_upper())
+            return False
+        GLib.timeout_add(120, f)
+
+    def preparar_ia(self, texto, r):
+        if not ia.ler_chave():
+            return self.pedir_chave(lambda: self.preparar_ia(texto, r))
+        escondido, mapa = ia.esconder(texto[:ia.MAX_TEXTO])
+        ajuda = ""
+        if r["ferramenta"]:
+            ajuda = "\n".join(filter(None, (manual.procurar(r["ferramenta"], b["titulo"].split()[0]) for b in r["blocos"] if b.get("manual"))))
+        c = self.cartao("É isto que vai para a IA", "Troquei IPs, domínios e e-mails por nomes falsos. Confira e apague o que não quiser enviar.", "ia")
+        campo = Gtk.TextView(wrap_mode=Gtk.WrapMode.CHAR, left_margin=8, right_margin=8, top_margin=6, bottom_margin=6, accepts_tab=False)
+        campo.get_buffer().set_text(escondido)
+        rol = Gtk.ScrolledWindow(min_content_height=110, max_content_height=110)
+        rol.get_style_context().add_class("campo")
+        rol.add(campo)
+        c.pack_start(rol, False, False, 0)
+        aviso = rotulo("", "fraco")
+
+        def enviar(b):
+            buf = campo.get_buffer()
+            final = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False).strip()
+            if not final:
+                return aviso.set_text("Não há texto para enviar.")
+            b.set_sensitive(False)
+            b.set_label("Perguntando…")
+            vez = self.vez
+
+            def trabalho():
+                try:
+                    res = (True, ia.revelar(ia.perguntar(ia.montar(final, ajuda), ia.ler_chave() or ""), mapa))
+                except ia.FalhaIA as e:
+                    res = (False, str(e))
+                except Exception as e:
+                    res = (False, f"Erro inesperado: {type(e).__name__}")
+                GLib.idle_add(pronto, *res)
+
+            def pronto(certo, resposta):
+                if vez == self.vez:
+                    if certo:
+                        self.saida.remove(c)
+                        self.cartao("Resposta da IA", resposta, "ia").pack_start(rotulo("Feita por IA: pode ter erro. Confira no manual antes de usar.", "fraco"), False, False, 0)
+                        self.saida.show_all()
+                    else:
+                        aviso.set_text(resposta)
+                        b.set_sensitive(True)
+                        b.set_label("Tentar de novo")
+                    self.rolar_fim()
+                return False
+            threading.Thread(target=trabalho, daemon=True).start()
+        linha = Gtk.Box(spacing=8)
+        linha.pack_start(botao("Enviar ao Groq", enviar, "forte"), False, False, 0)
+        linha.pack_start(botao("Cancelar", lambda *_: self.saida.remove(c)), False, False, 0)
+        c.pack_start(linha, False, False, 0)
+        c.pack_start(aviso, False, False, 0)
+        c.show_all()
+        self.rolar_fim()
 
     def copiar(self, b, texto):
         Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(texto, -1)
@@ -429,11 +588,15 @@ class Robo(Gtk.Window):
         ini.connect("toggled", lambda w: self.autostart(w.get_active()))
         limpar = Gtk.MenuItem(label="Limpar texto e explicação")
         limpar.connect("activate", lambda *_: (self.popup.escrever(""), self.popup.boas_vindas()))
+        chave = Gtk.MenuItem(label="Chave da IA (Groq)")
+        chave.connect("activate", lambda *_: (self.popup.limpar(), self.popup.pedir_chave(), self.abrir()))
+        lista = Gtk.MenuItem(label="Ver o que não ajudou", sensitive=ia.ARQ_FEEDBACK.exists())
+        lista.connect("activate", lambda *_: subprocess.Popen(["xdg-open", str(ia.ARQ_FEEDBACK)], stderr=subprocess.DEVNULL))
         esconder = Gtk.MenuItem(label="Esconder por 10 minutos")
         esconder.connect("activate", lambda *_: (self.popup.hide(), self.hide(), GLib.timeout_add_seconds(600, lambda: self.show_all() and False)))
         sair = Gtk.MenuItem(label="Sair")
         sair.connect("activate", lambda *_: Gtk.main_quit())
-        for i in (ini, limpar, esconder, Gtk.SeparatorMenuItem(), sair):
+        for i in (ini, limpar, chave, lista, esconder, Gtk.SeparatorMenuItem(), sair):
             m.append(i)
         m.show_all()
         m.attach_to_widget(self)

@@ -1,0 +1,198 @@
+{
+  "nmap": {
+    "descricao": "Programa que descobre máquinas, portas e serviços na rede.",
+    "ajuda": ["nmap", "--help"], "pacote": "nmap", "base": "7.94", "nivel": "ativo", "exemplo": "nmap -sV 192.168.56.101",
+    "fora_da_ajuda": ["-PR", "-p-", "-vv", "--version-light", "--privileged", "--unprivileged", "--disable-arp-ping", "-oA", "--version"],
+    "defesa": {
+      "aparece": "O alvo recebe muitas conexões em portas diferentes, vindas do mesmo IP, em pouco tempo. Firewalls e sistemas de detecção costumam reconhecer isso.",
+      "proteger": "Feche o que não usa, libere no firewall só as portas necessárias e crie alerta para um IP que toca muitas portas seguidas.",
+      "opcoes": {
+        "-sT": "-sT completa a conexão, então os próprios serviços podem registrar o seu IP.",
+        "-sS": "-sS não completa a conexão. Costuma não aparecer no registro do serviço, mas aparece no firewall ou no detector de intrusão.",
+        "-sV": "-sV conversa com cada serviço, e isso costuma deixar linhas estranhas nos registros, como no access.log de um site.",
+        "-sC": "Os scripts fazem pedidos aos serviços, e muitos ficam registrados.",
+        "-A": "-A junta tudo e é uma das opções mais fáceis de notar.",
+        "-sU": "-sU gera muitas respostas ICMP de porta fechada, um sinal conhecido de varredura."
+      }
+    }
+  },
+  "whois": {
+    "descricao": "Consulta quem registrou um domínio ou bloco de IPs.",
+    "ajuda": ["whois", "--help"], "pacote": "whois", "base": "5.5", "nivel": "passivo", "alvo": "dominio", "exemplo": "whois example.com",
+    "opcoes": {
+      "-h": {"texto": "Escolhe em qual servidor whois perguntar.", "valor": "servidor", "apelidos": ["--host"]},
+      "-p": {"texto": "Escolhe a porta do servidor whois.", "valor": "porta", "apelidos": ["--port"]},
+      "-I": {"texto": "Começa a busca pela IANA e segue para o servidor responsável."},
+      "-H": {"texto": "Esconde os avisos legais, deixando a resposta mais curta."},
+      "--verbose": {"texto": "Mostra o que o programa está fazendo."},
+      "--no-recursion": {"texto": "Não consulta também a empresa que vendeu o domínio."},
+      "--help": {"texto": "Mostra a ajuda.", "ajuda": true},
+      "--version": {"texto": "Mostra a versão.", "ajuda": true}
+    },
+    "defesa": {
+      "aparece": "O dono do domínio não fica sabendo. A consulta vai para o servidor do registro, que pode anotar o seu IP.",
+      "proteger": "Use a proteção de dados do registro, cadastre um e-mail da equipe em vez de um pessoal e acompanhe a data de vencimento do domínio."
+    }
+  },
+  "dig": {
+    "descricao": "Faz perguntas ao DNS, o sistema que liga nomes a endereços IP.",
+    "ajuda": ["dig", "-h"], "pacote": "bind9-dnsutils", "base": "9.18", "nivel": "leve", "alvo": "dominio", "exemplo": "dig example.com", "fora_da_ajuda": ["+time"],
+    "opcoes": {
+      "-x": {"texto": "Consulta reversa: descobre o nome ligado a um IP.", "valor": "IP", "alvo": true},
+      "-t": {"texto": "Escolhe o tipo de registro.", "valor": "tipo"},
+      "-f": {"texto": "Lê as perguntas de um arquivo.", "valor": "arquivo", "alvo": true},
+      "-p": {"texto": "Escolhe a porta do servidor DNS.", "valor": "porta"},
+      "-q": {"texto": "Indica o nome a consultar.", "valor": "nome", "alvo": true},
+      "-4": {"texto": "Usa só IPv4 para falar com o servidor."},
+      "-6": {"texto": "Usa só IPv6 para falar com o servidor."},
+      "-r": {"texto": "Ignora o arquivo pessoal de configuração do dig."},
+      "-h": {"texto": "Mostra a ajuda.", "ajuda": true},
+      "-v": {"texto": "Mostra a versão.", "ajuda": true},
+      "+short": {"texto": "Mostra só a resposta, sem os detalhes."},
+      "+trace": {"texto": "Segue o caminho da consulta desde os servidores raiz do DNS."},
+      "+noall": {"texto": "Esconde tudo. Costuma vir junto com +answer."},
+      "+answer": {"texto": "Mostra a parte da resposta."},
+      "+dnssec": {"texto": "Pede também as assinaturas que protegem o DNS."},
+      "+tcp": {"texto": "Usa TCP em vez de UDP."},
+      "+time": {"texto": "Define quantos segundos esperar.", "valor": "segundos"},
+      "+tries": {"texto": "Define quantas vezes tentar.", "valor": "vezes"},
+      "+nssearch": {"texto": "Pergunta a todos os servidores responsáveis pelo domínio."},
+      "+multiline": {"texto": "Mostra os registros em várias linhas, mais fáceis de ler."}
+    },
+    "tipos": {
+      "A": "Pede o endereço IPv4.", "AAAA": "Pede o endereço IPv6.", "MX": "Pede os servidores que recebem e-mail.",
+      "NS": "Pede os servidores DNS responsáveis pelo domínio.", "TXT": "Pede os textos livres, onde ficam regras de e-mail como SPF.",
+      "SOA": "Pede os dados de administração da zona DNS.", "CNAME": "Pede o apelido: um nome que aponta para outro.",
+      "PTR": "Pede o nome ligado a um IP.", "SRV": "Pede onde fica um serviço, como telefonia ou chat.", "CAA": "Pede quem pode emitir certificados para o domínio.",
+      "ANY": "Pede tudo, mas muitos servidores respondem pouco ou nada.", "AXFR": "Pede uma cópia de toda a zona DNS.", "DNSKEY": "Pede as chaves que protegem o DNS.", "DS": "Pede a ligação de segurança com o domínio acima."
+    },
+    "defesa": {
+      "aparece": "Sua pergunta normalmente vai para o seu servidor DNS. O dono do domínio vê, no máximo, a consulta desse servidor. Com @servidor, você fala direto com ele.",
+      "proteger": "Bloqueie a transferência de zona (AXFR) para desconhecidos e não publique no DNS nomes de sistemas internos."
+    }
+  },
+  "subfinder": {
+    "descricao": "Procura subdomínios em fontes públicas.",
+    "ajuda": ["subfinder", "-h"], "pacote": "subfinder", "base": "2.6", "nivel": "passivo", "alvo": "opcao", "exemplo": "subfinder -d example.com",
+    "opcoes": {
+      "-d": {"texto": "Indica o domínio a pesquisar.", "valor": "domínio", "alvo": true, "apelidos": ["-domain"]},
+      "-dL": {"texto": "Lê os domínios de um arquivo.", "valor": "arquivo", "alvo": true, "apelidos": ["-list"]},
+      "-s": {"texto": "Usa só as fontes indicadas.", "valor": "fontes", "apelidos": ["-sources"]},
+      "-es": {"texto": "Não usa as fontes indicadas.", "valor": "fontes", "apelidos": ["-exclude-sources"]},
+      "-all": {"texto": "Usa todas as fontes. Demora mais e pode achar mais."},
+      "-recursive": {"texto": "Usa só fontes que também procuram subdomínios dentro de subdomínios."},
+      "-ls": {"texto": "Lista as fontes disponíveis.", "ajuda": true, "apelidos": ["-list-sources"]},
+      "-o": {"texto": "Salva o resultado em um arquivo.", "valor": "arquivo", "apelidos": ["-output"]},
+      "-oJ": {"texto": "Mostra o resultado em JSON, para outros programas lerem.", "apelidos": ["-json"]},
+      "-cs": {"texto": "Mostra de qual fonte veio cada nome.", "apelidos": ["-collect-sources"]},
+      "-silent": {"texto": "Mostra só os subdomínios, sem mensagens."},
+      "-v": {"texto": "Mostra mais detalhes, como a fonte de cada nome."},
+      "-nW": {"texto": "Mostra só nomes que respondem no DNS.", "nivel": "leve", "apelidos": ["-active"]},
+      "-oI": {"texto": "Mostra também o IP de cada nome. Precisa de -nW.", "nivel": "leve", "apelidos": ["-ip"]},
+      "-t": {"texto": "Define quantas verificações de DNS rodam ao mesmo tempo.", "valor": "quantidade"},
+      "-rl": {"texto": "Limita os pedidos por segundo às fontes.", "valor": "quantidade", "apelidos": ["-rate-limit"]},
+      "-pc": {"texto": "Indica o arquivo com as suas chaves das fontes.", "valor": "arquivo", "apelidos": ["-provider-config"]},
+      "-h": {"texto": "Mostra a ajuda.", "ajuda": true, "apelidos": ["-help"]},
+      "-version": {"texto": "Mostra a versão.", "ajuda": true}
+    },
+    "defesa": {
+      "aparece": "O alvo não percebe, porque a consulta vai para fontes públicas. Só com -nW há perguntas ao DNS.",
+      "proteger": "Pesquise o seu próprio domínio de vez em quando, remova subdomínios antigos e lembre que certificados emitidos ficam públicos."
+    }
+  },
+  "theHarvester": {
+    "descricao": "Reúne e-mails, nomes e subdomínios ligados a um domínio em fontes públicas.",
+    "ajuda": ["theHarvester", "-h"], "pacote": "theharvester", "base": "código de dezembro de 2026", "nivel": "passivo", "alvo": "opcao", "exemplo": "theHarvester -d example.com -b crtsh",
+    "opcoes": {
+      "-d": {"texto": "Indica o domínio ou a empresa a pesquisar.", "valor": "domínio", "alvo": true, "apelidos": ["--domain"]},
+      "-b": {"texto": "Escolhe as fontes de pesquisa. Algumas precisam de chave.", "valor": "fontes", "apelidos": ["--source"]},
+      "-l": {"texto": "Limita a quantidade de resultados.", "valor": "quantidade", "apelidos": ["--limit"]},
+      "-S": {"texto": "Começa a partir deste resultado.", "valor": "posição", "apelidos": ["--start"]},
+      "-f": {"texto": "Salva o resultado em arquivo.", "valor": "nome", "apelidos": ["--filename"]},
+      "-p": {"texto": "Usa os proxies configurados.", "apelidos": ["--proxies"]},
+      "-s": {"texto": "Consulta o Shodan sobre os IPs achados. Precisa de chave.", "apelidos": ["--shodan"]},
+      "-r": {"texto": "Verifica no DNS quais nomes existem.", "nivel": "leve", "apelidos": ["--dns-resolve"]},
+      "-n": {"texto": "Faz consultas reversas de DNS nas faixas de IP encontradas.", "nivel": "leve", "apelidos": ["--dns-lookup"]},
+      "-c": {"texto": "Tenta adivinhar subdomínios por força bruta no DNS.", "nivel": "ativo", "aviso": "Força bruta gera muitas consultas. Use só com autorização.", "apelidos": ["--dns-brute"]},
+      "-t": {"texto": "Verifica se algum subdomínio poderia ser tomado por outra pessoa.", "nivel": "ativo", "aviso": "Acessa os sistemas do alvo. Use só com autorização.", "apelidos": ["--take-over"]},
+      "-a": {"texto": "Procura caminhos comuns de API nos sites.", "nivel": "ativo", "aviso": "Acessa os sistemas do alvo. Use só com autorização.", "apelidos": ["--api-scan"]},
+      "-w": {"texto": "Indica a lista de caminhos usada pela busca de APIs.", "valor": "arquivo", "apelidos": ["--wordlist"]},
+      "--screenshot": {"texto": "Tira fotos dos sites encontrados.", "valor": "pasta", "nivel": "ativo", "aviso": "Acessa cada site encontrado. Use só com autorização."},
+      "-q": {"texto": "Esconde avisos de chaves que faltam.", "apelidos": ["--quiet"]},
+      "-h": {"texto": "Mostra a ajuda.", "ajuda": true, "apelidos": ["--help"]}
+    },
+    "defesa": {
+      "aparece": "Com fontes públicas, o alvo não percebe. As opções -c, -t e -a já falam com os sistemas dele.",
+      "proteger": "Publique e-mails de setor em vez de e-mails pessoais e treine a equipe contra golpes, já que endereços públicos viram alvo de phishing."
+    }
+  },
+  "whatweb": {
+    "descricao": "Descobre as tecnologias usadas por um site.",
+    "ajuda": ["whatweb", "--help"], "pacote": "whatweb", "base": "0.5.5", "nivel": "leve", "alvo": "site", "colado": true, "exemplo": "whatweb http://192.168.56.101",
+    "opcoes": {
+      "-a": {"texto": "Define a intensidade.", "valor": "1, 3 ou 4", "apelidos": ["--aggression"],
+        "valores": {"1": "Discreta: um pedido por alvo. É a padrão.", "3": "Agressiva: faz pedidos extras quando reconhece algo.", "4": "Pesada: faz muitos pedidos por alvo."},
+        "nivel_valor": {"3": "ativo", "4": "ativo"}},
+      "-v": {"texto": "Mostra a explicação de cada tecnologia encontrada.", "apelidos": ["--verbose"]},
+      "-i": {"texto": "Lê os alvos de um arquivo.", "valor": "arquivo", "alvo": true, "apelidos": ["--input-file"]},
+      "-U": {"texto": "Muda a identificação do programa enviada ao site.", "valor": "texto", "apelidos": ["--user-agent"]},
+      "-H": {"texto": "Acrescenta um cabeçalho ao pedido.", "valor": "cabeçalho", "apelidos": ["--header"]},
+      "-c": {"texto": "Envia cookies ao site.", "valor": "cookies", "apelidos": ["--cookie"]},
+      "-p": {"texto": "Escolhe quais verificações usar.", "valor": "lista", "apelidos": ["--plugins"]},
+      "-g": {"texto": "Mostra só resultados com este texto.", "valor": "texto", "apelidos": ["--grep"]},
+      "-l": {"texto": "Lista as verificações disponíveis.", "ajuda": true, "apelidos": ["--list-plugins"]},
+      "-t": {"texto": "Define quantos alvos verificar ao mesmo tempo.", "valor": "quantidade", "apelidos": ["--max-threads"]},
+      "-q": {"texto": "Não mostra o resultado na tela.", "apelidos": ["--quiet"]},
+      "--color": {"texto": "Liga ou desliga as cores.", "valor": "never, always ou auto", "apelidos": ["--colour"]},
+      "--no-errors": {"texto": "Esconde mensagens de erro."},
+      "--follow-redirect": {"texto": "Define quando seguir redirecionamentos.", "valor": "regra"},
+      "--log-brief": {"texto": "Salva um resumo em arquivo.", "valor": "arquivo"},
+      "--log-verbose": {"texto": "Salva o resultado detalhado em arquivo.", "valor": "arquivo"},
+      "--log-json": {"texto": "Salva em JSON, para outros programas lerem.", "valor": "arquivo"},
+      "--help": {"texto": "Mostra a ajuda.", "ajuda": true, "apelidos": ["-h"]},
+      "--version": {"texto": "Mostra a versão.", "ajuda": true}
+    },
+    "defesa": {
+      "aparece": "O site registra a visita. Por padrão, o programa se identifica como \"WhatWeb\" no access.log. Nos níveis 3 e 4, aparecem muitos pedidos seguidos.",
+      "proteger": "Esconda o número da versão: no Apache, use \"ServerTokens Prod\"; no nginx, \"server_tokens off\". Isso não substitui as atualizações."
+    }
+  },
+  "_resultados": {
+    "http": {
+      "200": "O site respondeu normalmente.", "301": "O endereço mudou de vez para outro.", "302": "O site mandou você para outro endereço.",
+      "401": "O site pede usuário e senha.", "403": "O site existe, mas recusou o acesso.", "404": "Essa página não existe, mas o servidor está ligado.",
+      "500": "O site teve um erro interno.", "503": "O site está fora do ar ou sobrecarregado."
+    },
+    "whatweb": {
+      "Apache": "servidor web", "nginx": "servidor web", "Microsoft-IIS": "servidor web da Microsoft", "HTTPServer": "como o servidor se identificou",
+      "PHP": "linguagem usada no site", "X-Powered-By": "tecnologia que o site declarou usar", "WordPress": "sistema para criar sites", "Joomla": "sistema para criar sites",
+      "Drupal": "sistema para criar sites", "JQuery": "biblioteca JavaScript", "Bootstrap": "biblioteca de aparência", "MetaGenerator": "programa que gerou a página",
+      "IP": "endereço do servidor", "Country": "país ligado ao IP", "Title": "título da página", "Cookies": "cookies que o site cria", "Email": "e-mails achados na página",
+      "PasswordField": "a página tem campo de senha", "RedirectLocation": "endereço para onde o site redireciona", "Strict-Transport-Security": "o site obriga o uso de HTTPS",
+      "HttpOnly": "cookies protegidos contra leitura por JavaScript", "X-Frame-Options": "proteção contra o site ser embutido em outro", "UncommonHeaders": "cabeçalhos pouco comuns"
+    },
+    "dns_status": {
+      "NOERROR": ["A pergunta foi respondida", "O DNS entendeu e respondeu. Se ANSWER for 0, o nome existe, mas não tem esse tipo de registro."],
+      "NXDOMAIN": ["Este nome não existe", "O DNS diz que não há esse nome. Confira a digitação."],
+      "SERVFAIL": ["O servidor DNS falhou", "Pode ser problema no domínio ou no servidor. Tente outro servidor, como @1.1.1.1."],
+      "REFUSED": ["O servidor recusou a pergunta", "Ele não responde a você ou não aceita esse tipo de pedido. É a resposta esperada para um AXFR bem protegido."]
+    },
+    "dns_tipos": {
+      "A": "endereço IPv4", "AAAA": "endereço IPv6", "MX": "servidor que recebe e-mail; número menor tem prioridade", "NS": "servidor DNS responsável",
+      "TXT": "texto livre", "SOA": "dados de administração da zona", "CNAME": "apelido que aponta para outro nome", "PTR": "nome ligado ao IP",
+      "CAA": "quem pode emitir certificados", "SRV": "local de um serviço"
+    },
+    "whois": {
+      "domain name": "Domínio", "domain": "Domínio", "registrar": "Empresa que vendeu o registro", "creation date": "Criado em", "created": "Criado em",
+      "registry expiry date": "Vence em", "registrar registration expiration date": "Vence em", "expires": "Vence em", "updated date": "Atualizado em", "changed": "Atualizado em",
+      "name server": "Servidor DNS", "nserver": "Servidor DNS", "domain status": "Situação", "status": "Situação", "dnssec": "Proteção DNSSEC",
+      "registrant organization": "Organização dona", "owner": "Titular", "responsible": "Responsável", "registrant country": "País", "country": "País",
+      "registrar abuse contact email": "Contato para denunciar abuso", "orgabuseemail": "Contato para denunciar abuso", "abuse-mailbox": "Contato para denunciar abuso",
+      "netrange": "Faixa de IPs", "inetnum": "Faixa de IPs", "cidr": "Bloco de IPs", "netname": "Nome da rede", "orgname": "Organização dona", "org-name": "Organização dona", "aut-num": "Número da rede (ASN)"
+    },
+    "nomes_atencao": {
+      "dev": "desenvolvimento", "test": "testes", "teste": "testes", "staging": "testes antes da publicação", "homolog": "homologação", "hml": "homologação", "admin": "administração",
+      "vpn": "acesso remoto", "mail": "e-mail", "webmail": "e-mail", "api": "API", "old": "sistema antigo", "backup": "cópias de segurança", "intranet": "uso interno", "jenkins": "automação", "gitlab": "código"
+    }
+  }
+}
