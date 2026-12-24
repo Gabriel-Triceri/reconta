@@ -111,6 +111,7 @@ Nmap done: 1 IP address (1 host up) scanned in 11.41 seconds"""
     def test_reason(self):
         r, _ = ver("80/tcp open  http    syn-ack ttl 64 nginx 1.18.0")
         self.assertIn("Programa: nginx 1.18.0", r["blocos"][0]["texto"])
+        self.assertIn("Motivo (syn-ack)", r["blocos"][0]["texto"])
 
     def test_versoes_que_nao_sao(self):
         self.assertEqual(achar_versoes("8080/tcp open http Apache Tomcat 8.5.5"), [])
@@ -244,6 +245,17 @@ class ProximoComando(unittest.TestCase):
         self.assertEqual(r["proximos"][0][1], "nmap -Pn --reason 192.168.56.77")
         r, _ = ver("Nmap scan report for casa (192.168.56.5)\nHost is up.\n8443/tcp open ssl/http nginx 1.18.0")
         self.assertEqual(r["proximos"][0][1], "whatweb https://192.168.56.5:8443")
+
+    def test_so_filtered(self):
+        base = "Nmap scan report for 10.0.2.15\nHost is up.\n\nPORT     STATE    SERVICE    VERSION\n22/tcp   filtered ssh\n8080/tcp filtered http-proxy"
+        self.assertEqual([p[1] for p in ver(base)[0]["proximos"]], ["nmap --reason -p 22,8080 10.0.2.15"])
+        self.assertNotIn("--reason", str(ver(base + "\n80/tcp open http")[0]["proximos"]))
+        r, _ = ver("Nmap scan report for 10.0.2.15\nHost is up, received user-set.\n\nPORT   STATE    SERVICE REASON\n22/tcp filtered ssh     no-response\n23/tcp filtered telnet  admin-prohibited ttl 64")
+        self.assertEqual(r["proximos"], [])                   # já tem o motivo: não sugere de novo
+        self.assertIn("Motivo (no-response): não veio resposta", str(r["blocos"]))
+        self.assertIn("Motivo (admin-prohibited): um firewall", str(r["blocos"]))
+        self.assertEqual(r["desconhecidas"], [])
+        self.assertEqual(ver("nmap --reason -p 22,8080 192.168.56.101")[0]["nivel"], "ativo")
 
     def test_nada_malicioso_vira_comando(self):
         for nome in ("$(reboot)", "a;reboot", "`id`", "-oN/etc/x", "a|sh", "x'y", 'x"y', "a&&b"):

@@ -1,4 +1,4 @@
-# Robozinho (nome provisório), versão 0.3
+# Robozinho (nome provisório), versão 0.3.1
 
 Um robozinho que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**: `nmap`, `whois`, `dig`, `subfinder`, `theHarvester` e `whatweb`.
 

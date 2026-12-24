@@ -449,6 +449,9 @@ def proximos(nome, linhas, alvo=None):
                     https = "https" in serv or serv.startswith("ssl")
                     fim = "" if porta == ("443" if https else "80") else f":{porta}"
                     poe(f"Ver as tecnologias do site na porta {porta}", f"whatweb {'https' if https else 'http'}://{ip}{fim}", "leve")
+            filtradas = re.findall(r"^(\d+)/tcp\s+filtered\b(.*)$", p, re.M)
+            if filtradas and not abertas and not re.search(r"no-response|prohibited|unreach", filtradas[0][1]):
+                poe("Ver por que as portas não responderam", f"nmap --reason -p {','.join(f[0] for f in filtradas[:20])} {ip}", "ativo")
             if re.search(r"All \d+ scanned ports|Not shown: 1000", p):
                 poe("Testar todas as portas e ver o motivo", f"nmap -p- --reason {ip}", "ativo")
             elif not re.search(r"^\d+/", p, re.M) and "Host is up" in p:

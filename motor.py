@@ -21,8 +21,7 @@ TRACOS = dict.fromkeys(map(ord, "‐‑‒–−"), "-") | {ord("—"): "--"}
 LINHA_CMD = re.compile(r"^(?:.*?[$#]\s+)?((?:sudo\s+(?:-\S+\s+)*)?(?:/usr/bin/)?(nmap|whois|dig|subfinder|the[Hh]arvester|whatweb)(?:\s+(.*))?)$")
 LINHA_PORTA = re.compile(
     r"^(\d+)/(tcp|udp|sctp)\s+(open\|filtered|closed\|filtered|open|closed|filtered|unfiltered)\b\s*(\S+)?\s*(.*)$")
-RAZAO = re.compile(r"^(?:syn-ack|reset|conn-refused|no-response|udp-response|port-unreach|host-unreach|"
-                   r"admin-prohibited|host-prohibited|net-unreach|localhost-response)(?: ttl \d+)?\s*")
+RAZAO = re.compile(r"^(?:" + "|".join(BASE["razoes"]) + r")(?: ttl \d+)?(?:\s+|$)")
 
 
 def bloco(tipo, titulo, texto="", **extra):
@@ -295,6 +294,7 @@ def explicar_resultado(linhas):
             continue
         if m := LINHA_PORTA.match(l):
             porta, proto, estado, serv, versao = m.groups()
+            razao = RAZAO.match(versao or "")
             versao = RAZAO.sub("", versao or "").strip()
             e = BASE["estados"][estado]
             serv = serv or ""
@@ -309,6 +309,9 @@ def explicar_resultado(linhas):
                     texto += " É um palpite pelo número da porta."
             if versao:
                 texto += f"\nPrograma: {versao}"
+            if razao:
+                motivo = razao.group().split()[0]
+                texto += f"\nMotivo ({motivo}): {BASE['razoes'][motivo]}"
             if estado not in estados:                       # explica cada estado por inteiro só uma vez
                 estados.add(estado)
                 passo = e["passo"]

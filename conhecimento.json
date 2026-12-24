@@ -80,6 +80,21 @@
     "open|filtered": {"significa": "Não houve resposta, então a porta pode estar aberta ou bloqueada. É comum em UDP.", "atencao": "Não conte como aberta.", "passo": "Tente -sV nesta porta para tirar a dúvida."},
     "closed|filtered": {"significa": "O nmap não conseguiu decidir entre fechada e bloqueada.", "atencao": "É um resultado raro.", "passo": "Tente outro tipo de varredura, como a padrão."}
   },
+  "razoes": {
+    "syn-ack": "o alvo aceitou o começo da conexão, por isso a porta está aberta.",
+    "reset": "o alvo recusou a conexão na hora, por isso a porta está fechada.",
+    "conn-refused": "o alvo recusou a conexão na hora, por isso a porta está fechada.",
+    "no-response": "não veio resposta nenhuma. É típico de firewall que descarta os pacotes em silêncio, mas também pode ser perda de pacotes.",
+    "udp-response": "o serviço respondeu ao teste em UDP, por isso a porta está aberta.",
+    "port-unreach": "veio um aviso de que a porta não pode ser alcançada. Em UDP indica porta fechada; em TCP, costuma ser um firewall que recusa.",
+    "host-unreach": "um equipamento avisou que não consegue chegar ao alvo. Confira a rede.",
+    "net-unreach": "um equipamento avisou que não há caminho até a rede do alvo. Confira a rede.",
+    "admin-prohibited": "um firewall respondeu que o acesso é proibido.",
+    "host-prohibited": "um firewall respondeu que o acesso a esta máquina é proibido.",
+    "net-prohibited": "um firewall respondeu que o acesso a esta rede é proibido.",
+    "proto-unreach": "veio um aviso de que o protocolo não pode ser alcançado.",
+    "localhost-response": "a resposta veio da sua própria máquina."
+  },
   "servicos": {
     "ftp": "transferência de arquivos, sem criptografia", "ssh": "acesso remoto por terminal, com criptografia", "telnet": "acesso remoto antigo, sem criptografia",
     "smtp": "envio de e-mails", "domain": "DNS, que traduz nomes em endereços IP", "http": "site sem criptografia", "https": "site com criptografia",
