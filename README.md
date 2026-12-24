@@ -111,7 +111,7 @@ This product uses the NVD API but is not endorsed or certified by the NVD.
 
 ## Licença
 
-Copyright (c) 2026 Gabriel Tricerri Andre Niacaris.
+
 
 Uso gratuito para fins **não comerciais**, pela [PolyForm Strict License 1.0.0](LICENSE.md). Em resumo:
 
