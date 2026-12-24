@@ -4,13 +4,12 @@ Só o nome e a versão da tecnologia saem do computador. Nada é gravado em disc
 as respostas ficam na memória enquanto o Reconta está aberto.
 """
 
-import json
 import re
 import urllib.error
 import urllib.parse
-import urllib.request
 
 from comum import BASE
+from rede import baixar
 
 NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 EPSS = "https://api.first.org/data/v1/epss"
@@ -22,15 +21,9 @@ class FalhaConsulta(Exception):
     """Mensagem pronta para mostrar ao usuário."""
 
 
-def _baixar(url):
-    pedido = urllib.request.Request(url, headers={"User-Agent": "reconta/0.5"})
-    with urllib.request.urlopen(pedido, timeout=45) as r:
-        return json.load(r)
-
-
 def montar_cpe(produto, versao):
     """Identificador que o NVD usa para um produto e uma versão."""
-    m = re.fullmatch(r"([\d.]+)(p\d+)?", versao)
+    m = re.fullmatch(r"([\d.]+)([a-z]\w*)?", versao)
     return f"cpe:2.3:a:{produto}:{m.group(1)}:{m.group(2) or '*'}:*:*:*:*:*:*"
 
 
@@ -72,8 +65,16 @@ def gravidade(nota):
     return "crítica" if nota >= 9 else "alta" if nota >= 7 else "média" if nota >= 4 else "baixa"
 
 
-def consultar(produto, versao):
-    """Lista de falhas, das mais urgentes para as menos. Lança FalhaConsulta."""
+def consultar(produtos, versao):
+    """Lista de falhas, das mais urgentes para as menos. Lança FalhaConsulta.
+
+    Alguns programas têm dois nomes no NVD, separados por "|". Neste caso, junta as duas listas.
+    """
+    juntas = {f["id"]: f for produto in produtos.split("|") for f in _consultar_um(produto, versao)}
+    return sorted(juntas.values(), key=lambda f: (f["ataques"], f["epss"] or 0, f["nota"] or 0), reverse=True)
+
+
+def _consultar_um(produto, versao):
     chave = (produto, versao)
     if chave in _memoria:
         return _memoria[chave]
@@ -81,7 +82,7 @@ def consultar(produto, versao):
         f"{NVD}?cpeName={urllib.parse.quote(montar_cpe(produto, versao), safe=':*')}&isVulnerable&noRejected"
     )
     try:
-        dados = _baixar(url)
+        dados = baixar(url)
     except urllib.error.HTTPError as e:
         if e.code in (403, 429):
             raise FalhaConsulta(
@@ -123,11 +124,10 @@ def consultar(produto, versao):
     try:  # o EPSS é um extra: se falhar, seguimos sem ele
         for i in range(0, len(lista), 80):
             ids = ",".join(f["id"] for f in lista[i : i + 80])
-            chances |= {d["cve"]: float(d["epss"]) for d in _baixar(f"{EPSS}?cve={ids}&limit=100")["data"]}
+            chances |= {d["cve"]: float(d["epss"]) for d in baixar(f"{EPSS}?cve={ids}&limit=100")["data"]}
     except (OSError, ValueError, KeyError):
         pass
     for f in lista:
         f["epss"] = chances.get(f["id"])
-    lista.sort(key=lambda f: (f["ataques"], f["epss"] or 0, f["nota"] or 0), reverse=True)
     _memoria[chave] = lista
     return lista

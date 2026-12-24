@@ -9,8 +9,10 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 import atalho  # noqa: E402
+import curiosidades  # noqa: E402
 import ia  # noqa: E402
 from comum import FERRAMENTAS  # noqa: E402
+from config import ler_cfg  # noqa: E402
 from estilo import bola, botao, classes, pilha, rotulo  # noqa: E402
 from motor import explicar  # noqa: E402
 from painel_falhas import PainelFalhas  # noqa: E402
@@ -311,6 +313,11 @@ class Balao(PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
         if r["proximos"]:
             self.passo(r["proximos"][0])
         g = self.por(pilha(0))  # linhas que abrem, coladas umas nas outras
+        alertas = tipo("alerta")
+        if alertas:
+            self.abre(
+                "Merece atenção", lambda d: self.lista_alertas(alertas, d), str(len(alertas)), g, aberto=True
+            )
         outras = r["proximos"][1:]
         if outras:
             self.abre("Outras sugestões", lambda d: [self.passo(p, d) for p in outras], str(len(outras)), g)
@@ -359,6 +366,14 @@ class Balao(PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
                     str(len(textos)),
                     g,
                 )
+        scripts = tipo("script")
+        if scripts:
+            self.abre(
+                "O que os scripts acharam",
+                lambda d: [self.caixa(b["titulo"], b["texto"], onde=d) for b in scripts],
+                str(len(scripts)),
+                g,
+            )
         for v in r["versoes"]:
             self.abre("Falhas conhecidas", lambda d, v=v: self.convite(v, d), f"{v['nome']} {v['versao']}", g)
         if r["desconhecidas"]:
@@ -378,7 +393,24 @@ class Balao(PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
             )
         if r["defesa"]:
             self.abre("Como se defender", lambda d: self.por(rotulo(r["defesa"]["texto"]), d), onde=g)
+        if ler_cfg().get("curiosidades", True) and (r["versoes"] or r["dominio"]):
+            self.mostrar_curiosidades(r["versoes"], r["dominio"])
         self.rodape(texto, r)
+
+    def mostrar_curiosidades(self, versoes, dominio):
+        """Pesquisa em segundo plano e mostra cada curiosidade assim que ela chega."""
+        vez, area = self.vez, self.por(pilha(8))
+
+        def chegou(texto, fonte):
+            if vez == self.vez:
+                self.por(rotulo(f"Fonte: {fonte}.", "suave"), self.caixa("Curiosidade", texto, "ia", area))
+            return False
+
+        def trabalho():
+            for curiosidade in curiosidades.pesquisar(versoes, dominio):
+                GLib.idle_add(chegou, *curiosidade)
+
+        threading.Thread(target=trabalho, daemon=True).start()
 
     def passo(self, p, onde=None):
         """Mostra uma sugestão (título, comando, nível)."""
@@ -390,6 +422,12 @@ class Balao(PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
         c.pack_start(linha, False, False, 0)
         self.comando(c, cmd)
         self.por(c, onde)
+
+    def lista_alertas(self, alertas, onde):
+        """Uma linha que abre para cada resultado de script que merece atenção."""
+        lista = classes(self.por(pilha(0), onde), "caixa", "aviso")
+        for b in alertas:
+            self.abre(b["titulo"], lambda d, b=b: self.por(rotulo(b["texto"]), d), onde=lista)
 
     def lista_portas(self, blocos, onde):
         """Uma linha que abre para cada porta, separadas por máquina."""

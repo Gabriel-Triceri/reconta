@@ -11,6 +11,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import rede
+
 URL = "https://api.groq.com/openai/v1/chat/completions"
 MODELO = "openai/gpt-oss-120b"
 PASTA_CFG = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "reconta"
@@ -133,7 +135,7 @@ def perguntar(pedido, chave):
     req = urllib.request.Request(
         URL,
         corpo,
-        {"Authorization": f"Bearer {chave}", "Content-Type": "application/json", "User-Agent": "reconta/0.5"},
+        {"Authorization": f"Bearer {chave}", "Content-Type": "application/json", "User-Agent": rede.AGENTE},
     )
     try:
         with urllib.request.urlopen(req, timeout=60) as r:

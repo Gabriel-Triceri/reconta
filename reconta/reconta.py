@@ -216,6 +216,10 @@ class Icone(Gtk.Window):
         escuro.connect(
             "toggled", lambda w: (gravar_cfg(tema="escuro" if w.get_active() else "claro"), aplicar_tema())
         )
+        curioso = Gtk.CheckMenuItem(
+            label="Curiosidades automáticas (internet)", active=ler_cfg().get("curiosidades", True)
+        )
+        curioso.connect("toggled", lambda w: gravar_cfg(curiosidades=w.get_active()))
         limpar = Gtk.MenuItem(label="Limpar texto e explicação")
         limpar.connect("activate", lambda *_: (self.popup.escrever(""), self.popup.boas_vindas()))
         chave = Gtk.MenuItem(label="Chave da IA (Groq)")
@@ -236,7 +240,7 @@ class Icone(Gtk.Window):
         )
         sair = Gtk.MenuItem(label="Sair")
         sair.connect("activate", lambda *_: self.sair())
-        for i in (ini, tecla, escuro, limpar, chave, lista, esconder, Gtk.SeparatorMenuItem(), sair):
+        for i in (ini, tecla, escuro, curioso, limpar, chave, lista, esconder, Gtk.SeparatorMenuItem(), sair):
             m.append(i)
         m.show_all()
         m.attach_to_widget(self)

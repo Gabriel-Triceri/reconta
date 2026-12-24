@@ -47,7 +47,7 @@ def responder_duvida(texto):
     if blocos:
         return blocos
     if re.search(r"seems down|parece desligado|host.*(desligado|down)", simples):
-        m = BASE["mensagens"][0]
+        m = next(m for m in BASE["mensagens"] if m["titulo"] == "O host parece desligado")
         return [
             bloco(
                 "mensagem",

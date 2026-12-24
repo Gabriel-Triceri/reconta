@@ -1,4 +1,4 @@
-# Reconta, versão 0.5
+# Reconta, versão 0.6
 
 Um assistente que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**.
 
@@ -44,7 +44,9 @@ O que ele mostra:
 - **Nível de contato:** verde (passivo), amarelo (leve) ou vermelho (ativo)
 - **O que fazer agora:** próximo comando com o alvo preenchido, para copiar
 - **Visão de defesa:** como aquilo aparece para o alvo e como se proteger
-- **Falhas conhecidas** de Apache, nginx, OpenSSH, PHP e WordPress
+- **Merece atenção:** o que os scripts do nmap (`-sC`) acharam de importante, como FTP sem senha, e como corrigir
+- **Falhas conhecidas** de Apache, nginx, IIS, Tomcat, PHP, WordPress, OpenSSH, vsftpd, ProFTPD, Samba, MySQL e MariaDB
+- **Curiosidade:** pesquisa sozinho se a versão ainda recebe correções e quem registrou o domínio
 - **Isso não ajudou:** anota o que faltou, só no seu computador
 
 ## De onde vêm as informações
@@ -54,6 +56,10 @@ O que ele mostra:
 | Opções de cada ferramenta | A ajuda instalada no seu Kali | Junto com o Kali |
 | Explicações em português | Arquivos da pasta `reconta/dados` | Neste repositório, pelo autor |
 | Falhas conhecidas | NVD e EPSS | Na hora da consulta |
+| Fim do suporte de cada versão | endoflife.date | Na hora, sozinho |
+| Registro de domínios | RDAP, do órgão que cuida do domínio | Na hora, sozinho |
+
+O que uma fonte pública informa, o Reconta consulta. No projeto ficam só as explicações em português.
 
 Se uma opção não tem explicação em português, ele mostra o texto original do manual.
 
@@ -65,7 +71,8 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 
 - Ele só lê o texto selecionado quando você clica. Não vigia a tela.
 - Ele roda sozinho apenas pedidos de ajuda, como `nmap --help`, e `ip addr`, para saber a rede da VM. Se você ligar o atalho, usa também `xfconf-query`.
-- **Falhas:** envia ao NVD o nome e a versão da tecnologia, e ao EPSS os números das falhas.
+- **Curiosidades:** ao explicar um texto, envia sozinho o nome do programa ao endoflife.date e o domínio principal ao órgão que o registra. Não envia IPs, versões nem nomes internos, como `.local`. Para desligar: botão direito, **Curiosidades automáticas**. Desligue se o domínio do seu trabalho for confidencial.
+- **Falhas:** só quando você pede, envia ao NVD o nome e a versão da tecnologia, e ao EPSS os números das falhas.
 - **IA:** mostra o texto antes de enviar e troca IPs, domínios, e-mails e endereços físicos por nomes falsos. Confira sempre: nomes de pessoas ou empresas escritos no meio do texto não são trocados.
 - A chave fica em `~/.config/reconta/chave_groq`, que só o seu usuário lê. Ela não é criptografada.
 - As anotações ficam em `~/.local/share/reconta-dados`, também com os dados trocados.
@@ -84,9 +91,10 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 | `balao.py`, `painel_*.py`, `estilo.py` | Balão de resposta e aparência |
 | `motor.py` | Ponto de entrada da análise: recebe o texto e junta as respostas |
 | `nmap.py`, `comandos.py` | Explicam comandos: do nmap e das outras ferramentas |
-| `resultados.py`, `leitor_*.py` | Reconhecem e explicam resultados |
+| `resultados.py`, `leitor_*.py` | Reconhecem e explicam resultados e scripts do nmap |
 | `correcao.py`, `ritmo.py`, `sugestoes.py`, `trilha.py`, `duvidas.py` | Comando corrigido, aviso de comando pesado, próximo comando, trilha e dúvidas |
-| `manual.py`, `falhas.py`, `ia.py`, `atalho.py`, `config.py` | Ajuda instalada, NVD e EPSS, IA, atalho e preferências |
+| `rede.py`, `falhas.py`, `curiosidades.py`, `ia.py` | Consultas à internet: base comum, NVD e EPSS, curiosidades e IA |
+| `manual.py`, `atalho.py`, `config.py` | Ajuda instalada, atalho e preferências |
 | `dados/*.json` | Todos os textos em português, separados do código |
 
 Rodar os testes:

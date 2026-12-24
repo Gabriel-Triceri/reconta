@@ -75,7 +75,7 @@ class Resultados(unittest.TestCase):
         self.assertEqual(r["desconhecidas"], [])
         self.assertEqual(
             [(v["nome"], v["versao"], v["distro"]) for v in r["versoes"]],
-            [("Apache", "2.2.8", True), ("OpenSSH", "4.7p1", True)],
+            [("Apache", "2.2.8", True), ("OpenSSH", "4.7p1", True), ("vsftpd", "2.3.4", False)],
         )
 
     def test_host_desligado(self):
@@ -96,7 +96,8 @@ class Resultados(unittest.TestCase):
         self.assertIn("Motivo (syn-ack)", r["blocos"][0]["texto"])
 
     def test_versoes_que_nao_sao(self):
-        self.assertEqual(achar_versoes("8080/tcp open http Apache Tomcat 8.5.5"), [])
+        self.assertEqual(achar_versoes("8180/tcp open http Apache Tomcat/Coyote JSP engine 1.1"), [])
+        self.assertEqual(achar_versoes("445/tcp open netbios-ssn Samba smbd 3.X - 4.X"), [])
         self.assertEqual(achar_versoes("SimpleHTTPServer 0.6 (Python 3.13.18)"), [])
 
     def test_honesto(self):

@@ -80,6 +80,7 @@ def explicar(texto, redes=None):
         "corrigido": None,
         "leve": None,
         "trilha": None,
+        "dominio": None,
     }
     if not texto:
         return r
@@ -147,6 +148,7 @@ def explicar(texto, redes=None):
         r["trilha"] = trilha.montar(
             r["ferramenta"], usadas, alvo, "\n".join(trechos[-1][1]), r["blocos"], r["versoes"]
         )
+        r["dominio"] = trilha.ler_dados(alvo, "\n".join(trechos[-1][1])).get("dominio")
     r["proximos"] = r["proximos"][:3]
     r["resumo"] = resumir(r["blocos"]) if r["nivel"] else ""
     r["lacuna"] = (

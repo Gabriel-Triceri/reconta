@@ -37,7 +37,7 @@ def _etapa(ferramenta, usadas, blocos, versoes):
     return next((i for i, e in enumerate(ETAPAS) if ferramenta in e["ferramentas"]), None)
 
 
-def _dados(alvo, texto):
+def ler_dados(alvo, texto):
     """Domínio, IP e portas abertas que aparecem no texto, para preencher os comandos."""
     if re.fullmatch(r"[\d.]+/\d+", alvo or ""):
         alvo = ""  # uma rede inteira não serve como endereço de uma máquina
@@ -78,7 +78,7 @@ def montar(ferramenta=None, usadas=None, alvo=None, texto="", blocos=(), versoes
     atual = _etapa(ferramenta, usadas or {}, blocos, versoes) if ferramenta else None
     if ferramenta and atual is None:
         return None
-    dados = _dados(alvo, texto)
+    dados = ler_dados(alvo, texto)
     etapas = [{**e, "comando": _comando(e, dados)} for e in ETAPAS]
     proxima = 0 if atual is None else atual + 1
     return {"atual": atual, "proxima": proxima if proxima < len(etapas) else None, "etapas": etapas}

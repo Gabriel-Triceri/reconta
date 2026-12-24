@@ -6,11 +6,13 @@ import shlex
 from pathlib import Path
 
 import comandos
+import leitor_scripts
 import manual
 import ritmo
 from comum import BASE, bloco, nome_oficial, redes_da_maquina
 
 OPCOES = BASE["opcoes"]
+DISTRO = re.compile(r"(?i:ubuntu|debian)|deb\d|\.el\d|Red ?Hat|CentOS|Fedora")
 SCRIPTS_FORA = {"vuln", "exploit", "brute", "dos", "intrusive", "fuzzer", "malware", "external", "all"}
 FORA_DO_ESCOPO = "Isso passa do reconhecimento"
 SO_PORTAS = {"-p", "-p-", "-F", "--top-ports", "-sV", "-sC", "-O", "-A", "--open"}
@@ -317,7 +319,8 @@ def achar_versoes(texto):
     achadas, vistos = [], set()
     for p in BASE["produtos"]:
         for m in re.finditer(p["padrao"], texto):
-            chave = (p["nome"], m.group(1))
+            versao = next(g for g in m.groups() if g)
+            chave = (p["nome"], versao)
             if chave in vistos:
                 continue
             vistos.add(chave)
@@ -326,9 +329,9 @@ def achar_versoes(texto):
             achadas.append(
                 {
                     "nome": p["nome"],
-                    "versao": m.group(1),
+                    "versao": versao,
                     "cpe": p["cpe"],
-                    "distro": bool(re.search(r"Ubuntu|Debian|deb\d|\.el\d|Red ?Hat|CentOS|Fedora", linha)),
+                    "distro": bool(DISTRO.search(linha)),
                 }
             )
     return achadas
@@ -338,13 +341,26 @@ def explicar_resultado(linhas):
     """Explica um resultado do nmap. Devolve (blocos, linhas desconhecidas, versões)."""
     blocos, desconhecidas, vistas = [], [], set()
     tudo = "\n".join(linhas)
+    scripts, porta_atual = [], ""  # linhas com |, que pertencem à porta logo acima
+
+    def fechar_scripts():
+        blocos.extend(leitor_scripts.explicar(scripts, porta_atual))
+        scripts.clear()
+
     for bruta in linhas:
         linha = bruta.strip()
+        if linha.startswith("|"):
+            scripts.append(linha)
+            continue
+        fechar_scripts()
+        if linha.startswith("Host script results"):
+            porta_atual = ""
         if m := re.match(r"Nmap scan report for (.+)", linha):
             blocos.append(bloco("secao", f"Resultado de {m.group(1)}"))
             continue
         if m := LINHA_PORTA.match(linha):
             porta, proto, estado, serv, versao = m.groups()
+            porta_atual = f"{porta}/{proto}"
             razao = RAZAO.match(versao or "")
             versao = RAZAO.sub("", versao or "").strip()
             e = BASE["estados"][estado]
@@ -390,16 +406,6 @@ def explicar_resultado(linhas):
                 break
         if achou or any(re.search(p, linha) for p in BASE["ignorar"]):
             continue
-        if linha.startswith("|"):
-            if "script" not in vistas:
-                vistas.add("script")
-                blocos.append(
-                    bloco(
-                        "mensagem",
-                        "Linhas que começam com |",
-                        "São respostas dos scripts do nmap (-sC ou --script). Ainda não explico cada uma.",
-                    )
-                )
-            continue
         desconhecidas.append(linha)
+    fechar_scripts()
     return blocos, desconhecidas, achar_versoes(tudo)
