@@ -1,0 +1,151 @@
+"""Aparência do balão: cores, temas claro e escuro e as peças visuais básicas."""
+
+import math
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, Gtk, Pango  # noqa: E402
+
+from config import ler_cfg  # noqa: E402
+
+CORES = {None: "#8fa6b8", "passivo": "#2fa862", "leve": "#e5a50a", "ativo": "#d93a40"}
+TEMAS = {
+    "claro": dict(
+        fundo="#f7fafb",
+        tinta="#15202a",
+        suave="#53636f",
+        caixa="#e3ecf2",
+        linha="#d3dde4",
+        borda="#b4c3cd",
+        erro="#fbe0e0",
+        aviso="#fbedc8",
+        ok="#d7efe0",
+        ia="#e6e2f7",
+        botao="#14506f",
+        letra="#ffffff",
+        campo="#ffffff",
+    ),
+    "escuro": dict(
+        fundo="#1d2a35",
+        tinta="#eef3f6",
+        suave="#a9bac7",
+        caixa="#2a3b49",
+        linha="#3a4c5a",
+        borda="#6d8799",
+        erro="#5a242b",
+        aviso="#51400f",
+        ok="#1d4a36",
+        ia="#332e57",
+        botao="#7cc4ff",
+        letra="#0d151c",
+        campo="#0f1820",
+    ),
+}
+CSS = """
+window.pop { background: transparent; }
+.pop .balao { background: @fundo; border: 1px solid @borda; border-radius: 12px; }
+.pop label { color: @tinta; font-size: 14px; }
+.pop .suave, .pop .link label { color: @suave; font-size: 13px; }
+.pop .nivel { font-weight: bold; }
+.pop .resumo { font-size: 19px; font-weight: bold; }
+.pop .nome { font-weight: bold; }
+.pop .mono { font-family: monospace; font-size: 13px; }
+.pop .caixa { background: @caixa; border-radius: 8px; padding: 10px 12px; }
+.pop .erro { background: @erro; }
+.pop .aviso { background: @aviso; }
+.pop .ok { background: @ok; }
+.pop .ia { background: @ia; }
+.pop separator { background: @linha; min-height: 1px; }
+.pop button {
+  background: @caixa;
+  background-image: none;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  box-shadow: none;
+  text-shadow: none;
+  padding: 5px 13px;
+  min-height: 22px;
+}
+.pop button:hover { border-color: @botao; }
+.pop button:focus { outline: 2px solid @botao; outline-offset: -2px; }
+.pop button.forte { background: @botao; }
+.pop button.forte label { color: @letra; font-weight: bold; }
+.pop button.link, .pop button.abre { background: transparent; padding: 2px 4px; }
+.pop button.abre { padding: 7px 2px; }
+.pop button.link:hover label { color: @tinta; }
+.pop button:disabled label { color: @suave; }
+.pop textview, .pop textview text, .pop entry { background: @campo; color: @tinta; caret-color: @tinta; }
+.pop textview { font-family: monospace; font-size: 13px; }
+.pop .campo, .pop entry { border: 1px solid @borda; border-radius: 6px; box-shadow: none; }
+.pop scrolledwindow, .pop viewport { background: transparent; }
+"""
+_estilo = Gtk.CssProvider()
+
+
+def tema():
+    """Nome do tema escolhido, ou claro."""
+    return ler_cfg().get("tema") if ler_cfg().get("tema") in TEMAS else "claro"
+
+
+def aplicar_tema(nome=None):
+    """Aplica as cores do tema a todas as janelas."""
+    cores = "".join(f"@define-color {k} {v};\n" for k, v in TEMAS[nome or tema()].items())
+    _estilo.load_from_data((cores + CSS).encode())
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(), _estilo, Gtk.STYLE_PROVIDER_PRIORITY_USER
+    )
+
+
+def classes(w, *nomes):
+    """Acrescenta classes de estilo a uma peça e a devolve."""
+    for n in nomes:
+        w.get_style_context().add_class(n)
+    return w
+
+
+def rotulo(texto, *nomes):
+    """Texto que quebra linha sozinho."""
+    return classes(
+        Gtk.Label(
+            label=texto,
+            xalign=0,
+            wrap=True,
+            wrap_mode=Pango.WrapMode.WORD_CHAR,
+            max_width_chars=8,
+            hexpand=True,
+        ),
+        *nomes,
+    )
+
+
+def botao(texto, acao, *nomes):
+    """Botão que chama acao ao ser clicado."""
+    b = classes(Gtk.Button(label=texto, valign=Gtk.Align.CENTER), *nomes)
+    b.connect("clicked", acao)
+    return b
+
+
+def pilha(espaco=8, **k):
+    """Caixa vertical."""
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=espaco, **k)
+
+
+def bola(nivel, tam=12):
+    """Bolinha com a cor do nível de contato."""
+    b = Gtk.DrawingArea(width_request=tam, height_request=tam, valign=Gtk.Align.CENTER)
+    cor = Gdk.RGBA()
+    cor.parse(CORES[nivel])
+    b.connect(
+        "draw",
+        lambda _, c: (
+            (
+                Gdk.cairo_set_source_rgba(c, cor),
+                c.arc(tam / 2, tam / 2, tam / 2, 0, math.tau),
+                c.fill(),
+            )
+            and False
+        ),
+    )
+    return b

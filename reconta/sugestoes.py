@@ -1,0 +1,107 @@
+"""Sugere o próximo comando de reconhecimento e mostra a visão de defesa."""
+
+import ipaddress
+import re
+
+from comum import FERRAMENTAS, HOST, SEGURO, bloco
+
+
+def _interno(ip):
+    """True, False, ou None se o IP for inválido."""
+    try:
+        return ipaddress.ip_address(ip).is_private
+    except ValueError:
+        return None
+
+
+def proximos(nome, linhas, alvo=None):
+    """Sugestões de reconhecimento com o alvo já preenchido: [(título, comando, nível)]."""
+    t, s = "\n".join(linhas), []
+
+    def poe(titulo, comando, nivel):
+        if len(s) < 3 and comando not in [x[1] for x in s]:
+            s.append((titulo, comando, nivel))
+
+    if nome == "nmap":
+        partes = re.split(r"^Nmap scan report for ", t, flags=re.M)
+        for p in partes[1:] or [t]:
+            m = re.match(r"(?:\S+ \(([\d.]+)\)|(\S+))\s*$", p.split("\n")[0]) if len(partes) > 1 else None
+            ip = (m.group(1) or m.group(2)) if m else alvo
+            if not ip or not SEGURO.fullmatch(
+                ip
+            ):  # o texto vem de fora: nada estranho entra num comando pronto
+                continue
+            abertas = re.findall(r"^(\d+)/tcp\s+open\s+(\S+)[ \t]*(.*)$", p, re.M)
+            sem_versao = [a[0] for a in abertas if not a[2].strip()]
+            if sem_versao:
+                poe("Descobrir programas e versões", f"nmap -sV -p {','.join(sem_versao[:20])} {ip}", "ativo")
+            for porta, serv, _ in abertas:
+                if "http" in serv:
+                    https = "https" in serv or serv.startswith("ssl")
+                    fim = "" if porta == ("443" if https else "80") else f":{porta}"
+                    poe(
+                        f"Ver as tecnologias do site na porta {porta}",
+                        f"whatweb {'https' if https else 'http'}://{ip}{fim}",
+                        "leve",
+                    )
+            filtradas = re.findall(r"^(\d+)/tcp\s+filtered\b(.*)$", p, re.M)
+            if (
+                filtradas
+                and not abertas
+                and not re.search(r"no-response|prohibited|unreach", filtradas[0][1])
+            ):
+                poe(
+                    "Ver por que as portas não responderam",
+                    f"nmap --reason -p {','.join(f[0] for f in filtradas[:20])} {ip}",
+                    "ativo",
+                )
+            if re.search(r"All \d+ scanned ports|Not shown: 1000", p):
+                poe("Testar todas as portas e ver o motivo", f"nmap -p- --reason {ip}", "ativo")
+            elif not re.search(r"^\d+/", p, re.M) and "Host is up" in p:
+                poe("Ver as portas desta máquina", f"nmap {ip}", "ativo")
+        if "Host seems down" in t and alvo and SEGURO.fullmatch(alvo):
+            poe(
+                "Tentar sem o teste inicial, depois de conferir o IP e a rede",
+                f"nmap -Pn --reason {alvo}",
+                "ativo",
+            )
+        return s
+    t = re.sub(r"^\s*projectdiscovery\.io\s*$", "", t, flags=re.M)
+    nomes = [n.rstrip(".") for n in re.findall(rf"^({HOST})\.?(?=$|:|\s+\d+\s+IN)", t, re.M)]
+    if nome in ("subfinder", "theHarvester") and nomes:
+        poe("Ver se um dos nomes existe hoje", f"dig +short {nomes[0]}", "leve")
+        poe("Ver as tecnologias desse site", f"whatweb {nomes[0]}", "leve")
+    elif nome == "whois":
+        m = re.search(r"^\s*domain(?: name)?:\s+(\S+)", t, re.M | re.I)
+        if m and re.fullmatch(HOST, m.group(1)):
+            d = m.group(1).lower()
+            poe("Ver os servidores de e-mail", f"dig MX {d}", "leve")
+            poe("Procurar subdomínios", f"subfinder -d {d}", "passivo")
+    elif nome == "dig":
+        ips = re.findall(r"\sIN\s+A\s+([\d.]+)", t)
+        if ips and _interno(ips[0]) is False:
+            poe("Ver de quem é este IP", f"whois {ips[0]}", "passivo")
+        if nomes and "NXDOMAIN" not in t:
+            poe("Ver as tecnologias do site", f"whatweb {nomes[0]}", "leve")
+    elif nome == "whatweb":
+        m = re.search(r"^ERROR Opening: (https?://\S+) -", t, re.M)
+        if m and SEGURO.fullmatch(m.group(1)):
+            poe("Testar se o site responde", f"curl -I -m 10 {m.group(1)}", "leve")
+        m = re.search(r"\bIP\[([\d.]+)\]|^IP\s+:\s+([\d.]+)", t, re.M)
+        ip = m and (m.group(1) or m.group(2))
+        if ip and _interno(ip):
+            poe("Ver as outras portas desta máquina", f"nmap -sV {ip}", "ativo")
+        elif ip and _interno(ip) is False:
+            poe("Ver de quem é este IP", f"whois {ip}", "passivo")
+    return s
+
+
+def defesa(nome, usadas=()):
+    """Como o uso da ferramenta aparece para o alvo e como se proteger."""
+    d = FERRAMENTAS[nome]["defesa"]
+    extra = [d["opcoes"][o] for o in usadas if o in d.get("opcoes", {})]
+    return bloco(
+        "defesa",
+        "Visão de defesa",
+        "Como aparece: " + " ".join([d["aparece"], *extra]) + "\nComo se proteger: " + d["proteger"],
+    )

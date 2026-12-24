@@ -1,15 +1,16 @@
 """Consulta falhas conhecidas no NVD e a chance de exploração no EPSS.
 
 Só o nome e a versão da tecnologia saem do computador. Nada é gravado em disco:
-as respostas ficam na memória enquanto o robozinho está aberto.
+as respostas ficam na memória enquanto o Reconta está aberto.
 """
+
 import json
 import re
 import urllib.error
 import urllib.parse
 import urllib.request
 
-from motor import BASE
+from comum import BASE
 
 NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 EPSS = "https://api.first.org/data/v1/epss"
@@ -22,12 +23,13 @@ class FalhaConsulta(Exception):
 
 
 def _baixar(url):
-    pedido = urllib.request.Request(url, headers={"User-Agent": "robozinho-recon/0.3"})
+    pedido = urllib.request.Request(url, headers={"User-Agent": "reconta/0.5"})
     with urllib.request.urlopen(pedido, timeout=45) as r:
         return json.load(r)
 
 
 def montar_cpe(produto, versao):
+    """Identificador que o NVD usa para um produto e uma versão."""
     m = re.fullmatch(r"([\d.]+)(p\d+)?", versao)
     return f"cpe:2.3:a:{produto}:{m.group(1)}:{m.group(2) or '*'}:*:*:*:*:*:*"
 
@@ -38,7 +40,7 @@ def _numeros(v):
 
 def _correcao(cve, produto, versao):
     """Menor versão corrigida, segundo as faixas do NVD que incluem esta versão."""
-    if produto == "openbsd:openssh":        # o NVD separa o "p2" de 10.6p2, então a faixa engana: uso a descrição
+    if produto == "openbsd:openssh":  # o NVD separa o "p2" de 10.6p2, então a faixa engana: uso a descrição
         texto = next((d["value"] for d in cve["descriptions"] if d["lang"] == "en"), "")
         m = re.search(r"OpenSSH before (\d[\d.]*\d(?:p\d+)?)", texto)
         return m.group(1) + " ou mais nova" if m else None
@@ -64,6 +66,7 @@ def _nota(cve):
 
 
 def gravidade(nota):
+    """Nome em português para a nota CVSS."""
     if nota is None:
         return "sem nota"
     return "crítica" if nota >= 9 else "alta" if nota >= 7 else "média" if nota >= 4 else "baixa"
@@ -74,35 +77,52 @@ def consultar(produto, versao):
     chave = (produto, versao)
     if chave in _memoria:
         return _memoria[chave]
-    url = f"{NVD}?cpeName={urllib.parse.quote(montar_cpe(produto, versao), safe=':*')}&isVulnerable&noRejected"
+    url = (
+        f"{NVD}?cpeName={urllib.parse.quote(montar_cpe(produto, versao), safe=':*')}&isVulnerable&noRejected"
+    )
     try:
         dados = _baixar(url)
     except urllib.error.HTTPError as e:
         if e.code in (403, 429):
-            raise FalhaConsulta("Muitas consultas seguidas. O NVD aceita 5 a cada 30 segundos. Espere um pouco e tente de novo.")
+            raise FalhaConsulta(
+                "Muitas consultas seguidas. O NVD aceita 5 a cada 30 segundos. Espere um pouco e tente de"
+                " novo."
+            ) from None
         if e.code == 404:
-            raise FalhaConsulta("O NVD não reconheceu esta versão. Isso não significa que ela é segura.")
-        raise FalhaConsulta(f"O NVD está com problemas agora (erro {e.code}). Tente mais tarde.")
+            raise FalhaConsulta(
+                "O NVD não reconheceu esta versão. Isso não significa que ela é segura."
+            ) from None
+        raise FalhaConsulta(f"O NVD está com problemas agora (erro {e.code}). Tente mais tarde.") from None
     except (OSError, ValueError):
-        raise FalhaConsulta("Não consegui falar com o NVD. Confira se a VM tem internet. As explicações continuam funcionando.")
+        raise FalhaConsulta(
+            "Não consegui falar com o NVD. Confira se a VM tem internet. As explicações continuam"
+            " funcionando."
+        ) from None
     lista = []
     for item in dados.get("vulnerabilities", []):
         c = item["cve"]
         minha = BASE["falhas"].get(c["id"], {})
         descr = next((d["value"] for d in c["descriptions"] if d["lang"] == "en"), "")
         nota = _nota(c)
-        lista.append({
-            "id": c["id"], "nota": nota, "gravidade": gravidade(nota),
-            "ataques": bool(c.get("cisaExploitAdd")),
-            "exploit": any("Exploit" in r.get("tags", []) for r in c.get("references", [])),
-            "resumo": minha.get("resumo"), "condicao": minha.get("condicao"), "original": descr,
-            "correcao": minha.get("correcao") or _correcao(c, produto, versao), "epss": None,
-            "contestada": any("disputed" in t.get("tags", []) for t in c.get("cveTags", [])),
-        })
+        lista.append(
+            {
+                "id": c["id"],
+                "nota": nota,
+                "gravidade": gravidade(nota),
+                "ataques": bool(c.get("cisaExploitAdd")),
+                "exploit": any("Exploit" in r.get("tags", []) for r in c.get("references", [])),
+                "resumo": minha.get("resumo"),
+                "condicao": minha.get("condicao"),
+                "original": descr,
+                "correcao": minha.get("correcao") or _correcao(c, produto, versao),
+                "epss": None,
+                "contestada": any("disputed" in t.get("tags", []) for t in c.get("cveTags", [])),
+            }
+        )
     chances = {}
-    try:                                                    # o EPSS é um extra: se falhar, seguimos sem ele
+    try:  # o EPSS é um extra: se falhar, seguimos sem ele
         for i in range(0, len(lista), 80):
-            ids = ",".join(f["id"] for f in lista[i:i + 80])
+            ids = ",".join(f["id"] for f in lista[i : i + 80])
             chances |= {d["cve"]: float(d["epss"]) for d in _baixar(f"{EPSS}?cve={ids}&limit=100")["data"]}
     except (OSError, ValueError, KeyError):
         pass

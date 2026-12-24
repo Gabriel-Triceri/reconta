@@ -1,0 +1,16 @@
+# Regras de formatação e qualidade do código. Para conferir: ruff check . && ruff format --check .
+[tool.ruff]
+src = ["reconta", "testes"]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+# E/W: estilo; F: erros; I: ordem dos imports; B: armadilhas comuns; D1: tudo precisa de docstring
+select = ["E", "W", "F", "I", "B", "D1"]
+ignore = [
+    "D105",  # métodos mágicos dispensam docstring
+    "D107",  # __init__ é explicado na docstring da classe
+]
+
+[tool.ruff.lint.per-file-ignores]
+"testes/*.py" = ["D102", "E501"]  # o nome do teste já diz o que ele confere; exemplos reais têm linhas longas

@@ -1,0 +1,159 @@
+"""Ponto de entrada da análise: recebe o texto do usuário e junta as respostas dos outros módulos.
+
+Este arquivo não usa a rede e não executa nenhum comando do usuário.
+As explicações ficam na pasta dados, que qualquer pessoa pode ler.
+"""
+
+import re
+
+import nmap
+import resultados
+import sugestoes
+from comum import FERRAMENTAS, SEM_CORES, bloco, maior, nome_oficial
+from correcao import corrigir_comando
+from duvidas import responder_duvida
+
+LINHA_CMD = re.compile(
+    r"^(?:.*?[$#]\s+)?((?:sudo\s+(?:-\S+\s+)*)?(?:/usr/bin/)?(nmap|whois|dig|subfinder|the[Hh]arvester|whatweb)(?:\s+(.*))?)$"
+)
+
+
+def resumir(blocos):
+    """Uma ou duas frases com o principal, para mostrar no topo."""
+    portas = {}
+    for b in blocos:
+        if b["tipo"] == "porta" and "/" in b["titulo"]:
+            portas.setdefault(b["estado"], []).append(b["titulo"].split("/")[0])
+    if portas:
+
+        def lista(p):
+            return ", ".join(p[:6]) + ("…" if len(p) > 6 else "")
+
+        partes = [
+            f"{len(p)} porta{'s' if len(p) > 1 else ''} {nome[len(p) > 1]} ({lista(p)})"
+            for est, nome in (
+                ("open", ("aberta", "abertas")),
+                ("filtered", ("sem resposta clara", "sem resposta clara")),
+                ("closed", ("fechada", "fechadas")),
+            )
+            if (p := portas.get(est))
+        ]
+        outros = sum(len(p) for e, p in portas.items() if e not in ("open", "filtered", "closed"))
+        if outros:
+            partes.append(f"{outros} indefinida{'s' if outros > 1 else ''}")
+        return (", ".join(partes[:-1]) + " e " + partes[-1] if len(partes) > 1 else partes[0]) + "."
+    prontos = list(dict.fromkeys(b["resumo"] for b in blocos if b.get("resumo")))
+    if prontos:
+        return " ".join(prontos[:2])
+    for b in blocos:
+        if b["tipo"] == "mensagem" and b["titulo"] in (
+            "O host parece desligado",
+            "Nenhuma porta foi confirmada como aberta",
+            "O nome do alvo não foi encontrado",
+        ):
+            return b["titulo"] + "."
+    ligadas = sum(b["tipo"] == "secao" and b["titulo"].startswith("Resultado de") for b in blocos)
+    if ligadas:
+        return "1 máquina respondeu." if ligadas == 1 else f"{ligadas} máquinas responderam."
+    erros = [b for b in blocos if b["tipo"] == "erro"]
+    if erros:
+        return f"O comando tem {len(erros)} problema{'s' if len(erros) > 1 else ''} para corrigir."
+    return ""
+
+
+def explicar(texto, redes=None):
+    """Analisa o texto e devolve um dicionário com tudo o que o balão precisa mostrar."""
+    texto = SEM_CORES.sub("", texto.replace("\r", "").replace("\u00a0", " ")).strip()[:20000]
+    r = {
+        "nivel": None,
+        "blocos": [],
+        "versoes": [],
+        "desconhecidas": [],
+        "ferramenta": None,
+        "proximos": [],
+        "defesa": None,
+        "lacuna": False,
+        "resumo": "",
+        "corrigido": None,
+    }
+    if not texto:
+        return r
+    texto = re.sub(r"\\\n\s*", " ", texto)  # comando quebrado com barra
+    trechos = [[None, []]]  # cada comando com as linhas que vieram depois dele
+    for linha in (x.strip() for x in texto.split("\n")):
+        m = LINHA_CMD.match(linha)
+        if m and not (linha.endswith("?") or re.match(r"(?:e|é|faz|serve|scan report)\b", m.group(3) or "")):
+            trechos.append([m.group(1), []])
+        elif linha and not re.match(r"^[┌└]", linha):
+            trechos[-1][1].append(linha)
+    trechos = [t for t in trechos if t[0] or t[1]][:4]
+    varios, usadas = len(trechos) > 1 or bool(trechos and trechos[0][0] and trechos[0][1]), {}
+    for cmd, linhas in trechos:
+        a = {"usadas": {}, "alvo": None}
+        nome = None
+        if cmd:
+            a = nmap.explicar_comando(cmd, redes)
+            nome = nome_oficial(LINHA_CMD.match(cmd).group(2))
+            r["nivel"] = maior(r["nivel"], a["nivel"])
+            if varios:
+                r["blocos"].append(bloco("secao", cmd))
+            r["blocos"] += a["blocos"]
+            if any(b["tipo"] == "erro" for b in a["blocos"]):
+                r["corrigido"] = corrigir_comando(cmd, redes) or r["corrigido"]
+            usadas = a["usadas"]
+        if linhas:
+            nome = resultados.detectar(linhas) or nome
+            if nome == "nmap" or nome is None:
+                blocos, desc, versoes = nmap.explicar_resultado(linhas)
+            else:
+                blocos, desc = resultados.explicar_resultado(nome, linhas, a["usadas"])
+                versoes = nmap.achar_versoes("\n".join(linhas))
+            r["versoes"] += [v for v in versoes if v not in r["versoes"]]
+            if blocos:
+                nome = nome or "nmap"
+                r["nivel"] = maior(r["nivel"], None if cmd else FERRAMENTAS[nome]["nivel"])
+                r["blocos"] += blocos
+                r["desconhecidas"] += desc
+            elif cmd:
+                r["desconhecidas"] += desc
+            elif not versoes:
+                r["blocos"] += responder_duvida("\n".join(linhas))
+            if nome:
+                r["proximos"] += [
+                    p for p in sugestoes.proximos(nome, linhas, a["alvo"]) if p not in r["proximos"]
+                ]
+        r["ferramenta"] = nome or r["ferramenta"]
+    if not r["blocos"] and not r["versoes"]:
+        r["blocos"] = [
+            bloco(
+                "vazio",
+                "Ainda não conheço isso",
+                "Eu entendo comandos e resultados de: "
+                + ", ".join(FERRAMENTAS)
+                + '. Também respondo dúvidas simples, como "o que é filtered".',
+            )
+        ]
+        r["lacuna"] = True
+    if r["ferramenta"] and r["nivel"]:
+        r["defesa"] = sugestoes.defesa(r["ferramenta"], usadas)
+    r["proximos"] = r["proximos"][:3]
+    r["resumo"] = resumir(r["blocos"]) if r["nivel"] else ""
+    r["lacuna"] = (
+        r["lacuna"]
+        or bool(r["desconhecidas"])
+        or any(b.get("manual") or b.get("desconhecida") for b in r["blocos"])
+    )
+    return r
+
+
+if __name__ == "__main__":  # uso rápido no terminal: python3 motor.py < arquivo
+    import sys
+
+    saida = explicar(" ".join(sys.argv[1:]) or sys.stdin.read())
+    print("NÍVEL:", saida["nivel"])
+    for b in saida["blocos"]:
+        print(f"[{b['tipo']}] {b['titulo']}\n    " + b["texto"].replace("\n", "\n    "))
+    print("corrigido:", saida["corrigido"])
+    print("RESUMO:", saida["resumo"])
+    print("próximos:", saida["proximos"], "| defesa:", bool(saida["defesa"]), "| lacuna:", saida["lacuna"])
+    print("versões:", saida["versoes"], "| não conheço:", saida["desconhecidas"])

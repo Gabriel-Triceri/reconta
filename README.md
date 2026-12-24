@@ -1,4 +1,4 @@
-# Robozinho (nome provisório), versão 0.4
+# Reconta, versão 0.4
 
 Um assistente que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**: `nmap`, `whois`, `dig`, `subfinder`, `theHarvester` e `whatweb`.
 
@@ -6,16 +6,16 @@ Ele informa e ensina. Não ataca, não explora falhas e não roda o comando que 
 
 ## Instalar ou atualizar
 
-Feche o robozinho, se estiver aberto (botão direito, **Sair**). Depois, na pasta do projeto, rode:
+Feche o programa, se estiver aberto (botão direito, **Sair**). Depois, na pasta do projeto, rode:
 
     bash instalar.sh
 
-Procure por **Robozinho** no menu do Kali.
+Procure por **Reconta** no menu do Kali.
 
 ## Usar
 
 1. Selecione um comando ou resultado no terminal.
-2. Clique no robozinho.
+2. Clique no ícone.
 
 Prefere o teclado? Botão direito nele, **Atalho Ctrl+Alt+E**. Depois, é só selecionar o texto e apertar o atalho. Se essa combinação já estiver em uso, ele avisa e não muda nada.
 
@@ -36,14 +36,14 @@ O que ele mostra:
 | Informação | Fonte | Atualização |
 |---|---|---|
 | Opções de cada ferramenta | A ajuda instalada no seu Kali | Junto com o Kali |
-| Explicações em português | `conhecimento.json` e `ferramentas.json` | Neste repositório, pelo autor |
+| Explicações em português | Arquivos da pasta `reconta/dados` | Neste repositório, pelo autor |
 | Falhas conhecidas | NVD e EPSS | Na hora da consulta |
 
 Se uma opção não tem explicação em português, ele mostra o texto original do manual.
 
 ## IA opcional
 
-Quando o robozinho não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gratuito do Groq, com a **sua** chave, criada em console.groq.com/keys. Cadastre em botão direito, **Chave da IA (Groq)**. Cada pessoa deve usar a própria chave.
+Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gratuito do Groq, com a **sua** chave, criada em console.groq.com/keys. Cadastre em botão direito, **Chave da IA (Groq)**. Cada pessoa deve usar a própria chave.
 
 ## Privacidade
 
@@ -51,8 +51,8 @@ Quando o robozinho não sabe algo, aparece **Perguntar à IA**. Ela usa o plano 
 - Ele roda sozinho apenas pedidos de ajuda, como `nmap --help`, e `ip addr`, para saber a rede da VM. Se você ligar o atalho, usa também `xfconf-query`.
 - **Falhas:** envia ao NVD o nome e a versão da tecnologia, e ao EPSS os números das falhas.
 - **IA:** mostra o texto antes de enviar e troca IPs, domínios, e-mails e endereços físicos por nomes falsos. Confira sempre: nomes de pessoas ou empresas escritos no meio do texto não são trocados.
-- A chave fica em `~/.config/robozinho/chave_groq`, que só o seu usuário lê. Ela não é criptografada.
-- As anotações ficam em `~/.local/share/robozinho-dados`, também com os dados trocados.
+- A chave fica em `~/.config/reconta/chave_groq`, que só o seu usuário lê. Ela não é criptografada.
+- As anotações ficam em `~/.local/share/reconta-dados`, também com os dados trocados.
 
 ## Limites
 

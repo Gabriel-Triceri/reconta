@@ -3,19 +3,19 @@
 Só roda os pedidos de ajuda da lista fixa em ferramentas.json (como "nmap --help").
 Nunca roda o comando que o usuário selecionou.
 """
-import json
+
 import re
 import shutil
 import subprocess
-from pathlib import Path
 
-FERRAMENTAS = json.loads((Path(__file__).parent / "ferramentas.json").read_text("utf-8"))
+from comum import FERRAMENTAS, SEM_CORES
+
 AJUDA = {"-h", "--help", "-V", "--version", "-version", "-v"}
 _textos, _opcoes = {}, {}
-SEM_CORES = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
 def instalada(nome):
+    """True se a ferramenta existe neste computador."""
     return shutil.which(FERRAMENTAS[nome]["ajuda"][0]) is not None
 
 
@@ -26,8 +26,15 @@ def texto(nome):
         caminho = shutil.which(FERRAMENTAS[nome]["ajuda"][0])
         if caminho:
             try:
-                p = subprocess.run([caminho, *FERRAMENTAS[nome]["ajuda"][1:]], capture_output=True, text=True,
-                                   errors="replace", timeout=20, stdin=subprocess.DEVNULL, cwd="/")
+                p = subprocess.run(
+                    [caminho, *FERRAMENTAS[nome]["ajuda"][1:]],
+                    capture_output=True,
+                    text=True,
+                    errors="replace",
+                    timeout=20,
+                    stdin=subprocess.DEVNULL,
+                    cwd="/",
+                )
                 saida = SEM_CORES.sub("", p.stdout + "\n" + p.stderr).replace("\t", "        ")
             except (OSError, subprocess.SubprocessError):
                 saida = ""
@@ -45,7 +52,11 @@ def separar(ajuda, nome):
             continue
         espaco = len(linha) - len(linha.lstrip())
         if re.match(r"[-+]{1,2}(?:\[no\])?[A-Za-z0-9]", limpa):
-            m = re.match(r"(.+?):\s+(.*)$|(.+?)\s{2,}(.*)$|(.+)$", limpa) if nome == "nmap" else re.match(r"()()(.+?)\s{2,}(.*)$|(.+)$", limpa)
+            m = (
+                re.match(r"(.+?):\s+(.*)$|(.+?)\s{2,}(.*)$|(.+)$", limpa)
+                if nome == "nmap"
+                else re.match(r"()()(.+?)\s{2,}(.*)$|(.+)$", limpa)
+            )
             cabeca = m.group(1) or m.group(3) or m.group(5)
             nomes = re.findall(r"(?<![\w\]])[-+]{1,2}(?:\[no\])?[A-Za-z0-9][\w-]*", cabeca)
             if nome == "nmap" and re.match(r"-\w+(/-?\w+)+", cabeca):
@@ -66,6 +77,7 @@ def separar(ajuda, nome):
 
 
 def opcoes(nome):
+    """Opções da ajuda instalada, lidas uma vez e guardadas na memória."""
     if nome not in _opcoes:
         _opcoes[nome] = separar(texto(nome), nome)
     return _opcoes[nome]
@@ -81,7 +93,9 @@ def procurar(nome, opcao):
 def pede_valor(nome, opcao):
     """True se o manual mostra que a opção vem seguida de um valor, como "-D <decoy1>"."""
     t = procurar(nome, opcao) or ""
-    return "=" not in opcao and bool(re.search(re.escape(opcao) + r"(?:\s+<|=|\s+[A-Z][A-Z_]+\b|\s+(?:string|int|value)\b)", t))
+    return "=" not in opcao and bool(
+        re.search(re.escape(opcao) + r"(?:\s+<|=|\s+[A-Z][A-Z_]+\b|\s+(?:string|int|value)\b)", t)
+    )
 
 
 def sumiu(nome, opcao, apelidos=()):
@@ -89,3 +103,7 @@ def sumiu(nome, opcao, apelidos=()):
     if opcao in AJUDA or opcao in FERRAMENTAS[nome].get("fora_da_ajuda", []) or len(opcoes(nome)) < 8:
         return False
     return not any(procurar(nome, o) for o in (opcao, *apelidos))
+
+
+if __name__ == "__main__":  # usado por instalar.sh: lista as ferramentas que faltam
+    print(" ".join(nome for nome in FERRAMENTAS if not instalada(nome)))

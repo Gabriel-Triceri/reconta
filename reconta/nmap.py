@@ -1,0 +1,402 @@
+"""Explica comandos e resultados do nmap. Não usa a rede e não executa nenhum comando do usuário."""
+
+import ipaddress
+import re
+import shlex
+from pathlib import Path
+
+import comandos
+import manual
+from comum import BASE, bloco, nome_oficial, redes_da_maquina
+
+OPCOES = BASE["opcoes"]
+SCRIPTS_FORA = {"vuln", "exploit", "brute", "dos", "intrusive", "fuzzer", "malware", "external", "all"}
+SO_PORTAS = {"-p", "-p-", "-F", "--top-ports", "-sV", "-sC", "-O", "-A", "--open"}
+TRACOS = dict.fromkeys(map(ord, "‐‑‒–−"), "-") | {ord("—"): "--"}
+LINHA_PORTA = re.compile(
+    r"^(\d+)/(tcp|udp|sctp)\s+(open\|filtered|closed\|filtered|open|closed|filtered|unfiltered)\b\s*(\S+)?\s*(.*)$"
+)
+RAZAO = re.compile(r"^(?:" + "|".join(BASE["razoes"]) + r")(?: ttl \d+)?(?:\s+|$)")
+
+
+def achar_opcao(tok):
+    """Devolve [(opção, valor colado ou None)], ou None se for desconhecida."""
+    if tok in OPCOES:
+        return [(tok, None)]
+    if "=" in tok:
+        nome, valor = tok.split("=", 1)
+        nome = nome if nome.startswith("--") else "-" + nome
+        if OPCOES.get(nome, {}).get("valor"):
+            return [(nome, valor)]
+    if not tok.startswith("--") and "-" + tok in OPCOES:  # o nmap aceita -script como --script
+        return [("-" + tok, None)]
+    if re.fullmatch(r"-v+|-v\d", tok):
+        return [("-vv", None)]
+    if re.fullmatch(r"-d+|-d\d", tok):
+        return [("-d", None)]
+    if re.fullmatch(r"-s[A-Za-z]{2,}", tok) and all(f"-s{c}" in OPCOES for c in tok[2:]):
+        return [(f"-s{c}", None) for c in tok[2:]]  # -sSCV = -sS -sC -sV
+    for nome in sorted(OPCOES, key=len, reverse=True):
+        if OPCOES[nome].get("colado") and tok.startswith(nome) and len(tok) > len(nome):
+            return [(nome, tok[len(nome) :])]
+    return None
+
+
+def _ver_alvo(alvo, redes):
+    """Explica um alvo e devolve (bloco da parte, [avisos])."""
+    if "://" in alvo:
+        return bloco("parte", alvo, "Endereço de site"), [
+            bloco("erro", "O nmap não aceita http://", f"Use só o nome: {alvo.split('://')[1].split('/')[0]}")
+        ]
+    if re.search(r"[<>\[\]{}]|^(ip|alvo|target|IP|ALVO|TARGET)$", alvo):
+        return bloco("parte", alvo, "Lugar onde vai o endereço do alvo"), [
+            bloco(
+                "erro",
+                "Troque pelo IP de verdade",
+                f'"{alvo}" é só um exemplo. Coloque o IP da sua máquina de laboratório.',
+            )
+        ]
+    if re.fullmatch(r"[\d.]+", alvo):
+        partes = alvo.split(".")
+        if len(partes) != 4 or any(not p or int(p) > 255 for p in partes):
+            return bloco("parte", alvo, "Endereço IP inválido"), [
+                bloco(
+                    "erro",
+                    "Este IP está escrito errado",
+                    "Um IP tem 4 números, de 0 a 255, separados por pontos.",
+                )
+            ]
+    rede, texto = None, f"O alvo: {alvo}"
+    try:
+        rede = ipaddress.ip_network(alvo, strict=False)
+        n = rede.num_addresses
+        texto = (
+            "O alvo: uma única máquina"
+            if n == 1
+            else f"O alvo: uma rede com {n:,} endereços".replace(",", ".")
+        )
+    except ValueError:
+        if re.fullmatch(r"[\d.,*-]+", alvo) and alvo.count(".") == 3:
+            texto = "O alvo: uma faixa de endereços"
+            ini = ".".join("0" if p == "*" else re.split("[-,]", p)[0] or "0" for p in alvo.split("."))
+            try:
+                rede = ipaddress.ip_network(ini)
+            except ValueError:
+                pass
+        elif re.search(r"/\d+$", alvo) and re.match(r"[\d.]+/", alvo):
+            return bloco("parte", alvo, "Rede inválida"), [
+                bloco("erro", "Esta rede está escrita errado", "Exemplo certo: 192.168.56.0/24")
+            ]
+        else:
+            texto = "O alvo, indicado pelo nome"
+    parte, avisos = bloco("parte", alvo, texto), []
+    if rede is None:
+        if alvo == "localhost":
+            avisos.append(bloco("info", "Alvo: sua própria máquina", "É seguro para praticar."))
+        elif alvo == "scanme.nmap.org":
+            avisos.append(
+                bloco(
+                    "info",
+                    "Alvo de treino do projeto Nmap",
+                    "Eles permitem varreduras leves. Não exagere na quantidade.",
+                )
+            )
+        else:
+            avisos.append(
+                bloco(
+                    "aviso",
+                    "Este alvo é seu?",
+                    "Continue só se for seu ou se você tiver autorização por escrito.",
+                )
+            )
+        return parte, avisos
+    if rede.version == 4 and rede.prefixlen < 24:
+        avisos.append(
+            bloco(
+                "aviso", "Rede muito grande", "Pode demorar bastante. Comece por uma faixa menor, como /24."
+            )
+        )
+    if rede.is_loopback:
+        avisos.append(bloco("info", "Alvo: sua própria máquina", "É seguro para praticar."))
+    elif rede.version == 4 and any(rede.num_addresses == 1 and i.ip == rede.network_address for i in redes):
+        avisos.append(
+            bloco(
+                "info",
+                "Alvo: esta própria VM",
+                "Este IP é do seu Kali. Se queria outra máquina, confira o endereço.",
+            )
+        )
+    elif rede.version == 4 and any(i.network.overlaps(rede) for i in redes):
+        avisos.append(
+            bloco("info", "Alvo na mesma rede da VM", "Confirme que essa máquina é do seu laboratório.")
+        )
+    elif rede.is_private:
+        minhas = ", ".join(str(i.network) for i in redes)
+        avisos.append(
+            bloco(
+                "aviso",
+                "Este IP está fora da rede da sua VM",
+                (f"Sua VM está em: {minhas}. " if minhas else "")
+                + "Confira se digitou certo. Se for uma rede de VPN ou outra sub-rede do laboratório, tudo"
+                " bem.",
+            )
+        )
+    else:
+        avisos.append(
+            bloco(
+                "aviso",
+                "Este IP é da internet",
+                "Continue só se o alvo for seu ou se você tiver autorização por escrito.",
+            )
+        )
+    return parte, avisos
+
+
+def explicar_comando(linha, redes=None):
+    """Devolve nivel, blocos, ferramenta, usadas e alvo."""
+    redes = redes_da_maquina() if redes is None else redes
+    problemas, partes = [], []
+    corrigida = linha.translate(TRACOS)
+    if corrigida != linha:
+        problemas.append(
+            bloco(
+                "erro",
+                "O traço está errado",
+                "Um traço do comando foi trocado por outro parecido, o que acontece ao copiar "
+                "de PDF ou site. Digite de novo com o traço do teclado (-).",
+            )
+        )
+    try:
+        lex = shlex.shlex(corrigida, posix=True, punctuation_chars="|;<>&")
+        lex.whitespace_split, lex.commenters = True, ""
+        toks = list(lex)
+    except ValueError:
+        return {
+            "nivel": None,
+            "blocos": [bloco("erro", "Aspas sem fechar", "Há uma aspa aberta que não foi fechada.")],
+            "usadas": {},
+            "alvo": None,
+        }
+    # <alvo> é um exemplo comum em aulas; não confundir com redirecionamento
+    juntos = []
+    for t in toks:
+        if juntos and juntos[-1].startswith("<") and not juntos[-1].endswith(">"):
+            juntos[-1] += (" " if juntos[-1] != "<" and t != ">" else "") + t
+        else:
+            juntos.append(t)
+    toks, sobra = juntos, None
+    for i, t in enumerate(toks):
+        if re.fullmatch(r"[|;<>&]+", t):
+            toks, sobra = toks[:i], " ".join(toks[i:])
+            break
+    sudo = "sudo" in toks[:1]
+    while toks and not nome_oficial(Path(toks[0]).name):
+        toks.pop(0)
+    nome = nome_oficial(Path(toks[0]).name) if toks else "nmap"
+    toks = toks[1:]
+    if nome != "nmap":
+        r = comandos.explicar_comando(nome, toks, sobra, lambda a: _ver_alvo(a, redes))
+        r["blocos"] = problemas + [b for b in r["blocos"] if not (problemas and b["tipo"] == "ok")]
+        return r
+    if sudo:
+        partes.append(bloco("parte", "sudo", "Roda o comando como administrador."))
+    partes.append(bloco("parte", "nmap", "Programa que descobre máquinas, portas e serviços na rede."))
+
+    usadas, alvos, avisos, i = {}, [], [], 0
+    while i < len(toks):
+        tok = toks[i]
+        i += 1
+        if not tok.startswith("-") or tok == "-":
+            alvos.append(tok)
+            continue
+        achadas = achar_opcao(tok)
+        if not achadas:
+            b = comandos.opcao_desconhecida("nmap", tok)
+            if manual.pede_valor("nmap", tok) and i < len(toks) and not toks[i].startswith("-"):
+                b["titulo"] += f" {toks[i]}"
+                i += 1
+            partes.append(b)
+            similar = [o for o in OPCOES if o.lower() == tok.lower()] if b.get("desconhecida") else []
+            if similar:
+                problemas.append(
+                    bloco(
+                        "erro",
+                        f"{tok} não existe",
+                        f"Você quis dizer {similar[0]}? Maiúsculas fazem diferença.",
+                    )
+                )
+            continue
+        for nome, valor in achadas:
+            op, texto, rotulo = OPCOES[nome], OPCOES[nome]["texto"], nome
+            if op.get("valor") and valor is None:
+                if i < len(toks) and not (toks[i].startswith("-") and len(toks[i]) > 1 and nome != "-p"):
+                    valor = toks[i]
+                    i += 1
+                else:
+                    problemas.append(
+                        bloco("erro", f"Faltou o valor de {nome}", f"Depois de {nome} vem: {op['valor']}.")
+                    )
+            if len(achadas) == 1:
+                rotulo = tok if tok != nome and "=" not in tok else nome
+            if valor is not None and rotulo == nome:
+                rotulo = f"{nome} {valor}"
+            if valor is not None and op.get("valores"):
+                texto += " " + op["valores"].get(valor, "Este valor não existe.")
+            usadas[nome] = valor
+            partes.append(bloco("parte", rotulo, texto))
+            if op.get("aviso"):
+                avisos.append(bloco("aviso", f"Atenção com {nome}", op["aviso"]))
+            avisos += comandos.aviso_versao("nmap", nome)
+            if op.get("erro"):
+                problemas.append(bloco("erro", f"Não use {nome}", op["erro"]))
+    ajuda = any(OPCOES[o].get("ajuda") for o in usadas)
+    for a in alvos:
+        parte, av = _ver_alvo(a, redes)
+        partes.append(parte)
+        for b in av:
+            (problemas if b["tipo"] == "erro" else avisos).append(b)
+
+    if not ajuda and not alvos and not any(OPCOES[o].get("alvo") for o in usadas):
+        dica = ""
+        if usadas.get("-p") and "." in usadas["-p"]:
+            dica = " Parece que o IP foi lido como se fosse a porta: coloque as portas logo depois de -p."
+        problemas.append(
+            bloco("erro", "Faltou o alvo", "O nmap não sabe o que varrer. Coloque o IP no final." + dica)
+        )
+    if "-sn" in usadas or "-sL" in usadas:
+        base = "-sn" if "-sn" in usadas else "-sL"
+        conflito = sorted(SO_PORTAS & usadas.keys())
+        if conflito:
+            problemas.append(
+                bloco(
+                    "erro",
+                    f"{base} não combina com {', '.join(conflito)}",
+                    f"{base} desliga a varredura de portas. Se você quer ver portas, tire {base}.",
+                )
+            )
+    if usadas.get("--script"):
+        fora = SCRIPTS_FORA & set(re.split(r"[^\w-]+", usadas["--script"]))
+        if fora:
+            avisos.insert(
+                0,
+                bloco(
+                    "aviso",
+                    "Isso passa do reconhecimento",
+                    f'A categoria "{", ".join(sorted(fora))}" pode testar ou explorar falhas, ou atrapalhar'
+                    " o serviço. Só com autorização que inclua isso.",
+                ),
+            )
+    root = [o for o in usadas if OPCOES[o].get("root")]
+    if root and not sudo:
+        avisos.append(
+            bloco(
+                "info",
+                "Pode pedir administrador",
+                f"{', '.join(root)} usa recursos de administrador. Se der erro, rode com sudo.",
+            )
+        )
+    if sobra:
+        partes.append(bloco("parte", sobra, "Esta parte é do terminal, não do nmap. Ainda não explico."))
+
+    nivel = None if ajuda else ("leve" if "-sL" in usadas else "ativo")
+    if not problemas and not ajuda:
+        problemas = [comandos.tudo_certo(partes)]
+    return {
+        "nivel": nivel,
+        "blocos": problemas + avisos + comandos.aviso_instalacao("nmap") + partes,
+        "usadas": usadas,
+        "alvo": alvos[0] if alvos else None,
+    }
+
+
+def achar_versoes(texto):
+    """Tecnologias com versão que sabemos consultar, sem repetir."""
+    achadas, vistos = [], set()
+    for p in BASE["produtos"]:
+        for m in re.finditer(p["padrao"], texto):
+            chave = (p["nome"], m.group(1))
+            if chave in vistos:
+                continue
+            vistos.add(chave)
+            fim = texto.find("\n", m.end())
+            linha = texto[texto.rfind("\n", 0, m.start()) + 1 : fim if fim >= 0 else len(texto)]
+            achadas.append(
+                {
+                    "nome": p["nome"],
+                    "versao": m.group(1),
+                    "cpe": p["cpe"],
+                    "distro": bool(re.search(r"Ubuntu|Debian|deb\d|\.el\d|Red ?Hat|CentOS|Fedora", linha)),
+                }
+            )
+    return achadas
+
+
+def explicar_resultado(linhas):
+    """Explica um resultado do nmap. Devolve (blocos, linhas desconhecidas, versões)."""
+    blocos, desconhecidas, vistas = [], [], set()
+    tudo = "\n".join(linhas)
+    for bruta in linhas:
+        linha = bruta.strip()
+        if m := re.match(r"Nmap scan report for (.+)", linha):
+            blocos.append(bloco("secao", f"Resultado de {m.group(1)}"))
+            continue
+        if m := LINHA_PORTA.match(linha):
+            porta, proto, estado, serv, versao = m.groups()
+            razao = RAZAO.match(versao or "")
+            versao = RAZAO.sub("", versao or "").strip()
+            e = BASE["estados"][estado]
+            serv = serv or ""
+            nome = serv.rstrip("?")
+            desc = BASE["servicos"].get(nome)
+            texto = e["significa"]
+            if nome == "unknown" or not nome:
+                texto += "\nServiço: desconhecido."
+            else:
+                texto += f"\nServiço: {nome}" + (f", {desc}." if desc else ".")
+                if serv.endswith("?") or not versao:
+                    texto += " É um palpite pelo número da porta."
+            if versao:
+                texto += f"\nPrograma: {versao}"
+            if razao:
+                motivo = razao.group().split()[0]
+                texto += f"\nMotivo ({motivo}): {BASE['razoes'][motivo]}"
+            passo = e["passo"]
+            if estado == "open" and versao:
+                passo = (
+                    'Veja em "Falhas conhecidas" se esta versão tem problema.'
+                    if achar_versoes(versao)
+                    else "Anote o programa e a versão."
+                )
+            if razao:  # o motivo já está na tela: não mandar usar --reason de novo
+                passo = passo.replace(" A opção --reason mostra o motivo.", "")
+            texto += f"\nAtenção: {e['atencao']}\nPróximo passo: {passo}"
+            blocos.append(
+                bloco("porta", f"{porta}/{proto}  {estado}", texto, estado=estado, servico=versao or serv)
+            )
+            continue
+        achou = False
+        for msg in BASE["mensagens"]:
+            if re.search(msg["padrao"], linha):
+                achou = True
+                if msg["titulo"] not in vistas:
+                    vistas.add(msg["titulo"])
+                    t = msg["significa"]
+                    t += f"\nAtenção: {msg['atencao']}" if msg.get("atencao") else ""
+                    t += f"\nPróximo passo: {msg['passo']}" if msg.get("passo") else ""
+                    blocos.append(bloco("mensagem", msg["titulo"], t))
+                break
+        if achou or any(re.search(p, linha) for p in BASE["ignorar"]):
+            continue
+        if linha.startswith("|"):
+            if "script" not in vistas:
+                vistas.add("script")
+                blocos.append(
+                    bloco(
+                        "mensagem",
+                        "Linhas que começam com |",
+                        "São respostas dos scripts do nmap (-sC ou --script). Ainda não explico cada uma.",
+                    )
+                )
+            continue
+        desconhecidas.append(linha)
+    return blocos, desconhecidas, achar_versoes(tudo)
