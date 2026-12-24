@@ -234,7 +234,7 @@ def _whatweb(linhas):
         elif m := re.match(r"ERROR Opening: (\S+) - (.*)", l):
             motivo = m.group(2)
             t = ("O endereço respondeu, mas nenhum site usa essa porta. Confira a porta." if "refused" in motivo else
-                 "O site demorou demais para responder. Confira o endereço e a rede." if re.search("expired|timed? ?out", motivo, re.I) else
+                 "O whatweb desistiu de esperar. O site pode estar lento ou fora do ar, mas o próprio whatweb também pode estar lento nesta VM.\nPróximo passo: teste o site com o comando curl -I e o endereço. Se ele responder, o problema não é o site." if re.search("expired|timed? ?out", motivo, re.I) else
                  "O nome do site não foi encontrado. Confira a digitação." if re.search("getaddrinfo|resolve|known", motivo) else f"Motivo original: {motivo}")
             blocos.append(bloco("mensagem", "Não consegui abrir o site", t))
             continue

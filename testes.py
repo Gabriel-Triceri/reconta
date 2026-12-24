@@ -186,6 +186,11 @@ class OutrasFerramentas(unittest.TestCase):
         self.assertEqual(r["desconhecidas"], [])
         self.assertNotIn("erro:", ver("theHarvester -d example.com -b crtsh -e 1.1.1.1")[1])
 
+    def test_whatweb_lento_no_kali(self):
+        r, t = ver("ERROR Opening: http://10.0.2.15:8080 - execution expired")
+        self.assertEqual(r["ferramenta"], "whatweb")
+        self.assertIn("o próprio whatweb também pode estar lento", r["blocos"][0]["texto"])
+
     def test_whatweb(self):
         r, t = ver("http://192.168.56.101 [200 OK] Apache[2.2.8], Country[RESERVED][ZZ], HTTPServer[Ubuntu Linux][Apache/2.2.8 (Ubuntu) DAV/2], IP[192.168.56.101], PHP[5.2.4-2ubuntu5.10], Title[Metasploitable2 - Linux, teste]")
         self.assertEqual([(v["nome"], v["versao"], v["distro"]) for v in r["versoes"]], [("Apache", "2.2.8", True), ("PHP", "5.2.4", True)])

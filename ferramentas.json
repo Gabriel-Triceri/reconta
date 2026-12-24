@@ -1,7 +1,7 @@
 {
   "nmap": {
     "descricao": "Programa que descobre máquinas, portas e serviços na rede.",
-    "ajuda": ["nmap", "--help"], "pacote": "nmap", "base": "7.94", "nivel": "ativo", "exemplo": "nmap -sV 192.168.56.101",
+    "ajuda": ["nmap", "--help"], "pacote": "nmap", "base": "7.99", "nivel": "ativo", "exemplo": "nmap -sV 192.168.56.101",
     "fora_da_ajuda": ["-PR", "-p-", "-vv", "--version-light", "--privileged", "--unprivileged", "--disable-arp-ping", "-oA", "--version"],
     "defesa": {
       "aparece": "O alvo recebe muitas conexões em portas diferentes, vindas do mesmo IP, em pouco tempo. Firewalls e sistemas de detecção costumam reconhecer isso.",
@@ -36,7 +36,7 @@
   },
   "dig": {
     "descricao": "Faz perguntas ao DNS, o sistema que liga nomes a endereços IP.",
-    "ajuda": ["dig", "-h"], "pacote": "bind9-dnsutils", "base": "9.18", "nivel": "leve", "alvo": "dominio", "exemplo": "dig example.com", "fora_da_ajuda": ["+time"],
+    "ajuda": ["dig", "-h"], "pacote": "bind9-dnsutils", "base": "9.20", "nivel": "leve", "alvo": "dominio", "exemplo": "dig example.com", "fora_da_ajuda": ["+time"],
     "opcoes": {
       "-x": {"texto": "Consulta reversa: descobre o nome ligado a um IP.", "valor": "IP", "alvo": true},
       "-t": {"texto": "Escolhe o tipo de registro.", "valor": "tipo"},
@@ -129,7 +129,7 @@
   },
   "whatweb": {
     "descricao": "Descobre as tecnologias usadas por um site.",
-    "ajuda": ["whatweb", "--help"], "pacote": "whatweb", "base": "0.5.5", "nivel": "leve", "alvo": "site", "colado": true, "exemplo": "whatweb http://192.168.56.101",
+    "ajuda": ["whatweb", "--help"], "pacote": "whatweb", "base": "0.6.4", "nivel": "leve", "alvo": "site", "colado": true, "exemplo": "whatweb http://192.168.56.101",
     "opcoes": {
       "-a": {"texto": "Define a intensidade.", "valor": "1, 3 ou 4", "apelidos": ["--aggression"],
         "valores": {"1": "Discreta: um pedido por alvo. É a padrão.", "3": "Agressiva: faz pedidos extras quando reconhece algo.", "4": "Pesada: faz muitos pedidos por alvo."},

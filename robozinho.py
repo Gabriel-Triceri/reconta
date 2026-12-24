@@ -622,7 +622,7 @@ def main():
     estilo.load_from_data(CSS)
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), estilo, Gtk.STYLE_PROVIDER_PRIORITY_USER)
     import signal
-    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, Gtk.main_quit)
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
     Robo().show_all()
     Gtk.main()
 
