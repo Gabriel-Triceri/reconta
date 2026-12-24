@@ -317,6 +317,8 @@ def explicar_resultado(linhas):
                 passo = e["passo"]
                 if estado == "open" and versao:
                     passo = "Veja no botão se esta versão tem falha conhecida." if achar_versoes(versao) else "Anote o programa e a versão."
+                if razao:                                   # o motivo já está na tela: não mandar usar --reason de novo
+                    passo = passo.replace(" A opção --reason mostra o motivo.", "")
                 texto += f"\nAtenção: {e['atencao']}\nPróximo passo: {passo}"
             blocos.append(bloco("porta", f"{porta}/{proto}  {estado}", texto, estado=estado))
             continue

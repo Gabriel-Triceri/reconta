@@ -253,6 +253,8 @@ class ProximoComando(unittest.TestCase):
         r, _ = ver("Nmap scan report for 10.0.2.15\nHost is up, received user-set.\n\nPORT   STATE    SERVICE REASON\n22/tcp filtered ssh     no-response\n23/tcp filtered telnet  admin-prohibited ttl 64")
         self.assertEqual(r["proximos"], [])                   # já tem o motivo: não sugere de novo
         self.assertIn("Motivo (no-response): não veio resposta", str(r["blocos"]))
+        self.assertNotIn("A opção --reason", str(r["blocos"]))
+        self.assertIn("A opção --reason", str(ver(base)[0]["blocos"]))
         self.assertIn("Motivo (admin-prohibited): um firewall", str(r["blocos"]))
         self.assertEqual(r["desconhecidas"], [])
         self.assertEqual(ver("nmap --reason -p 22,8080 192.168.56.101")[0]["nivel"], "ativo")
