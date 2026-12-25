@@ -31,6 +31,10 @@
     "nmap": "Só a varredura -sT passa pelo proxy. As outras, e o teste inicial, saem direto da sua máquina e mostram o seu IP. Use -sT -Pn -n.",
     "arp-scan": "O arp-scan fala direto com a rede local e não passa pelo proxy.",
     "subfinder": "O subfinder ignora o proxychains. Para usar um proxy, ele tem a opção -proxy.",
+    "httpx": "O httpx ignora o proxychains. Para usar um proxy, ele tem a opção -http-proxy.",
+    "amass": "O amass ignora o proxychains e fala direto com a internet.",
+    "masscan": "O masscan monta os próprios pacotes e não passa pelo proxy. Eles saem direto da sua máquina e mostram o seu IP.",
+    "rustscan": "O nmap que ele chama no final pode sair direto da sua máquina. Termine o comando com: -- -sT -Pn -n",
     "dns": "O proxychains só leva conexões TCP. As consultas de DNS comuns usam UDP e podem sair direto da sua máquina."
   },
   "programas": {

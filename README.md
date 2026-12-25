@@ -1,4 +1,4 @@
-# Reconta, versão 0.12.1
+# Reconta, versão 0.13
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
 
@@ -10,10 +10,10 @@ Ele informa e ensina. Não ataca, não explora falhas e não roda o comando que 
 
 | Assunto | Ferramentas |
 |---|---|
-| Domínio e nomes | `whois`, `subfinder`, `theHarvester` |
+| Domínio e nomes | `whois`, `subfinder`, `theHarvester`, `amass` |
 | DNS | `dig`, `host`, `nslookup`, `dnsrecon` |
-| Rede | `nmap`, `arp-scan` |
-| Sites | `whatweb`, `wafw00f`, `sslscan` |
+| Rede | `nmap`, `arp-scan`, `rustscan`, `masscan` |
+| Sites | `whatweb`, `wafw00f`, `sslscan`, `httpx` (no Kali, `httpx-toolkit`) |
 
 ## Instalar ou atualizar
 
@@ -38,7 +38,7 @@ Procure por **Reconta** no menu do Kali.
 
 Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é só selecionar o texto e apertar o atalho. Se essa combinação já estiver em uso, ele avisa e não muda nada.
 
-**Scan salvo:** clique com o botão direito no ícone e escolha **Abrir scan salvo do nmap**. Serve para `.nmap` (`-oN`), `.xml` (`-oX`) e `.gnmap` (`-oG`). Prefira o `.xml`: o `.gnmap` não guarda as respostas dos scripts.
+**Scan salvo:** clique com o botão direito no ícone e escolha **Abrir scan salvo do nmap**. Serve para `.nmap` (`-oN`), `.xml` (`-oX`) e `.gnmap` (`-oG`). Prefira o `.xml`: o `.gnmap` não guarda as respostas dos scripts. Também abre o que o `masscan` salva com `-oL`, `-oG`, `-oJ` e `-oX`.
 
 **Acompanhar a seleção:** ligue nas configurações. Com o balão aberto, selecionar outro texto já troca a explicação.
 
@@ -128,7 +128,7 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 | `balao.py`, `painel_*.py`, `estilo.py` | Balão de resposta e aparência |
 | `motor.py` | Ponto de entrada da análise: recebe o texto e junta as respostas |
 | `nmap.py`, `comandos.py` | Explicam comandos: do nmap e das outras ferramentas |
-| `resultados.py`, `leitor_*.py` | Reconhecem e explicam resultados e scripts do nmap |
+| `resultados.py`, `leitor_*.py` | Reconhecem e explicam resultados e scripts do nmap. O `leitor_portas.py` converte `rustscan` e `masscan` para o formato do nmap |
 | `linha.py` | O comando `reconta` no terminal |
 | `scan_salvo.py` | Lê arquivos `-oN`, `-oX` e `-oG` |
 | `segredos.py`, `atualizacao.py` | Esconde senhas e confere se há versão nova |

@@ -13,7 +13,7 @@
       "comando": "dnsrecon -d {dominio}", "exemplo": "dig example.com"
     },
     {
-      "nome": "Subdomínios", "nivel": "passivo", "ferramentas": ["subfinder", "theHarvester"],
+      "nome": "Subdomínios", "nivel": "passivo", "ferramentas": ["subfinder", "theHarvester", "amass"],
       "faz": "Procura outros nomes do mesmo domínio em fontes públicas.",
       "anote": "Nomes que dão pistas, como vpn, dev e admin.",
       "comando": "subfinder -d {dominio}", "exemplo": "subfinder -d example.com"
@@ -25,13 +25,13 @@
       "comando": null, "exemplo": "nmap -sn 192.168.56.0/24"
     },
     {
-      "nome": "Portas", "nivel": "ativo", "ferramentas": ["nmap"],
+      "nome": "Portas", "nivel": "ativo", "ferramentas": ["nmap", "rustscan", "masscan"],
       "faz": "Mostra quais serviços a máquina oferece na rede.",
       "anote": "As portas abertas e as que não responderam.",
       "comando": "nmap {ip}", "exemplo": "nmap 192.168.56.101"
     },
     {
-      "nome": "Programas e versões", "nivel": "ativo", "ferramentas": ["whatweb", "wafw00f", "sslscan"],
+      "nome": "Programas e versões", "nivel": "ativo", "ferramentas": ["whatweb", "httpx", "wafw00f", "sslscan"],
       "faz": "Descobre o programa e a versão por trás de cada porta aberta.",
       "anote": "Nome e versão de cada programa, para consultar as falhas conhecidas.",
       "comando": "nmap -sV {portas}{ip}", "exemplo": "nmap -sV 192.168.56.101"

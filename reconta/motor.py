@@ -7,17 +7,19 @@ As explicações ficam na pasta dados, que qualquer pessoa pode ler.
 import re
 
 import enderecos
+import leitor_portas
 import nmap
 import resultados
 import scan_salvo
 import sugestoes
 import trilha
-from comum import FERRAMENTAS, SEM_CORES, bloco, maior, nome_oficial
+from comum import FERRAMENTAS, SEM_CORES, bloco, maior, mensagens_prontas, nome_oficial
 from correcao import corrigir_comando
 from duvidas import responder_duvida
 from terminal import PREFIXO, RUIDO, TERMINAL, pelo_proxy, usa_proxy
 
-NOMES = "|".join(sorted(FERRAMENTAS, key=len, reverse=True)).replace("theHarvester", "the[Hh]arvester")
+NOMES = [*FERRAMENTAS, *(f["programa"] for f in FERRAMENTAS.values() if "programa" in f)]
+NOMES = "|".join(sorted(NOMES, key=len, reverse=True)).replace("theHarvester", "the[Hh]arvester")
 # "host" também é uma palavra comum: só vale como comando se vier uma opção, um nome com ponto ou um IP
 # antes da ferramenta pode vir outro programa, como em: cat ips.txt | nmap -iL -
 ANTES = rf"(?:(?:sudo\s+)?(?:{'|'.join(TERMINAL['programas'])})\s[^|;&]*[|;&]+\s*)?"
@@ -89,6 +91,11 @@ def _nao_instalado(programa):
     texto = "O terminal não encontrou o programa."
     if not nome:
         return bloco("mensagem", f"{programa} não está instalado", texto + " Confira também a digitação.")
+    if FERRAMENTAS[nome].get("programa", programa) != programa:
+        texto = f"No Kali, o nome do programa é {FERRAMENTAS[nome]['programa']}. Se ele também não existir,"
+        texto += " instale com o comando abaixo."
+        comando = f"sudo apt install {FERRAMENTAS[nome]['pacote']}"
+        return bloco("info", f"{programa} tem outro nome no Kali", texto, comando=comando)
     comando = f"sudo apt install {FERRAMENTAS[nome]['pacote']}"
     return bloco(
         "info", f"{nome} não está instalado", texto + " Instale com o comando abaixo.", comando=comando
@@ -169,7 +176,8 @@ def explicar(texto, redes=None):
         trechos = trechos[:MAX_COMANDOS]
     varios = len(trechos) > 1 or bool(trechos and trechos[0][0] and trechos[0][1])
     usadas, alvo = {}, None
-    for cmd, linhas in trechos:
+    for trecho in trechos:
+        cmd, linhas = trecho
         a = {"usadas": {}, "alvo": None}
         nome = None
         if cmd:
@@ -188,6 +196,11 @@ def explicar(texto, redes=None):
         for m in [m for x in linhas if (m := NAO_INSTALADO.search(x))]:
             r["blocos"].append(_nao_instalado(m.group(1) or m.group(2)))
             linhas = [x for x in linhas if not NAO_INSTALADO.search(x)]
+        scanner = leitor_portas.detectar("\n".join(linhas))
+        if scanner and (convertidas := leitor_portas.como_nmap(linhas)):
+            extras = mensagens_prontas(scanner, "\n".join(linhas), com_portas=True)
+            r["blocos"] += [{**b, "tipo": "dica"} for b in extras]  # dica aparece na primeira tela
+            trecho[1] = linhas = convertidas
         if linhas:
             nome = resultados.escolher(nome, linhas)
             if nome == "nmap" or nome is None:
@@ -215,7 +228,7 @@ def explicar(texto, redes=None):
             ("ips", "ips_internos"), enderecos.achar(nome, linhas, a["alvo"]), strict=True
         ):
             r[lista] += [ip for ip in achados if ip not in r[lista]]
-        r["ferramenta"] = nome or r["ferramenta"]
+        r["ferramenta"] = (scanner if nome == "nmap" else None) or nome or r["ferramenta"]
     if not r["blocos"] and (r["ips"] or r["ips_internos"]):
         r["blocos"], r["resultado"] = [_so_ip(r["ips"], r["ips_internos"])], True
     if not r["blocos"] and not r["versoes"]:
@@ -239,7 +252,7 @@ def explicar(texto, redes=None):
         r["dominio"] = trilha.ler_dados(alvo, "\n".join(trechos[-1][1])).get("dominio")
     r["proximos"] = r["proximos"][:3]
     if any(usa_proxy((cmd or "").split()) for cmd, _ in trechos):
-        r["proximos"] = [(titulo, pelo_proxy(comando), nivel) for titulo, comando, nivel in r["proximos"]]
+        r["proximos"] = [(t, novo, nivel) for t, c, nivel in r["proximos"] if (novo := pelo_proxy(c))]
         for etapa in r["trilha"]["etapas"] if r["trilha"] else ():
             etapa["comando"] = etapa["comando"] and pelo_proxy(etapa["comando"])
     r["resumo"] = resumir(r["blocos"]) if r["nivel"] else ""

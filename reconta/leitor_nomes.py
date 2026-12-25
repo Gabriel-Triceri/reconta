@@ -1,4 +1,4 @@
-"""Lê resultados que falam de domínios e nomes: whois, subfinder e theHarvester.
+"""Lê resultados que falam de domínios e nomes: whois, subfinder, theHarvester e amass.
 
 Cada leitor recebe as linhas do resultado e devolve (blocos, linhas desconhecidas).
 """
@@ -6,7 +6,7 @@ Cada leitor recebe as linhas do resultado e devolve (blocos, linhas desconhecida
 import re
 
 import leitor_chaves
-from comum import HOST, RES, bloco
+from comum import HOST, RES, bloco, mensagens_prontas
 
 
 def whois(linhas):
@@ -165,6 +165,39 @@ def subfinder(linhas):
         else:
             desconhecidas.append(linha)
     return blocos + (_lista_nomes(nomes) if nomes else []), desconhecidas
+
+
+def amass(linhas):
+    """Resultado do amass 5: nomes do amass subs, resumo das redes e mensagens."""
+    texto = "\n".join(linhas)
+    nomes, com_ip = [], []
+    for nome, ips in re.findall(rf"^({HOST})(?: ([\da-f.:,]+))?$", texto, re.M):
+        nomes.append(nome)
+        if ips:
+            com_ip.append(f"{nome}: {ips.replace(',', ', ')}")
+    blocos = mensagens_prontas("amass", texto)
+    if any(b["titulo"] == "A busca terminou" for b in blocos):
+        return blocos, []  # os nomes que aparecem aqui são só o alvo da busca
+    if nomes:
+        blocos += _lista_nomes(nomes)
+    if com_ip:
+        blocos.append(
+            bloco("mensagem", "IP de cada nome", "\n".join(com_ip[:12]) + ("\n…" if com_ip[12:] else ""))
+        )
+    redes = re.findall(r"^ASN: (\d+) - (.+)$", texto, re.M)
+    if redes:
+        lista = "\n".join(f"{dono} (AS{numero})" for numero, dono in redes[:12])
+        blocos.append(
+            bloco(
+                "mensagem",
+                "Empresas onde os nomes ficam",
+                f"{lista}\nÉ a dona da rede, que pode ser um provedor de nuvem, e não a dona do site.",
+                resumo=""
+                if nomes
+                else f"Os nomes ficam em {len(redes)} rede{'s' if len(redes) > 1 else ''}.",
+            )
+        )
+    return blocos, []
 
 
 def harvester(linhas):

@@ -147,7 +147,9 @@ class ProximoComando(unittest.TestCase):
             self.assertEqual(r["proximos"], [], nome)
 
     def test_so_reconhecimento(self):
-        permitido = re.compile(r"(nmap (-sV|-p-|-Pn|\d)|whatweb |whois |dig |subfinder -d )")
+        permitido = re.compile(
+            r"(nmap (-sV|-p-|-Pn|\d)|whatweb |whois |dig |subfinder -d |httpx-toolkit -u )"
+        )
         for t in (META, "www.example.com\nvpn.example.com"):
             for p in ver(t)[0]["proximos"]:
                 self.assertRegex(p[1], permitido)

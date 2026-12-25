@@ -2,11 +2,14 @@
 
 import ipaddress
 import re
+import shlex
+from pathlib import Path
 
 import manual
 import ritmo
-from comum import FERRAMENTAS, bloco, maior
+from comum import BASE, FERRAMENTAS, bloco, maior
 
+ALVOS = {"opcao": "domínio", "site": "site", "rede": "alvo"}  # como chamar o alvo de cada ferramenta
 EXEMPLO = re.compile(r"[<>\[\]{}]|^(ip|alvo|target|dominio|domínio|domain|site)$", re.I)
 
 
@@ -23,7 +26,7 @@ def opcao_desconhecida(nome, tok):
     extra = (
         f" Também não a encontrei na ajuda do seu {nome}. Confira a digitação."
         if manual.opcoes(nome)
-        else f" Procure com: man {nome}"
+        else f" Procure com: {FERRAMENTAS[nome].get('procure', f'man {nome}')}"
     )
     return bloco("parte", tok, "Ainda não conheço esta opção." + extra, desconhecida=True)
 
@@ -81,14 +84,74 @@ def achar(ops, tok, colado):
     return None
 
 
+def _separar_subcomando(f, toks):
+    """Tira o subcomando do começo, como o enum em "amass enum". Devolve (subcomando, problemas, resto)."""
+    primeiro = toks[0] if toks else ""
+    if "subcomandos" not in f or f["opcoes"].get(primeiro, {}).get("ajuda"):
+        return None, [], toks
+    if primeiro in f["subcomandos"]:
+        return primeiro, [], toks[1:]
+    if antigo := f["subcomandos_antigos"].get(primeiro):
+        return None, [bloco("erro", f"{primeiro} não existe mais", antigo)], toks[1:]
+    texto = f"Antes das opções vem o que fazer: {', '.join(f['subcomandos'])}. Exemplo: {f['exemplo']}"
+    return None, [bloco("erro", "Faltou dizer o que fazer", texto)], toks
+
+
+def _conferir_opcao(nome, sub, tok, o, valor):
+    """Erros de uma opção conhecida: no subcomando errado, não aceita ou com o valor mal escrito."""
+    erros = []
+    if sub and sub not in o.get("so_em", [sub]):
+        texto = o.get("fora", f"Ela é do {nome} {' e do '.join(o['so_em'])}.")
+        erros.append(bloco("erro", f"{tok} não existe no {nome} {sub}", texto))
+    if o.get("erro"):
+        erros.append(bloco("erro", f"Não use {tok}", o["erro"]))
+    if valor and "formato" in o and not re.fullmatch(o["formato"][0], valor):
+        erros.append(bloco("erro", *o["formato"][1:]))
+    return erros
+
+
+def _falta_exigida(regra, usadas):
+    """Erro se o comando não tiver nenhuma das opções de que precisa, como as portas no masscan."""
+    if not regra or set(regra["opcoes"]) & usadas.keys():
+        return []
+    return [bloco("erro", regra["titulo"], regra["texto"])]
+
+
+def _aviso_nome(f, cabeca, toks, sem_erros):
+    """Avisa quando o programa tem outro nome no Kali. inteiro marca um comando que troca a linha toda."""
+    programa = f.get("programa")
+    if not programa or Path(cabeca[-1]).name == programa:
+        return []
+    novo = {"comando": shlex.join([*cabeca[:-1], programa, *toks]), "inteiro": True} if sem_erros else {}
+    return [bloco("info", f"No Kali, o nome é {programa}", f["aviso_nome"], **novo)]
+
+
+def _opcao_de_outro(nome, tok):
+    """Blocos (problemas, avisos) para uma opção que nem a ferramenta conhece."""
+    f = FERRAMENTAS[nome]
+    if f.get("repassa") and tok in BASE["opcoes"]:
+        texto = f"No {nome}, as opções do nmap vêm no fim, depois de --. Exemplo: {f['exemplo']} -- {tok}"
+        return [bloco("erro", f"{tok} é do nmap", texto)], []
+    if f.get("ignora_erro"):
+        return [], [bloco("aviso", f"{tok} pode não fazer nada", f["ignora_erro"])]
+    return [], []
+
+
 def explicar_comando(nome, cabeca, toks, ver_ip):
     """Explica um comando. cabeca é o que vem antes das opções, como ["sudo", "arp-scan"].
 
     ver_ip(alvo) devolve (parte, avisos) para endereços IP, usando a rede da VM.
     """
     f = FERRAMENTAS[nome]
-    ops, problemas, avisos, partes = f["opcoes"], [], [], [bloco("parte", nome, f["descricao"])]
-    nivel, alvos, usadas, itens, i = f["nivel"], [], {}, [], 0
+    ops, avisos, partes = f["opcoes"], [], [bloco("parte", nome, f["descricao"])]
+    todos_antes, todos = cabeca, toks
+    sub, problemas, toks = _separar_subcomando(f, toks)
+    regras = f["subcomandos"][sub] if sub else f
+    sem_alvo = bool(problemas) or regras.get("sem_alvo", False)
+    nivel, alvos, usadas, itens, i = maior(f["nivel"], regras.get("nivel")), [], {}, [], 0
+    if sub:
+        cabeca = [*cabeca, sub]
+        partes.append(bloco("parte", sub, regras["texto"]))
     tipos = FERRAMENTAS["dig"]["tipos"]
     while i < len(toks):
         tok, comeco = toks[i], i
@@ -120,6 +183,10 @@ def explicar_comando(nome, cabeca, toks, ver_ip):
                             f"Você quis dizer {parecida}? Maiúsculas fazem diferença.",
                         )
                     )
+                else:
+                    erros, alertas = _opcao_de_outro(nome, tok)
+                    problemas += erros
+                    avisos += alertas
             if manual.pede_valor(nome, tok) and i < len(toks) and not toks[i].startswith("-"):
                 b["titulo"] += f" {toks[i]}"
                 i += 1
@@ -135,6 +202,7 @@ def explicar_comando(nome, cabeca, toks, ver_ip):
                 problemas.append(
                     bloco("erro", f"Faltou o valor de {tok}", f"Depois de {tok} vem: {o['valor']}.")
                 )
+        problemas += _conferir_opcao(nome, sub, tok, o, valor)
         texto = o["texto"]
         if valor is not None and o.get("valores"):
             escolhidos = valor.split(",") if o.get("lista") else [valor]
@@ -158,8 +226,8 @@ def explicar_comando(nome, cabeca, toks, ver_ip):
             usadas["tipo"] = valor.upper()
             partes[-1]["texto"] += " " + tipos.get(valor.upper(), "")
         if o.get("alvo") and valor and o["valor"] not in ("arquivo", "faixa"):
-            alvos.append(("opcao", valor))
-    if f.get("atencao"):
+            alvos += [("opcao", v) for v in (valor.split(",") if f.get("opcao_alvo") else [valor]) if v]
+    if f.get("atencao") and f.get("dispensa_atencao") not in usadas:
         avisos.insert(0, bloco("aviso", *f["atencao"]))
     if usadas.get("tipo") == "AXFR":
         nivel = "ativo"
@@ -173,16 +241,19 @@ def explicar_comando(nome, cabeca, toks, ver_ip):
         )
     ajuda = any(ops.get(o, {}).get("ajuda") for o in usadas)
 
-    achou_alvo = any(ops.get(o, {}).get("alvo") for o in usadas)
+    achou_alvo = sem_alvo or any(ops.get(o, {}).get("alvo") for o in usadas)
+    if not ajuda and not (problemas and sem_alvo):
+        problemas += _falta_exigida(regras.get("exige"), usadas)
     for a in alvos:
         solto = not isinstance(a, tuple)
         valor = a if solto else a[1]
-        if solto and f["alvo"] == "opcao":
+        if solto and f.get("opcao_alvo"):
             problemas.append(
                 bloco(
                     "erro",
                     f'"{valor}" ficou solto',
-                    f"No {nome}, o domínio vem depois de -d. Exemplo: {f['exemplo']}",
+                    f"No {nome}, o {ALVOS[f['alvo']]} vem depois de {f['opcao_alvo']}."
+                    f" Exemplo: {f['exemplo']}",
                 )
             )
             continue
@@ -233,7 +304,11 @@ def explicar_comando(nome, cabeca, toks, ver_ip):
         problemas = [tudo_certo(partes)]
     return {
         "nivel": nivel,
-        "blocos": problemas + avisos + aviso_instalacao(nome) + partes,
+        "blocos": problemas
+        + _aviso_nome(f, todos_antes, todos, all(p["tipo"] != "erro" for p in problemas))
+        + avisos
+        + aviso_instalacao(nome)
+        + partes,
         "usadas": usadas,
         "leve": leve,
         "alvo": next((a if isinstance(a, str) else a[1] for a in alvos), None),
@@ -244,8 +319,14 @@ def _ver_alvo(nome, alvo, nivel, ver_ip):
     """Confere o alvo e devolve (parte, avisos)."""
     f = FERRAMENTAS[nome]
     if f["alvo"] == "rede":
-        primeiro, faixa, _ = alvo.partition("-")
+        primeiro, faixa, fim = alvo.partition("-") if re.match(r"[\d.]+-", alvo) else (alvo, "", "")
         parte, avisos = ver_ip(primeiro)
+        if f.get("so_ip") and re.search(r"[A-Za-z]", alvo) and ":" not in alvo and not EXEMPLO.search(alvo):
+            texto = f"Ele só entende IP. Para achar o IP deste nome, use: dig +short {alvo}"
+            return parte, [bloco("erro", f"O {nome} não aceita nomes", texto)]
+        if f.get("so_ip") and fim.isdigit():
+            inteiro = f"{primeiro}-{primeiro.rpartition('.')[0]}.{fim}"
+            return parte, [bloco("erro", "Escreva a faixa completa", f"No {nome}, use: {inteiro}")]
         return (bloco("parte", alvo, "O alvo: uma faixa de endereços") if faixa else parte), avisos
     site = f["alvo"] == "site"
     parte = bloco("parte", alvo, "O site a analisar." if site else "O que você quer consultar.")

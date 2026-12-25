@@ -220,6 +220,9 @@ def explicar_comando(linha, redes=None):
         r["blocos"] += [terminal.explicar_desvio(*d) for d in desvios]
     if len(comandos_da_linha) > 1 or comandos_da_linha[0][2]:
         r["leve"] = None  # não descartar em silêncio o que vem depois de | ou >
+        for b in r["blocos"]:
+            if b.get("inteiro"):
+                del b["comando"]
     r["blocos"] = _sem_repetir(problemas + r["blocos"])
     if any(b["tipo"] == "erro" for b in r["blocos"]):
         r["blocos"] = [b for b in r["blocos"] if b["tipo"] != "ok"]
@@ -257,7 +260,10 @@ def _explicar_um(toks, redes):
     if nome == "nmap":
         r = _explicar_nmap(cabeca, toks, redes)
     else:
-        r = comandos.explicar_comando(nome, cabeca, toks, lambda a: _ver_alvo(a, redes))
+        fim = toks.index("--") if FERRAMENTAS[nome].get("repassa") and "--" in toks else len(toks)
+        r = comandos.explicar_comando(nome, cabeca, toks[:fim], lambda a: _ver_alvo(a, redes))
+        if toks[fim:]:
+            r = _com_opcoes_do_nmap(r, toks[fim + 1 :], redes)
     primeira = next((i for i, b in enumerate(r["blocos"]) if b["tipo"] == "parte"), 0)
     dns = bool(FERRAMENTAS[nome].get("dns"))
     antes = terminal.explicar_prefixos(cabeca[:-1])
@@ -265,6 +271,18 @@ def _explicar_um(toks, redes):
         antes = terminal.avisar_proxy(cabeca[:-1], nome, r["usadas"], dns) + antes
     r["blocos"][primeira:primeira] = antes
     return r
+
+
+def _com_opcoes_do_nmap(r, toks, redes):
+    """Junta à explicação do rustscan as opções que ele repassa ao nmap, escritas depois de --."""
+    do_nmap = _explicar_nmap(["nmap"], toks, redes)
+    novos = [
+        b for b in do_nmap["blocos"] if b["tipo"] != "ok" and b["titulo"] not in ("Faltou o alvo", "nmap")
+    ]
+    r["blocos"].append(bloco("parte", "--", "O que vem depois vai para o nmap, só nas portas abertas."))
+    r["blocos"] = [b for b in novos if b["tipo"] != "parte"] + r["blocos"]
+    r["blocos"] += [b for b in novos if b["tipo"] == "parte"]
+    return {**r, "usadas": {**do_nmap["usadas"], **r["usadas"]}, "leve": None}
 
 
 def _explicar_nmap(cabeca, toks, redes):

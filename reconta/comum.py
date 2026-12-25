@@ -29,14 +29,30 @@ def bloco(tipo, titulo, texto="", **extra):
     return {"tipo": tipo, "titulo": titulo, "texto": texto, **extra}
 
 
+def mensagens_prontas(nome, texto, com_portas=False):
+    """Blocos para os avisos e erros que a ferramenta escreve, com os textos de ferramentas.json.
+
+    com_portas deixa só os que ainda interessam quando o resultado trouxe portas abertas.
+    """
+    blocos = {}
+    for m in RES["mensagens"].get(nome, []):
+        if com_portas and not m.get("com_portas"):
+            continue
+        if achado := re.search(m["padrao"], texto, re.M):
+            titulo = m["titulo"].format(*achado.groups())
+            blocos.setdefault(titulo, bloco("mensagem", titulo, m["texto"], resumo=m.get("resumo", "")))
+    return list(blocos.values())
+
+
 def maior(a, b):
     """O nível de contato mais alto entre dois."""
     return a if ORDEM[a] >= ORDEM[b] else b
 
 
 def nome_oficial(palavra):
-    """Nome da ferramenta com as maiúsculas certas, ou None."""
-    return next((n for n in FERRAMENTAS if n.lower() == palavra.lower()), None)
+    """Nome da ferramenta com as maiúsculas certas, ou None. Aceita também o nome do programa no Kali."""
+    p = palavra.lower()
+    return next((n for n, f in FERRAMENTAS.items() if p in (n.lower(), f.get("programa"))), None)
 
 
 def redes_da_maquina():

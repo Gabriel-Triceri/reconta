@@ -4,10 +4,11 @@ import re
 
 import leitor_chaves
 import leitor_dns
+import leitor_httpx
 import leitor_nomes
 import leitor_rede
 import leitor_web
-from comum import FERRAMENTAS, HOST, RES, SEM_CORES
+from comum import FERRAMENTAS, HOST, RES, SEM_CORES, mensagens_prontas
 
 LEITORES = {
     "host": leitor_dns.frases,
@@ -20,8 +21,23 @@ LEITORES = {
     "wafw00f": leitor_web.wafw00f,
     "sslscan": leitor_web.sslscan,
     "arp-scan": leitor_rede.arp_scan,
+    "amass": leitor_nomes.amass,
 }
+SO_NOMES = ("subfinder", "amass")  # a lista de nomes das duas é igual
 MARCAS = {  # textos que só aparecem no resultado de cada ferramenta
+    "amass": (
+        r"OWASP Amass Project|^No names were discovered|Amass engine|^Session Scope|^\d+ names discovered"
+        r"|^Usage: amass |libpostal data file"
+    ),
+    "rustscan": (
+        r"^RustScan:|didn't find any open ports for|^\[!\] Host \".+\" could not be resolved|^Usage: rustscan"
+        r"|^error: invalid value .+ for '--(?:ports|range) <"
+    ),
+    "masscan": r"^Starting masscan|^rate:\s+[\d.]+-kpps|FAIL: .+\n\[hint\]|^ERROR: bad IP address/range",
+    "httpx": (
+        r"^https?://\S+ \[(?:\d{3}(?:,\d{3})*|FAILED|SUCCESS)\](?: \[|$)|UI Dashboard is disabled"
+        r"|^Usage: httpx |^\{\"timestamp\":.*\"url\":.*\"status_code\":|\Ahttps?://\S+(?:\nhttps?://\S+)+\Z"
+    ),
     "dnsrecon": (
         r"std: Performing General Enumeration|Zone Transfer for \S+ name servers|^(?:\[[*+-]\]|\S+"
         r" INFO)\s+(?:SOA|NS|MX|AAAA|A|TXT|SRV) \S|Enumerating SRV Records"
@@ -91,6 +107,8 @@ def escolher(nome, linhas):
     achada = detectar(linhas) or nome
     if nome and FERRAMENTAS[nome].get("dns") and FERRAMENTAS[achada].get("dns"):
         return nome
+    if nome in SO_NOMES and achada in SO_NOMES:
+        return nome
     return achada
 
 
@@ -100,6 +118,11 @@ def explicar_resultado(nome, linhas, usadas=None):
     linhas = [linha for linha in linhas if linha]
     if nome == "dig":
         return leitor_dns.dig(linhas, "+short" in (usadas or {}))
+    if nome == "httpx":
+        return leitor_httpx.httpx(linhas, usadas)
+    if nome in ("rustscan", "masscan"):  # sem portas abertas, só restam as mensagens
+        blocos = mensagens_prontas(nome, "\n".join(linhas))
+        return blocos, [] if blocos else linhas
     blocos, desconhecidas = LEITORES[nome](linhas)
     if nome == "host" and "-l" in (usadas or {}) and any(b["titulo"] == "Respostas" for b in blocos):
         blocos.insert(0, leitor_dns.ZONA_ABERTA)

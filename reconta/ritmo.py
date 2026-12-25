@@ -19,6 +19,10 @@ MUITAS_PORTAS_UDP = 100
 REDE_COM_PORTAS = 256  # uma rede /24
 REDE_ENORME = 65536  # uma rede /16: acima disso, nem a versão leve ajuda
 OPCOES_DE_PORTA = {"-p", "-p-", "-F", "--top-ports"}
+RITMO_MASSCAN = 100  # pacotes por segundo, se a pessoa não escolher
+RITMO_BOM = 1000  # rápido o bastante para um laboratório, sem perder portas
+RITMO_ALTO = 10000
+DEMORADO = 600  # segundos
 
 
 def _milhar(n):
@@ -144,12 +148,65 @@ def _aliviar_nmap(cabeca, itens, alvos, chaves):
     return _montar(cabeca, itens, alvos, mudancas) if mudancas else None
 
 
+def _enderecos_do_masscan(alvo):
+    """Como contar_enderecos, mas entende também 10.0.0.1-10.0.0.50."""
+    try:
+        inicio, fim = (int(ipaddress.ip_address(x)) for x in alvo.split("-"))
+        return max(0, fim - inicio + 1)
+    except ValueError:
+        return sum(contar_enderecos(a) for a in alvo.split(","))
+
+
+def _duracao(segundos):
+    """Tempo aproximado em palavras, como "3 horas"."""
+    for tamanho, um, varios in ((86400, "dia", "dias"), (3600, "hora", "horas"), (60, "minuto", "minutos")):
+        if segundos >= tamanho:
+            n = round(segundos / tamanho)
+            return f"{_milhar(n)} {um if n == 1 else varios}"
+    return "menos de 1 minuto"
+
+
+def avaliar_masscan(cabeca, usadas, itens, alvos):
+    """Devolve (avisos, versão mais leve ou None). No masscan, dá para calcular quanto tempo leva."""
+    valor = usadas.get("--rate") or ""
+    ritmo = int(valor) if valor.isdigit() and int(valor) else RITMO_MASSCAN
+    portas = contar_portas({k: v for k, v in usadas.items() if k in ("-p", "--top-ports")})
+    total = portas * sum(_enderecos_do_masscan(a) for a in alvos)
+    chaves = [
+        chave
+        for chave, vale in (
+            ("masscan_tempo", total / ritmo > DEMORADO),
+            ("masscan_ritmo", ritmo > RITMO_ALTO),
+        )
+        if vale
+    ]
+    if not chaves:
+        return [], None
+    dados = {"total": _milhar(total), "ritmo": _milhar(ritmo), "tempo": _duracao(total / ritmo)}
+    motivos = [(RITMO["motivos"][c]["tipo"], RITMO["motivos"][c]["texto"].format(**dados)) for c in chaves]
+    mudancas = []
+    if ritmo != RITMO_BOM and ("masscan_ritmo" in chaves or ritmo < RITMO_BOM):
+        itens = [x for x in itens if "--rate" not in x[0]] + [(["--rate"], ["--rate", str(RITMO_BOM)])]
+        mudancas.append("1.000 pacotes por segundo")
+    if total / RITMO_BOM > DEMORADO and portas > 1000:
+        itens = [x for x in itens if not set(x[0]) & OPCOES_DE_PORTA] + [(["-p"], ["-p1-1000"])]
+        mudancas.append("Só as portas de 1 a 1.000")
+    return [_aviso(motivos)], _montar(cabeca, itens, alvos, mudancas) if mudancas else None
+
+
+def _vale(regra, valor):
+    """Diz se uma regra de ritmo.json se aplica ao valor usado na opção."""
+    if "acima" in regra:
+        return (valor or "").isdigit() and int(valor) > regra["acima"]
+    return regra.get("valor") in (None, valor)
+
+
 def avaliar_outra(nome, cabeca, usadas, itens, alvos):
     """Devolve (avisos, versão mais leve ou None) para as ferramentas que não são o nmap."""
+    if nome == "masscan":
+        return avaliar_masscan(cabeca, usadas, itens, alvos)
     regras = [
-        r
-        for r in RITMO["outras"].get(nome, [])
-        if r["opcao"] in usadas and r.get("valor") in (None, usadas[r["opcao"]])
+        r for r in RITMO["outras"].get(nome, []) if r["opcao"] in usadas and _vale(r, usadas[r["opcao"]])
     ]
     if not regras:
         return [], None

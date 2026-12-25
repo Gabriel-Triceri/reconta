@@ -6,6 +6,7 @@ import re
 import leitor_chaves
 import servicos
 from comum import FERRAMENTAS, HOST, SEGURO, bloco
+from nmap import RAZAO
 
 
 def _interno(ip):
@@ -35,7 +36,7 @@ def proximos(nome, linhas, alvo=None):
                 continue
             abertas = re.findall(r"^(\d+)/tcp\s+open\s+(\S+)[ \t]*(.*)$", p, re.M)
             seis = "-6 " if ":" in ip else ""
-            sem_versao = [a[0] for a in abertas if not a[2].strip()]
+            sem_versao = [a[0] for a in abertas if not RAZAO.sub("", a[2]).strip()]
             tentou = servicos.ja_usou_sv(t)
             if sem_versao and not tentou:
                 poe(
@@ -93,9 +94,29 @@ def proximos(nome, linhas, alvo=None):
         if re.fullmatch(HOST, dominio) and SEGURO.fullmatch(dominio):
             fontes = FERRAMENTAS[nome]["chaves"]["sem_chave"]
             poe("Usar fontes que não pedem chave", f"theHarvester -d {dominio} -b {fontes}", "passivo")
-    if nome in ("subfinder", "theHarvester") and nomes:
+    if nome == "amass":  # com -ip, os endereços vêm depois do nome
+        nomes = re.findall(rf"^({HOST})(?: [\da-f.:,]+)?$", t, re.M)
+    if nome == "amass" and "Session Scope" in t:
+        dominio = alvo or (nomes[0] if nomes else "")
+        if re.fullmatch(HOST, dominio):
+            poe("Ver os nomes encontrados", f"amass subs -names -d {dominio}", "passivo")
+    elif nome in ("subfinder", "theHarvester", "amass") and nomes:
         poe("Ver se um dos nomes existe hoje", f"dig +short {nomes[0]}", "leve")
+        varios = list(dict.fromkeys(nomes))[:5]
+        if len(varios) > 1:
+            poe("Ver quais destes sites respondem", f"httpx-toolkit -u {','.join(varios)} -sc -title", "leve")
         poe("Ver as tecnologias desse site", f"whatweb {nomes[0]}", "leve")
+    elif nome == "httpx":
+        sites = re.findall(r"^(https?://\S+)(?! \[FAILED\])(?:$| \[(?!FAILED))", t, re.M)
+        sites += re.findall(r'^\{.*"url":"(https?://[^"]+)"', t, re.M)
+        for site in [x for x in sites if SEGURO.fullmatch(x)][:1]:
+            poe("Ver mais detalhes deste site", f"whatweb {site}", "leve")
+            if site.startswith("https://"):
+                servidor = site.removeprefix("https://").split("/")[0]
+                poe("Ver o certificado e os protocolos HTTPS", f"sslscan {servidor}", "ativo")
+    elif nome in ("rustscan", "masscan"):
+        if alvo and re.search(r"any open ports|found=0\b", t) and _interno(alvo):
+            poe("Conferir com o nmap", f"nmap -Pn --reason {alvo}", "ativo")
     elif nome == "whois":
         m = re.search(r"^\s*domain(?: name)?:\s+(\S+)", t, re.M | re.I)
         if m and re.fullmatch(HOST, m.group(1)):

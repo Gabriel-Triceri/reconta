@@ -8,6 +8,8 @@ import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import leitor_portas
+
 MAX_ARQUIVO = 30_000_000  # bytes
 MESES = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 XML = re.compile(r"<nmaprun\b|<host\b[^>]*>\s*<status\b")
@@ -34,13 +36,15 @@ def abrir(caminho):
             if isinstance(e, PermissionError)
             else "Não encontrei esse arquivo."
         ) from e
-    if "\0" in texto or not (XML.search(texto) or "Nmap" in texto):
+    if "\0" in texto or not (XML.search(texto) or "Nmap" in texto or leitor_portas.detectar(texto)):
         raise FalhaArquivo("Este arquivo não parece ser um scan do nmap. Escolha um .nmap, .xml ou .gnmap.")
     return converter(texto)
 
 
 def converter(texto):
     """Troca XML ou -oG pelo texto normal do nmap. Outros textos voltam iguais."""
+    if leitor_portas.detectar(texto) == "masscan":
+        return texto  # tem formatos próprios, lidos em leitor_portas
     if XML.search(texto):
         return _do_xml(texto) or texto
     texto = CABECALHO.sub(_inicio_do_comentario, texto)

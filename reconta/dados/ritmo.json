@@ -8,7 +8,9 @@
     "completo": {"tipo": "barulho", "texto": "-A junta vários testes e aparece bastante nos registros do alvo."},
     "muitas_portas": {"tipo": "barulho", "texto": "Testar tantas portas é fácil de notar."},
     "ritmo_rapido": {"tipo": "precisao", "texto": "Com -T5, o nmap espera pouco e pode perder portas abertas."},
-    "taxa_minima": {"tipo": "precisao", "texto": "--min-rate {valor} força a velocidade. Pode perder portas ou sobrecarregar a rede."}
+    "taxa_minima": {"tipo": "precisao", "texto": "--min-rate {valor} força a velocidade. Pode perder portas ou sobrecarregar a rede."},
+    "masscan_tempo": {"tipo": "demora", "texto": "São {total} testes, a {ritmo} por segundo: cerca de {tempo}."},
+    "masscan_ritmo": {"tipo": "precisao", "texto": "A {ritmo} pacotes por segundo, a rede da VM pode não dar conta, e o masscan perde portas."}
   },
   "titulos": {
     "demora": "demorar",
@@ -16,6 +18,16 @@
     "precisao": "errar resultados"
   },
   "outras": {
+    "rustscan": [
+      {"opcao": "-b", "acima": 4500, "tipo": "precisao", "texto": "Conexões demais ao mesmo tempo podem travar o alvo e fazer o rustscan perder portas.", "troca": ["-b", "1000"], "mudanca": "Menos conexões ao mesmo tempo"}
+    ],
+    "httpx": [
+      {"opcao": "-rl", "acima": 150, "tipo": "barulho", "texto": "Passa do padrão, de 150 pedidos por segundo, e pode sobrecarregar o site.", "troca": [], "mudanca": "Velocidade padrão"},
+      {"opcao": "-t", "acima": 50, "tipo": "barulho", "texto": "Passa do padrão, de 50 testes ao mesmo tempo.", "troca": [], "mudanca": "Quantidade padrão de testes"}
+    ],
+    "amass": [
+      {"opcao": "-brute", "tipo": "demora", "texto": "Testa milhares de nomes, um por um. O servidor DNS percebe.", "troca": [], "mudanca": "Só fontes públicas, sem testar nomes"}
+    ],
     "subfinder": [
       {"opcao": "-all", "tipo": "demora", "texto": "Consulta todas as fontes, uma a uma.", "troca": [], "mudanca": "Só as fontes padrão"}
     ],

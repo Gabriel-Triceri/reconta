@@ -11,6 +11,7 @@ import subprocess
 from comum import FERRAMENTAS, SEM_CORES
 
 AJUDA = {"-h", "--help", "-V", "--version", "-version", "-v"}
+DOIS_PONTOS = ("nmap", "masscan")  # na ajuda deles, a explicação vem depois de ": "
 NOME_LONGO = r"(?:/--[\w-]+)?"  # como em -g/--source-port
 _textos, _opcoes = {}, {}
 
@@ -27,10 +28,13 @@ def instalada(nome):
 
 
 def texto(nome):
-    """Texto da ajuda, ou '' se a ferramenta não estiver instalada ou não responder."""
+    """Texto da ajuda, ou '' se a ferramenta não estiver instalada ou não responder.
+
+    sem_ajuda marca as que fazem mais do que mostrar a ajuda: o amass baixa arquivos ao abrir.
+    """
     if nome not in _textos:
         saida = ""
-        programa = caminho(nome)
+        programa = None if FERRAMENTAS[nome].get("sem_ajuda") else caminho(nome)
         if programa:
             try:
                 p = subprocess.run(
@@ -61,7 +65,7 @@ def separar(ajuda, nome):
         if re.match(r"[-+]{1,2}(?:\[no\])?[A-Za-z0-9]", limpa):
             m = (
                 re.match(r"(.+?):\s+(.*)$|(.+?)\s{2,}(.*)$|(.+)$", limpa)
-                if nome == "nmap"
+                if nome in DOIS_PONTOS
                 else re.match(r"()()(.+?)\s{2,}(.*)$|(.+)$", limpa)
             )
             cabeca = m.group(1) or m.group(3) or m.group(5)

@@ -104,8 +104,10 @@ def usa_proxy(toks):
 def pelo_proxy(comando):
     """Põe o proxychains em um comando sugerido, para ele não sair direto da máquina da pessoa."""
     nome, _, resto = comando.partition(" ")
-    if nome == "subfinder":
-        return comando  # ignora o proxychains, e só fala com fontes públicas
+    if nome in ("subfinder", "amass"):
+        return comando  # ignoram o proxychains, e só falam com fontes públicas
+    if nome == "httpx-toolkit":
+        return ""  # também ignora, mas fala com o alvo: melhor não sugerir
     extras = {"nmap": ("-sT", "-Pn", "-n"), "dig": ("+tcp",)}.get(nome, ())
     faltam = [x for x in extras if x not in resto.split()]
     return " ".join(["proxychains", "-q", nome, *faltam, resto]).strip()

@@ -25,7 +25,7 @@ DONOS = (  # onde o domínio pesquisado aparece no resultado de cada ferramenta
 
 def _etapa(ferramenta, usadas, blocos, tentou_versoes):
     """Posição da etapa atual, ou None se a ferramenta não fizer parte da trilha."""
-    if ferramenta == "nmap":
+    if ferramenta in ("nmap", "rustscan", "masscan"):
         portas = any(b["tipo"] == "porta" for b in blocos)
         ligada = any(b["titulo"] == "A máquina está ligada" for b in blocos)
         if tentou_versoes or OPCOES_DE_VERSAO & usadas.keys():

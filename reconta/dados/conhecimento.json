@@ -134,20 +134,20 @@
     {"padrao": "^(?:OS details|Running|Aggressive OS guesses)", "titulo": "Palpite de sistema operacional", "significa": "O nmap comparou as respostas da rede com as de sistemas conhecidos.", "atencao": "É uma estimativa, não uma certeza."},
     {"padrao": "^Service Info:", "titulo": "Informações extras dos serviços", "significa": "Dados que os próprios serviços informaram, como o sistema. Podem estar errados ou alterados."}
   ],
-  "ignorar": ["^\\d+\\s+(?:[\\d.]+ ms|\\.\\.\\.)", "^OS and Service detection performed", "^No exact OS matches", "^RTTVAR has grown", "^Stats: ", "^SF[:-]", "^Host script results:", "^Starting Nmap", "^Nmap done", "^Service detection performed", "^PORT\\s+STATE", "^OS detection performed", "^Read data files", "^Network Distance", "^OS CPE", "^Device type", "^Initiating ", "^Completed ", "^Scanning ", "^Discovered ", "^Raw packets", "^TRACEROUTE", "^HOP ", "^Other addresses", "^rDNS record", "^#", "^\\s*$"],
+  "ignorar": ["^Nmap wishes you", "^mass_dns:", "^Scanned at ", "^NSE: ", "^\\d+\\s+(?:[\\d.]+ ms|\\.\\.\\.)", "^OS and Service detection performed", "^No exact OS matches", "^RTTVAR has grown", "^Stats: ", "^SF[:-]", "^Host script results:", "^Starting Nmap", "^Nmap done", "^Service detection performed", "^PORT\\s+STATE", "^OS detection performed", "^Read data files", "^Network Distance", "^OS CPE", "^Device type", "^Initiating ", "^Completed ", "^Scanning ", "^Discovered ", "^Raw packets", "^TRACEROUTE", "^HOP ", "^Other addresses", "^rDNS record", "^#", "^\\s*$"],
   "produtos": [
-    {"nome": "Apache", "padrao": "\\bApache(?: httpd |[/ \\[])v?(\\d+\\.\\d+(?:\\.\\d+)?)\\b", "cpe": "apache:http_server", "suporte": "apache-http-server"},
+    {"nome": "Apache", "padrao": "\\bApache(?: httpd | HTTP Server:|[/ \\[:])v?(\\d+\\.\\d+(?:\\.\\d+)?)\\b", "cpe": "apache:http_server", "suporte": "apache-http-server"},
     {"nome": "OpenSSH", "padrao": "\\bOpenSSH[ _]v?(\\d+\\.\\d+(?:\\.\\d+)?(?:p\\d+)?)\\b", "cpe": "openbsd:openssh"},
-    {"nome": "nginx", "padrao": "\\bnginx[ /\\[]v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "f5:nginx", "suporte": "nginx"},
-    {"nome": "PHP", "padrao": "\\bPHP[ /\\[]v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "php:php", "suporte": "php"},
-    {"nome": "WordPress", "padrao": "\\bWordPress[ /\\[]v?(\\d+\\.\\d+(?:\\.\\d+)?)\\b", "cpe": "wordpress:wordpress", "suporte": "wordpress"},
+    {"nome": "nginx", "padrao": "\\b[Nn]ginx[ /\\[:]v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "f5:nginx", "suporte": "nginx"},
+    {"nome": "PHP", "padrao": "\\bPHP[ /\\[:]v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "php:php", "suporte": "php"},
+    {"nome": "WordPress", "padrao": "\\bWordPress[ /\\[:]v?(\\d+\\.\\d+(?:\\.\\d+)?)\\b", "cpe": "wordpress:wordpress", "suporte": "wordpress"},
     {"nome": "vsftpd", "padrao": "\\bvs(?:ftpd|FTPd) v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "vsftpd_project:vsftpd"},
     {"nome": "ProFTPD", "padrao": "\\bProFTPD v?(\\d+\\.\\d+\\.\\d+(?:[a-z]|rc\\d)?)\\b", "cpe": "proftpd:proftpd", "suporte": "proftpd"},
     {"nome": "Samba", "padrao": "\\bSamba (?:smbd )?v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "samba:samba", "suporte": "samba"},
     {"nome": "MariaDB", "padrao": "(?:\\b|-)(\\d+\\.\\d+\\.\\d+)-MariaDB|\\bMariaDB[ /](\\d+\\.\\d+\\.\\d+)\\b", "cpe": "mariadb:mariadb", "suporte": "mariadb"},
     {"nome": "MySQL", "padrao": "\\bMySQL v?(\\d+\\.\\d+\\.\\d+)(?![\\d.]|-\\d+\\.\\d+\\.\\d+-MariaDB|-MariaDB)", "cpe": "oracle:mysql", "suporte": "mysql"},
     {"nome": "Tomcat", "padrao": "\\bApache Tomcat[ /]v?(\\d+\\.\\d+(?:\\.\\d+)?)\\b", "cpe": "apache:tomcat", "suporte": "tomcat"},
-    {"nome": "IIS", "padrao": "\\bMicrosoft[- ]IIS(?: httpd)?[ /\\[]v?(\\d+\\.\\d+)\\b", "cpe": "microsoft:internet_information_services|microsoft:internet_information_server"}
+    {"nome": "IIS", "padrao": "\\b(?:Microsoft[- ])?IIS(?: httpd)?[ /\\[:]v?(\\d+\\.\\d+)\\b", "cpe": "microsoft:internet_information_services|microsoft:internet_information_server"}
   ],
   "falhas": {
     "CVE-2011-2523": {"resumo": "Uma cópia alterada do vsftpd 2.3.4 foi distribuída com uma porta escondida, que dá controle do servidor.", "condicao": "Só afeta quem baixou o arquivo entre 30/06 e 03/07 de 2011. É famosa em máquinas de laboratório.", "correcao": "2.3.5 ou mais nova, de fonte oficial"},
