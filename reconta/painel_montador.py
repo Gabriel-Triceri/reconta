@@ -64,7 +64,8 @@ class PainelMontador:
         """Passo 3: o alvo e a velocidade. Montar só libera com um alvo certo e, se preciso, autorizado."""
         opcao, _ = montador.escolher(objetivo)
         self._tela_montador(tipo["nome"], 3, tipo["pergunta"])
-        sugestoes = montador.sugerir(tipo["id"], self.investigacao.alvo if self.investigacao else "")
+        investigado = self.investigacao.alvo if self.investigacao else ""
+        sugestoes = montador.sugerir(tipo["id"], investigado, self.alvo or "")
         grupo = self.por(pilha(3))
         self.por(rotulo(tipo["campo"], "suave"), grupo)
         inicial = (sugestoes[0] if sugestoes else "") if texto is None else texto
@@ -72,7 +73,7 @@ class PainelMontador:
         campo.get_accessible().set_name(tipo["campo"])
         self.por(campo, grupo)
         dica = self.por(rotulo("", "suave"), grupo)
-        for outra in sugestoes[1:3]:
+        for outra in [s for s in sugestoes if s != inicial.strip()][:2]:
             self._botoes((f"Usar {outra}", lambda o=outra: campo.set_text(o), "link"))
         permissao = Gtk.CheckButton()
         permissao.add(rotulo("Tenho autorização por escrito"))

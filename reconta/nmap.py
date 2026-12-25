@@ -471,9 +471,9 @@ def explicar_resultado(linhas):
             if razao:  # o motivo já está na tela: não mandar usar --reason de novo
                 passo = passo.replace(" A opção --reason mostra o motivo.", "")
             texto += f"\nAtenção: {e['atencao']}\nPróximo passo: {passo}"
-            blocos.append(
-                bloco("porta", f"{porta}/{proto}  {estado}", texto, estado=estado, servico=versao or serv)
-            )
+            palpite = "" if versao or tentou or not serv else "?"  # sem -sV, o nome vem só do número da porta
+            dados = {"estado": estado, "servico": versao or serv, "nome_servico": serv + palpite}
+            blocos.append(bloco("porta", f"{porta}/{proto}  {estado}", texto, **dados))
             continue
         achou = False
         for msg in BASE["mensagens"]:

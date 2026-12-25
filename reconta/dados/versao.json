@@ -1,4 +1,4 @@
 {
-  "versao": "0.22",
-  "novidades": "Comparar dois scans: escolha um scan de antes e um de depois e veja as máquinas novas, as portas que abriram ou fecharam e as versões que mudaram."
+  "versao": "0.23",
+  "novidades": "Veja as portas por serviço, com todas as máquinas que têm o mesmo. E fixe o alvo que está estudando: ele já entra nos comandos, e o Reconta avisa quando um comando é para outra máquina."
 }

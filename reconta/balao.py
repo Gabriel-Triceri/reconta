@@ -23,6 +23,7 @@ from comum import FERRAMENTAS  # noqa: E402
 from config import ler_cfg  # noqa: E402
 from estilo import bola, botao, classes, pilha, rotulo  # noqa: E402
 from motor import MAX_LETRAS, explicar, preparar  # noqa: E402
+from painel_alvo import PainelAlvo  # noqa: E402
 from painel_comparar import PainelComparar  # noqa: E402
 from painel_config import PainelConfig  # noqa: E402
 from painel_dominio import PainelDominio  # noqa: E402
@@ -31,6 +32,7 @@ from painel_ia import PainelIA  # noqa: E402
 from painel_investigacao import PainelInvestigacao  # noqa: E402
 from painel_ip import PainelIp  # noqa: E402
 from painel_montador import PainelMontador  # noqa: E402
+from painel_portas import PainelPortas  # noqa: E402
 from painel_secoes import PainelSecoes, Secao  # noqa: E402
 from painel_trilha import PainelTrilha  # noqa: E402
 
@@ -49,6 +51,8 @@ class Balao(
     PainelInvestigacao,
     PainelMontador,
     PainelComparar,
+    PainelPortas,
+    PainelAlvo,
     PainelSecoes,
     Gtk.Window,
 ):
@@ -95,6 +99,11 @@ class Balao(
         self.faixa.set_margin_start(MARGEM)
         self.faixa.set_margin_end(MARGEM)
         fora.pack_start(self.faixa, False, False, 0)
+        self.alvo = None  # máquina fixada. Só na memória
+        self.faixa_alvo = classes(Gtk.Box(spacing=8, no_show_all=True), "faixa", "alvo")
+        self.faixa_alvo.set_margin_start(MARGEM)
+        self.faixa_alvo.set_margin_end(MARGEM)
+        fora.pack_start(self.faixa_alvo, False, False, 0)
         self.nome_ficha = rotulo("", "resumo")  # domínio investigado, acima das abas
         self.nome_ficha.set_no_show_all(True)
         self.nome_ficha.set_margin_start(MARGEM)
@@ -139,7 +148,7 @@ class Balao(
             _, alt = self.corpo.get_preferred_height_for_width(LARG - 2)
             barra = sum(
                 w.get_preferred_height_for_width(LARG - 2)[1] + 10
-                for w in (self.faixa, self.nome_ficha, self.barra)
+                for w in (self.faixa, self.faixa_alvo, self.nome_ficha, self.barra)
                 if w.get_visible()
             )
             alvo = max(40, min(alt, self.icone.altura_livre() - 74 - barra))
@@ -204,6 +213,7 @@ class Balao(
         self.limpar_secoes()
         self.nome_ficha.hide()
         self.mostrar_faixa()
+        self.mostrar_alvo()
         for f in self.sinal.get_children():
             self.sinal.remove(f)
         self.sinal.pack_start(bola(nivel), False, False, 0)
@@ -301,6 +311,7 @@ class Balao(
                 "suave",
             )
         )
+        self.comandos_do_alvo()
         self.por(botao("Montar um comando", lambda *_: self.montar_comando()))
         nome = "Ver a investigação" if self.investigacao else "Começar investigação"
         self.por(botao(nome, lambda *_: self.comecar_investigacao()))
@@ -417,6 +428,7 @@ class Balao(
         if mudanca:
             self.extras += [f"Mudança: {frase}" for frase in mudanca["texto"].split("\n")]
 
+        self.avisar_outro_alvo(texto, r)
         resumo = self.manchete(r, tipos)
         if r["nivel"] in AVISOS and not r["resultado"]:
             self.por(rotulo(AVISOS[r["nivel"]], "suave"))
@@ -427,10 +439,12 @@ class Balao(
                 self.caixa(b["titulo"], b["texto"], tipo if tipo in ("erro", "aviso") else None)
         for titulo, dados in (("Comando corrigido", r["corrigido"]), ("Versão mais leve", r["leve"])):
             if dados:
-                self.comando(self.caixa(titulo, dados["mudancas"], "ok"), dados["comando"])
+                caixa = self.caixa(self.com_o_alvo(titulo, r), dados["mudancas"], "ok")
+                self.comando(caixa, dados["comando"])
         for b in r["blocos"]:  # sugestões de comando: dúvidas e instalação
             if b.get("comando"):
-                self.comando(self.caixa(b["titulo"], b["texto"]), b["comando"])
+                titulo = self.com_o_alvo(b["titulo"], r) if b.get("inteiro") else b["titulo"]
+                self.comando(self.caixa(titulo, b["texto"]), b["comando"])
         if not r["portas"]:
             self.explicacao(r, tipos, mudanca, resumo)
         if r["investigar"]:
@@ -440,6 +454,7 @@ class Balao(
         outras = r["proximos"][1:]
         if outras:
             self.abre("Outras sugestões", lambda d: [self.passo(p, d) for p in outras], str(len(outras)))
+        self.oferecer_alvo(r)
         if ler_cfg().get("curiosidades", True) and (r["versoes"] or r["dominio"]):
             self.mostrar_curiosidades(r["versoes"], r["dominio"])
         if self.investigacao:
@@ -515,7 +530,7 @@ class Balao(
                 Secao(
                     "Portas",
                     str(len(portas)),
-                    lambda d: (self.lista_portas(r["blocos"], self.por(pilha(0), d)), complementos(d)),
+                    lambda d: (self.mostrar_portas(r, d), complementos(d)),
                 )
             )
         elif partes:
@@ -621,22 +636,6 @@ class Balao(
             self._parte(nome, texto, lista)
         self.por(rotulo(b["nota"], "suave"), onde)
 
-    def lista_portas(self, blocos, onde):
-        """Uma linha que abre para cada porta, separadas por máquina."""
-        varios = sum(b["tipo"] == "secao" and b["titulo"].startswith("Resultado de") for b in blocos) > 1
-        for b in blocos:
-            if varios and b["tipo"] == "secao":
-                self.por(rotulo(b["titulo"], "nome"), onde)
-            elif b["tipo"] == "porta" and "/" in b["titulo"]:
-                num = b["titulo"].split()[0]
-                num = num[:-4] if num.endswith("/tcp") else num
-                self.abre(
-                    b["titulo"],
-                    lambda d, b=b: self.por(rotulo(b["texto"]), d),
-                    onde=onde,
-                    colunas=[(num, 48), (b["estado"], 78), (b.get("servico") or "", 0)],
-                )
-
     def avisar_versao(self):
         """Linha que abre com as novidades e o comando para atualizar, se houver versão nova."""
         nova = self.versao_nova
@@ -686,8 +685,8 @@ class Balao(
         """Desce até o fim da resposta."""
 
         def f():
-            a = self.rolagem.get_vadjustment()
-            a.set_value(a.get_upper())
+            if a := self.rolagem.get_vadjustment():  # vazio se a janela já foi destruída
+                a.set_value(a.get_upper())
             return False
 
         GLib.timeout_add(150, f)

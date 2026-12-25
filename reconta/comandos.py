@@ -84,7 +84,7 @@ def achar(ops, tok, colado):
     return None
 
 
-def _separar_letras(f, toks):
+def separar_letras(f, toks):
     """Troca -sIL por -s -I -L nas ferramentas que aceitam opções juntas."""
     if not f.get("junta"):
         return toks
@@ -161,7 +161,7 @@ def explicar_comando(nome, cabeca, toks, ver_ip):
     f = FERRAMENTAS[nome]
     ops, avisos, partes = f["opcoes"], [], [bloco("parte", nome, f["descricao"])]
     todos_antes, todos = cabeca, toks
-    sub, problemas, toks = _separar_subcomando(f, _separar_letras(f, toks))
+    sub, problemas, toks = _separar_subcomando(f, separar_letras(f, toks))
     regras = f["subcomandos"][sub] if sub else f
     sem_alvo = bool(problemas) or regras.get("sem_alvo", False)
     nivel, alvos, usadas, itens, i = maior(f["nivel"], regras.get("nivel")), [], {}, [], 0

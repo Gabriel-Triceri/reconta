@@ -1,0 +1,147 @@
+{
+  "familias": [
+    {
+      "servicos": {"SMB": ["microsoft-ds", "netbios-ssn", "smb"]},
+      "texto": "Pastas compartilhadas",
+      "para_que": "Compartilha pastas e impressoras. Só deve estar aberto para quem precisa.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"Telnet": ["telnet"]},
+      "texto": "Acesso remoto antigo",
+      "para_que": "Controla a máquina de longe, sem criptografia: quem estiver no caminho pode ler a senha. Prefira o SSH.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"Telnet com TLS": ["telnets", "ssl/telnet"]},
+      "texto": "Acesso remoto",
+      "para_que": "Controla a máquina de longe, com criptografia. Só deve estar aberto para quem cuida dela.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"Acesso antigo do Unix": ["exec", "login", "shell", "rlogin", "rsh"]},
+      "texto": "Acesso remoto antigo",
+      "para_que": "Controla a máquina de longe, sem criptografia e às vezes sem pedir senha. Prefira o SSH.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"FTP": ["ftp", "ftp-data"]},
+      "texto": "Envio de arquivos",
+      "para_que": "Envia e recebe arquivos. Se o servidor não exigir criptografia, a senha pode passar à vista na rede.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"FTP com TLS": ["ftps", "ftps-data", "ssl/ftp"]},
+      "texto": "Envio de arquivos",
+      "para_que": "Envia e recebe arquivos, com criptografia. Só deve estar aberto para quem precisa.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"RDP": ["ms-wbt-server", "ms-wbt-server-ssl"], "VNC": ["vnc", "vnc-1", "vnc-2", "vnc-3", "vnc-http"]},
+      "texto": "Tela remota",
+      "para_que": "Serve para ver e controlar a tela da máquina de longe. Só deve estar aberto para quem cuida dela.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"WinRM": ["wsman", "wsmans"]},
+      "texto": "Comandos remotos do Windows",
+      "para_que": "Serve para cuidar do Windows de longe, por comandos. Só deve estar aberto para quem cuida da máquina.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"SNMP": ["snmp"]},
+      "texto": "Monitoramento da rede",
+      "para_que": "Conta detalhes do aparelho para programas de monitoramento. Em geral, só eles precisam alcançar esta porta.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"MySQL": ["mysql", "mysqlx"], "PostgreSQL": ["postgresql"], "SQL Server": ["ms-sql-s"], "Oracle": ["oracle", "oracle-tns"], "MongoDB": ["mongod", "mongodb"], "Redis": ["redis"]},
+      "texto": "Banco de dados",
+      "para_que": "Dá acesso aos dados de sites e programas. Em geral, só o servidor que usa o banco precisa alcançar esta porta.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"Lista do SQL Server": ["ms-sql-m"]},
+      "texto": "Apoio ao banco de dados",
+      "para_que": "Diz quais bancos SQL Server há na máquina e em que porta. Só quem usa o banco precisa alcançar esta porta.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"Memcached": ["memcache", "memcached"]},
+      "texto": "Memória rápida de sites",
+      "para_que": "Guarda dados por pouco tempo, para um site responder mais rápido. Só o servidor do site precisa alcançar.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"NFS": ["nfs", "nfs_acl", "mountd"]},
+      "texto": "Pastas compartilhadas",
+      "para_que": "Faz parte do compartilhamento de pastas do Linux e do Unix. Só deve estar aberto para quem precisa.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"Apoio ao NFS": ["nlockmgr", "status"]},
+      "texto": "Pastas compartilhadas",
+      "para_que": "Ajuda o NFS a controlar quem está usando cada arquivo. Só deve estar aberto para quem usa essas pastas.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"RPC do Unix": ["rpcbind", "sunrpc"]},
+      "texto": "Lista de serviços RPC",
+      "para_que": "Diz em que porta está cada serviço RPC, como o NFS. Fora da rede interna, quase nunca é preciso.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"RPC do Windows": ["msrpc", "epmap", "loc-srv", "ncacn_http", "http-rpc-epmap"]},
+      "texto": "Apoio a outros serviços",
+      "para_que": "Serve para programas do Windows conversarem pela rede. Não deve ficar aberto para a internet.",
+      "cuidado": true
+    },
+    {
+      "servicos": {"SSH": ["ssh"]},
+      "texto": "Acesso remoto",
+      "para_que": "Dá acesso à máquina de longe, com criptografia. Quem cuida dela costuma precisar."
+    },
+    {
+      "servicos": {"Site": ["http", "https", "http-alt", "https-alt", "http-mgmt"]},
+      "curto": "site",
+      "texto": "",
+      "para_que": "Responde em HTTP, a linguagem dos sites. Pode ser um site, a tela de um aparelho ou uma porta usada só por programas."
+    },
+    {
+      "servicos": {"Site ou proxy": ["http-proxy"]},
+      "curto": "site ou proxy",
+      "texto": "",
+      "para_que": "Pode ser um site ou um proxy, que busca páginas para outras máquinas. Um proxy não deve ficar aberto para qualquer um."
+    },
+    {
+      "servicos": {"DNS": ["domain", "domain-s"]},
+      "texto": "Nomes da rede",
+      "para_que": "Descobre o endereço IP de cada nome. Em uma rede, costuma ficar só no roteador ou no servidor."
+    },
+    {
+      "servicos": {"E-mail": ["smtp", "smtps", "submission", "submissions", "pop3", "pop3s", "imap", "imaps"]},
+      "curto": "e-mail",
+      "texto": "Correio eletrônico",
+      "para_que": "Envia ou entrega e-mails. É esperado em um servidor de e-mail, e não em um computador comum."
+    },
+    {
+      "servicos": {"LDAP": ["ldap", "ldaps", "ldapssl", "globalcatLDAP", "globalcatLDAPssl"]},
+      "texto": "Lista de usuários",
+      "para_que": "Costuma guardar os usuários e computadores de uma rede. É esperado só no servidor que cuida disso."
+    },
+    {
+      "servicos": {"Impressora": ["jetdirect", "printer", "ipp", "ipps"]},
+      "curto": "impressora",
+      "texto": "",
+      "para_que": "Recebe o que vai ser impresso. Pode ser uma impressora ou um computador que imprime para os outros."
+    }
+  ],
+  "sem_nome": {
+    "nome": "Não identificado",
+    "texto": "O resultado não diz qual é o serviço",
+    "para_que": "A porta está aberta, mas falta descobrir o que ela faz."
+  },
+  "escondido": {
+    "nome": "Não revelou o serviço"
+  }
+}

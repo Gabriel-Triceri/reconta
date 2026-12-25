@@ -237,13 +237,15 @@ def resposta_vazia():
 
 def explicar(texto, redes=None):
     """Analisa o texto e devolve um dicionário com tudo o que o balão precisa mostrar."""
-    texto = segredos.limpar(texto).strip()
+    texto = segredos.limpar(texto)
+    tamanho, texto = len(texto), texto.strip()  # o corte do balão pode cair em uma quebra de linha
     if pagina.parece(texto):
         return _pagina(texto)
     convertido = scan_salvo.converter(texto)
     if convertido != texto:  # no XML, um segredo pode estar escrito com códigos, como &quot;
         texto = segredos.esconder(convertido)[0]
-    cortado, texto = len(texto) > MAX_LETRAS, texto[:MAX_LETRAS]
+        tamanho = len(texto)
+    cortado, texto = tamanho > MAX_LETRAS, texto[:MAX_LETRAS]
     r = resposta_vazia()
     if not texto:
         return r

@@ -23,6 +23,7 @@ TEMAS = {
         aviso="#fbedc8",
         ok="#d7efe0",
         ia="#e6e2f7",
+        alvo="#e1e9f4",
         botao="#14506f",
         letra="#ffffff",
         letra_aviso="#6b4a00",
@@ -40,6 +41,7 @@ TEMAS = {
         aviso="#51400f",
         ok="#1d4a36",
         ia="#332e57",
+        alvo="#263d5c",
         botao="#7cc4ff",
         letra="#0d151c",
         letra_aviso="#ffd97a",
@@ -58,6 +60,7 @@ window.pop { background: transparent; }
 .pop .mono { font-family: monospace; font-size: 13px; }
 .pop .caixa { background: @caixa; border-radius: 8px; padding: 10px 12px; }
 .pop .faixa { background: @ia; border-radius: 8px; padding: 4px 6px 4px 12px; }
+.pop .faixa.alvo { background: @alvo; }
 .pop .erro { background: @erro; }
 .pop .aviso { background: @aviso; }
 .pop .ok { background: @ok; }
@@ -80,6 +83,8 @@ window.pop { background: transparent; }
 .pop button.link, .pop button.abre { background: transparent; padding: 2px 4px; }
 .pop button.abre { padding: 7px 2px; }
 .pop button.link:hover label { color: @tinta; }
+.pop .faixa.alvo button.link label { text-decoration-line: underline; }
+.pop button.fixar { background: @campo; }
 .pop .icone label { font-size: 17px; }
 .pop button.cartao { padding: 8px 12px; }
 .pop button.marcado { box-shadow: inset 0 0 0 2px @botao; }
@@ -91,6 +96,11 @@ window.pop { background: transparent; }
 .pop .numero { font-size: 17px; font-weight: bold; }
 .pop .legenda { font-size: 12px; }
 .pop .contador { background: @caixa; border-radius: 9px; padding: 6px 1px; }
+.pop .seletor { background: @caixa; border-radius: 9px; padding: 3px; }
+.pop .seletor button { background: transparent; padding: 4px 6px; }
+.pop .seletor button label { color: @suave; }
+.pop .seletor button:checked { background: @campo; box-shadow: 0 1px 2px alpha(black, 0.25); }
+.pop .seletor button:checked label { color: @tinta; font-weight: bold; }
 .pop .etiqueta {
   background: @caixa;
   border-radius: 5px;

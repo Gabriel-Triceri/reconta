@@ -4,6 +4,7 @@ import unittest
 from unittest import mock
 
 import manual
+import motor
 from base import ver
 
 
@@ -135,6 +136,11 @@ class ResultadosGrandes(unittest.TestCase):
     def test_avisa_quando_corta(self):
         r, t = ver("80/tcp open http\n" * 20000)
         self.assertIn("aviso:Texto grande demais", t)
+
+    def test_corte_em_quebra_de_linha_tambem_avisa(self):
+        texto = ("22/tcp open ssh\n" * 20_000)[: motor.MAX_LETRAS] + "\n"
+        titulos = [b["titulo"] for b in motor.explicar(texto)["blocos"]]
+        self.assertIn("Texto grande demais", titulos)
 
     def test_linhas_normais_do_nmap(self):
         r, _ = ver(

@@ -117,9 +117,10 @@ def ler_alvo(tipo, texto):
     return LEITORES[tipo](texto)
 
 
-def sugerir(tipo, investigado=""):
-    """Alvos para já deixar preenchidos: o da investigação e, para redes, as desta VM."""
-    sugestoes = [investigado]
+def sugerir(tipo, investigado="", fixo=""):
+    """Alvos para já deixar preenchidos: o fixo, o da investigação e, para redes, as desta VM."""
+    do_fixo = {"maquina": fixo, "site": fixo and f"http://{fixo}"}.get(tipo, "")
+    sugestoes = [do_fixo, investigado]
     if tipo == "rede":
         redes = [r.network for r in redes_da_maquina() if MENOR_PREFIXO <= r.network.prefixlen <= 30]
         sugestoes += map(str, redes)

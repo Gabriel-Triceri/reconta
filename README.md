@@ -1,4 +1,4 @@
-# Reconta, versão 0.22
+# Reconta, versão 0.23
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
 
@@ -38,6 +38,8 @@ Procure por **Reconta** no menu do Kali.
 3. Para outro texto, selecione e clique de novo. Clicar sem trocar o texto fecha o balão.
 
 Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é só selecionar o texto e apertar o atalho. Se essa combinação já estiver em uso, ele avisa e não muda nada.
+
+**Alvo fixo:** depois de um resultado, clique em **Fixar** para dizer qual máquina você está estudando. Ela já entra nos comandos prontos, e o Reconta avisa quando um comando selecionado é para outra. O aviso não bloqueia nada. O alvo some quando você fecha o programa ou clica em **Soltar**.
 
 **Montar um comando:** não sabe por onde começar? Clique em **Montar um comando**, diga se vai analisar uma rede, uma máquina, um site ou um domínio, e escolha o que quer descobrir. Você recebe o comando pronto e explicado, para copiar. Se a ferramenta não estiver instalada, ele mostra outra parecida que esteja.
 
@@ -82,6 +84,7 @@ O que ele mostra:
 - **Cabeçalhos do site:** com o resultado do `curl -I`, mostra versões, proteções que faltam e para que serve cada cookie, sem mostrar o valor dele
 - **Código-fonte:** aponta senha em comentário, login sem HTTPS, versões, caminhos esquecidos e scripts de outros sites, com a linha de cada um. São sinais, e não provas
 - **Rede interna:** mostra os nomes, as pastas compartilhadas e o que cada máquina conta sem senha, e como fechar isso. Dos usuários, mostra só a quantidade
+- **Ver por serviço:** com duas máquinas ou mais, a aba **Portas** mostra cada serviço, como SMB ou SSH, e em quais máquinas ele está aberto. Traz também um comando para ver a versão em todas
 - **Tipo provável da máquina:** servidor, computador Windows, impressora, roteador ou câmera, sempre com o motivo
 - **Limite de acesso:** quando o site responde 429, explica e sugere ir mais devagar
 - **Seleção incompleta:** diz qual linha faltou selecionar
@@ -172,6 +175,8 @@ Se a IA citar um trecho do manual, o Reconta confere se ele existe mesmo na ajud
 | `pagina.py` | Lê o código-fonte de uma página salva |
 | `montador.py` | Monta comandos a partir do alvo, do objetivo e da velocidade |
 | `investigacao.py`, `relatorio_arquivo.py`, `relatorio_pdf.py` | Itens, severidades e provas de uma investigação, o conteúdo do relatório e o desenho do PDF |
+| `por_servico.py`, `painel_portas.py` | Portas por máquina ou por serviço |
+| `alvo_fixo.py`, `painel_alvo.py` | A máquina que você está estudando e o aviso de alvo diferente |
 | `comando_nmap.py` | Entende o comando gravado em um scan: opções, alvos e portas testadas |
 | `dois_scans.py` | Compara dois scans do nmap salvos e diz o que mudou |
 | `painel_comparar.py` | Telas de Comparar dois scans |

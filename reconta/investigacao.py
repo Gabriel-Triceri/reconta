@@ -192,7 +192,7 @@ class Investigacao:
 # ---- Conclusões ----
 
 
-def _endereco(titulo):
+def endereco_do_titulo(titulo):
     """O IP em "Resultado de nome (IP)", para a mesma máquina não aparecer com dois nomes."""
     nome, _, ip = titulo.removeprefix("Resultado de ").partition(" (")
     return ip.split(")")[0] or nome.split(" ")[0]
@@ -204,7 +204,7 @@ def por_maquina(r):
     for b in r["blocos"]:
         if b["tipo"] == "secao":
             if b["titulo"].startswith("Resultado de "):
-                maquina = _endereco(b["titulo"])
+                maquina = endereco_do_titulo(b["titulo"])
             elif b.get("alvo"):  # um comando: o que vem depois é da máquina dele
                 maquina = maquina_do_alvo(b["alvo"])
         else:

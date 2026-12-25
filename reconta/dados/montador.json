@@ -24,7 +24,7 @@
           {"programa": "nbtscan", "comando": "nbtscan {alvo}"},
           {"programa": "nmap", "comando": "sudo nmap {vel}-sU -p 137 --script nbstat {alvo}", "diferenca": "É mais lento e precisa de sudo."}
         ]},
-        {"nome": "Compartilhamentos do Windows", "texto": "Pastas da rede e assinatura SMB.", "opcoes": [
+        {"nome": "Compartilhamentos do Windows", "texto": "Pastas da rede e assinatura SMB. O nmap cria e apaga um arquivo de teste nas pastas abertas.", "opcoes": [
           {"programa": "nmap", "comando": "nmap {vel}-p 139,445 --script smb-enum-shares,smb2-security-mode {alvo}"}
         ]}
       ]
@@ -46,7 +46,7 @@
         ]},
         {"nome": "O que ela compartilha", "texto": "Pastas e impressoras do Windows ou Samba.", "opcoes": [
           {"programa": "smbclient", "comando": "smbclient -N -L //{alvo}"},
-          {"programa": "nmap", "comando": "nmap {vel}-p 139,445 --script smb-enum-shares {alvo}", "diferenca": "Mostra menos em sistemas novos."}
+          {"programa": "nmap", "comando": "nmap {vel}-p 139,445 --script smb-enum-shares {alvo}", "diferenca": "Mostra menos em sistemas novos e cria e apaga um arquivo de teste nas pastas abertas."}
         ]},
         {"nome": "Usuários e regras de senha", "texto": "O que o Windows ou Samba conta sem login.", "opcoes": [
           {"programa": "enum4linux-ng", "comando": "enum4linux-ng -A {alvo}"},
