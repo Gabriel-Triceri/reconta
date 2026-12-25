@@ -1,4 +1,4 @@
 {
-  "versao": "0.13",
-  "novidades": "Entende rustscan, masscan, httpx e amass: explica, corrige erros comuns e lê os resultados."
+  "versao": "0.14",
+  "novidades": "Investiga um domínio: junta registro, nomes, IPs e e-mail em uma ficha, só com fontes públicas."
 }

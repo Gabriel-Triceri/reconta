@@ -16,6 +16,16 @@ SUPORTE = "https://endoflife.date/api/v1/products"
 SERVIDORES_RDAP = "https://data.iana.org/rdap/dns.json"
 ESPERA = 12  # segundos: é um extra, não vale fazer a pessoa esperar
 FINAIS_DE_TESTE = {"example", "invalid", "localhost", "test", "arpa", "local", "onion"}
+INTERNOS = {
+    "lan",
+    "internal",
+    "intranet",
+    "home",
+    "corp",
+    "localdomain",
+    "htb",
+    "thm",
+}  # redes e laboratórios
 _memoria = {}
 
 
@@ -25,9 +35,16 @@ def _consultar(url):
     return _memoria[url]
 
 
-def _data(texto):
+def data(texto):
     """2027-08-13T04:00:00Z vira 13/08/2027."""
     return "/".join(reversed(texto[:10].split("-")))
+
+
+def anos_desde(texto):
+    """Anos completos desde uma data no formato 2016-03-08…"""
+    hoje = datetime.date.today()
+    ano, mes, dia = (int(n) for n in texto[:10].split("-"))
+    return hoje.year - ano - ((hoje.month, hoje.day) < (mes, dia))
 
 
 def _numeros(versao):
@@ -52,7 +69,7 @@ def suporte(versao):
         antiga = linhas and _numeros(numero) < min(_numeros(r["name"]) for r in linhas)
         return f"{nome} é mais antiga que todas as versões acompanhadas.{nova}" if antiga else None
     if minha["isEol"]:
-        quando = f" desde {_data(minha['eolFrom'])}" if minha.get("eolFrom") else ""
+        quando = f" desde {data(minha['eolFrom'])}" if minha.get("eolFrom") else ""
         texto = f"{nome} não recebe mais correções oficiais{quando}.{nova}"
     else:
         ultima = (minha.get("latest") or {}).get("name", "")
@@ -89,29 +106,40 @@ def _titular(entidade):
     return "pessoa física ou não informado" if campos.get("kind") == "individual" else None
 
 
-def registro(dominio):
-    """Conta desde quando o domínio existe, quando vence e de quem é. Devolve texto ou None."""
+def dados_registro(dominio):
+    """{criado, vence, titular, dnssec} do RDAP, ou None se o final do domínio não tiver essa consulta."""
     dominio = principal(dominio)
     servidor = _servidor(dominio)
     if not servidor:
         return None
     dados = _consultar(f"{servidor.rstrip('/')}/domain/{dominio}")
     datas = {e["eventAction"]: e["eventDate"] for e in dados.get("events", [])}
+    dono = next((e for e in dados.get("entities", []) if "registrant" in e.get("roles", [])), None)
+    return {
+        "criado": datas.get("registration"),
+        "vence": datas.get("expiration"),
+        "titular": _titular(dono) if dono else None,
+        "dnssec": bool(dados.get("secureDNS", {}).get("delegationSigned")),
+    }
+
+
+def registro(dominio):
+    """Conta desde quando o domínio existe, quando vence e de quem é. Devolve texto ou None."""
+    dados = dados_registro(dominio)
+    if not dados:
+        return None
     partes = []
-    if criado := datas.get("registration"):
-        anos = datetime.date.today().year - int(criado[:4])
-        partes.append(f"existe desde {_data(criado)}" + (f" (cerca de {anos} anos)" if anos > 1 else ""))
-    if vence := datas.get("expiration"):
-        partes.append(f"vence em {_data(vence)}")
+    if criado := dados["criado"]:
+        anos = anos_desde(criado)
+        partes.append(f"existe desde {data(criado)}" + (f" (há {anos} anos)" if anos > 1 else ""))
+    if dados["vence"]:
+        partes.append(f"vence em {data(dados['vence'])}")
     if not partes:
         return None
-    texto = f"{dominio} {' e '.join(partes)}."
-    dono = next((e for e in dados.get("entities", []) if "registrant" in e.get("roles", [])), None)
-    if dono and (nome := _titular(dono)):
-        texto += f" Titular: {nome.rstrip('.')}."
-    return texto + (
-        " Usa DNSSEC, que protege o DNS." if dados.get("secureDNS", {}).get("delegationSigned") else ""
-    )
+    texto = f"{principal(dominio)} {' e '.join(partes)}."
+    if dados["titular"]:
+        texto += f" Titular: {dados['titular'].rstrip('.')}."
+    return texto + (" Usa DNSSEC, que protege o DNS." if dados["dnssec"] else "")
 
 
 def pesquisar(versoes, dominio):

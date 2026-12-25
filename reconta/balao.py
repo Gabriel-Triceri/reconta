@@ -23,6 +23,7 @@ from config import ler_cfg  # noqa: E402
 from estilo import bola, botao, classes, pilha, rotulo  # noqa: E402
 from motor import MAX_LETRAS, explicar  # noqa: E402
 from painel_config import PainelConfig  # noqa: E402
+from painel_dominio import PainelDominio  # noqa: E402
 from painel_falhas import PainelFalhas  # noqa: E402
 from painel_ia import PainelIA  # noqa: E402
 from painel_ip import PainelIp  # noqa: E402
@@ -34,7 +35,16 @@ AVISOS = {"ativo": "Só em alvo seu ou com autorização por escrito."}
 LARG, MARGEM = 348, 15
 
 
-class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, PainelSecoes, Gtk.Window):
+class Balao(
+    PainelConfig,
+    PainelIA,
+    PainelFalhas,
+    PainelTrilha,
+    PainelIp,
+    PainelDominio,
+    PainelSecoes,
+    Gtk.Window,
+):
     """Janela de resposta, presa ao ícone flutuante."""
 
     def __init__(self, icone):
@@ -72,6 +82,11 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, Painel
             0,
         )
 
+        self.nome_ficha = rotulo("", "resumo")  # domínio investigado, acima das abas
+        self.nome_ficha.set_no_show_all(True)
+        self.nome_ficha.set_margin_start(MARGEM)
+        self.nome_ficha.set_margin_end(MARGEM)
+        fora.pack_start(self.nome_ficha, False, False, 0)
         self.barra = classes(Gtk.Box(no_show_all=True), "abas")
         fora.pack_start(self.barra, False, False, 0)
         self.rolagem = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, margin_bottom=12)
@@ -109,7 +124,11 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, Painel
 
         def f():
             _, alt = self.corpo.get_preferred_height_for_width(LARG - 2)
-            barra = self.barra.get_preferred_height()[1] + 10 if self.barra.get_visible() else 0
+            barra = sum(
+                w.get_preferred_height_for_width(LARG - 2)[1] + 10
+                for w in (self.nome_ficha, self.barra)
+                if w.get_visible()
+            )
             alvo = max(40, min(alt, self.icone.altura_livre() - 74 - barra))
             if self.rolagem.get_size_request() != (LARG - 2, alvo):
                 self.rolagem.set_size_request(LARG - 2, alvo)
@@ -170,6 +189,7 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, Painel
         for f in self.saida.get_children():
             self.saida.remove(f)
         self.limpar_secoes()
+        self.nome_ficha.hide()
         for f in self.sinal.get_children():
             self.sinal.remove(f)
         self.sinal.pack_start(bola(nivel), False, False, 0)
@@ -382,6 +402,8 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, Painel
                 self.comando(self.caixa(b["titulo"], b["texto"]), b["comando"])
         if not r["portas"]:
             self.explicacao(r, tipos, mudanca, resumo)
+        if r["investigar"]:
+            self.oferecer_dominio(r["investigar"])
         if r["proximos"]:
             self.passo(r["proximos"][0])
         outras = r["proximos"][1:]

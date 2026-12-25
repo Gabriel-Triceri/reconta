@@ -1,0 +1,42 @@
+{
+  "provedores": {
+    "google.com": "Google Workspace",
+    "googlemail.com": "Google Workspace",
+    "outlook.com": "Microsoft 365",
+    "zoho.com": "Zoho Mail",
+    "zoho.eu": "Zoho Mail",
+    "protonmail.ch": "Proton Mail",
+    "icloud.com": "iCloud",
+    "messagingengine.com": "Fastmail",
+    "amazonaws.com": "Amazon",
+    "pphosted.com": "Proofpoint (filtro de e-mail)",
+    "mimecast.com": "Mimecast (filtro de e-mail)",
+    "cloudflare.net": "Cloudflare (repassa os e-mails)",
+    "secureserver.net": "GoDaddy",
+    "locaweb.com.br": "Locaweb",
+    "kinghost.net": "KingHost",
+    "hostinger.com": "Hostinger",
+    "titan.email": "Titan"
+  },
+  "cdns": ["cloudflare", "akamai", "fastly", "incapsula", "imperva", "sucuri"],
+  "arquivos": [
+    "txt", "xml", "nmap", "gnmap", "json", "py", "sh", "conf", "log", "html", "htm", "php", "js",
+    "csv", "pdf", "png", "jpg", "zip", "gz", "tar", "nse", "lst", "dic", "exe", "cfg", "bak", "md"
+  ],
+  "spf": {
+    "tem": ["SPF: tem", "Diz quais servidores podem enviar e-mail por este domínio.", "ok"],
+    "aberto": ["SPF: aberto demais", "Ele termina em +all, que deixa qualquer servidor enviar e-mail por este domínio.\nComo corrigir: troque o final por ~all ou -all.", "aviso"],
+    "falta": ["SPF: falta", "Nenhuma lista diz quais servidores podem enviar e-mail por este domínio.\nComo corrigir: crie um registro TXT que começa com v=spf1, com os servidores que enviam. Se o domínio não envia e-mail, use v=spf1 -all.", "aviso"]
+  },
+  "dmarc": {
+    "tem": ["DMARC: tem", "Manda recusar ou separar o e-mail falso que usa o nome deste domínio.", "ok"],
+    "observa": ["DMARC: só observa", "Com p=none, o e-mail falso é registrado, mas não é barrado. É normal no começo.\nComo corrigir: depois de conferir os relatórios, mude para p=quarantine ou p=reject.", "aviso"],
+    "falta": ["DMARC: falta", "Sem ele, um golpista consegue enviar e-mail com o nome da empresa com mais facilidade.\nComo corrigir: crie um registro TXT em _dmarc, começando com p=none para testar.", "aviso"]
+  },
+  "falhas": {
+    "registro": ["o registro", "O órgão de registro não respondeu agora."],
+    "dns": ["os IPs e o e-mail", "O DNS do Google não respondeu agora."],
+    "nomes": ["os nomes", "O Cert Spotter e o crt.sh não responderam agora. O limite grátis é de poucas buscas por hora."],
+    "donos": ["a hospedagem", "O RIPEstat não respondeu agora."]
+  }
+}

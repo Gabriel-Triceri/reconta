@@ -84,6 +84,12 @@ def whois(linhas):
     return blocos, []
 
 
+def pista(nome):
+    """O que um nome sugere, ou None. Recebe só a parte antes do domínio, como dev em dev.exemplo.com."""
+    partes = (p.rstrip("0123456789") for p in re.split(r"[.-]", nome.lower()))
+    return next((RES["nomes_atencao"][p] for p in partes if p in RES["nomes_atencao"]), None)
+
+
 def _lista_nomes(nomes):
     """Resume uma lista de nomes e destaca os que dão pistas."""
     nomes = list(dict.fromkeys(nomes))
@@ -99,11 +105,8 @@ def _lista_nomes(nomes):
     ]
     pistas = []
     for n in nomes:
-        for p in re.split(r"[.-]", n.lower())[:-2]:
-            p = p.rstrip("0123456789")
-            if p in RES["nomes_atencao"]:
-                pistas.append(f"{n}: {RES['nomes_atencao'][p]}")
-                break
+        if sugere := pista(".".join(n.split(".")[:-2])):
+            pistas.append(f"{n}: {sugere}")
     if pistas:
         blocos.append(
             bloco(

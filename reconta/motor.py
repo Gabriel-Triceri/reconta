@@ -6,6 +6,7 @@ As explicações ficam na pasta dados, que qualquer pessoa pode ler.
 
 import re
 
+import dominio
 import enderecos
 import leitor_portas
 import nmap
@@ -148,6 +149,7 @@ def explicar(texto, redes=None):
         "leve": None,
         "trilha": None,
         "dominio": None,
+        "investigar": None,  # domínio que a pessoa pode investigar com um clique
         "alvo": None,
         "resultado": False,  # há resultado, e não só comando
         "portas": False,
@@ -231,6 +233,9 @@ def explicar(texto, redes=None):
         r["ferramenta"] = (scanner if nome == "nmap" else None) or nome or r["ferramenta"]
     if not r["blocos"] and (r["ips"] or r["ips_internos"]):
         r["blocos"], r["resultado"] = [_so_ip(r["ips"], r["ips_internos"])], True
+    if not r["blocos"] and (nome := dominio.sozinho(texto)):
+        r["investigar"], r["resultado"] = nome, True
+        r["blocos"] = [bloco("mensagem", nome, "É um nome de domínio da internet.")]
     if not r["blocos"] and not r["versoes"]:
         r["blocos"] = [
             bloco(
@@ -250,6 +255,7 @@ def explicar(texto, redes=None):
             r["ferramenta"], usadas, alvo, "\n".join(trechos[-1][1]), r["blocos"], r["versoes"]
         )
         r["dominio"] = trilha.ler_dados(alvo, "\n".join(trechos[-1][1])).get("dominio")
+        r["investigar"] = dominio.investigavel(r["dominio"])
     r["proximos"] = r["proximos"][:3]
     if any(usa_proxy((cmd or "").split()) for cmd, _ in trechos):
         r["proximos"] = [(t, novo, nivel) for t, c, nivel in r["proximos"] if (novo := pelo_proxy(c))]

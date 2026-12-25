@@ -1,4 +1,4 @@
-# Reconta, versão 0.13
+# Reconta, versão 0.14
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
 
@@ -66,6 +66,7 @@ O que ele mostra:
 - **Falhas conhecidas** de Apache, nginx, IIS, Tomcat, PHP, WordPress, OpenSSH, vsftpd, ProFTPD, Samba, MySQL e MariaDB
 - **Mudou:** compara dois resultados do nmap do mesmo alvo, enquanto o programa está aberto
 - **De quem é este IP:** empresa que cuida da rede, portas já vistas na internet e aviso de CDN, sem tocar no alvo. Só para IP público, e só quando você clica
+- **Investigar um domínio:** junta registro, nomes, IPs e proteção do e-mail em uma ficha, só com fontes públicas e sem tocar no site. Aparece quando há um domínio no texto. Também dá para escrever só o domínio
 - **Seleção incompleta:** diz qual linha faltou selecionar
 - **Copiar resumo:** alvo, portas, versões, falhas e correções, para colar no relatório da aula
 - **Curiosidade:** pesquisa sozinho se a versão ainda recebe correções e quem registrou o domínio
@@ -92,6 +93,8 @@ Ele não roda o comando que recebe e não usa a internet. Veja as opções com `
 | Quem cuida da rede de um IP | RIPEstat | Na hora, quando você clica |
 | Portas já vistas em um IP | Shodan InternetDB, grátis para uso não comercial | Na hora, quando você clica. A base muda uma vez por semana |
 | Registro de domínios | RDAP, do órgão que cuida do domínio | Na hora, sozinho |
+| IPs e proteção do e-mail de um domínio | DNS do Google | Na hora, quando você clica em **Investigar** |
+| Nomes de um domínio | Certificados públicos, pelo Cert Spotter (cerca de 10 domínios por hora) ou pelo crt.sh, se ele falhar | Na hora, quando você clica em **Investigar** |
 
 O que uma fonte pública informa, o Reconta consulta. No projeto ficam só as explicações em português.
 
@@ -110,6 +113,7 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 - **Versão nova:** uma vez por dia, baixa um arquivo deste repositório para comparar a versão. Não envia nada seu. Para desligar: engrenagem ⚙.
 - **Falhas:** só quando você pede, envia ao NVD o nome e a versão da tecnologia, e ao EPSS os números das falhas.
 - **IP:** só quando você clica, envia o IP público ao RIPEstat e ao Shodan InternetDB. IP interno, como `192.168…`, nunca é enviado.
+- **Investigar um domínio:** só quando você clica, envia o domínio principal ao órgão de registro, ao DNS do Google e ao Cert Spotter, ou ao crt.sh se ele falhar. Os IPs públicos achados vão ao RIPEstat. Nomes internos, como `.local`, nunca são enviados.
 - **IA:** mostra o texto antes de enviar e troca IPs, domínios, e-mails e endereços físicos por nomes falsos. Confira sempre: nomes de pessoas ou empresas escritos no meio do texto não são trocados.
 - A chave fica em `~/.config/reconta/chave_groq`, que só o seu usuário lê. Ela não é criptografada.
 - As anotações ficam em `~/.local/share/reconta-dados`, também com os dados trocados.
@@ -135,7 +139,7 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 | `terminal.py` | Explica o que não é da ferramenta: `\|`, `&&`, `>`, `grep` |
 | `comparar.py`, `relatorio.py` | O que mudou entre dois resultados e o resumo para copiar |
 | `correcao.py`, `ritmo.py`, `sugestoes.py`, `trilha.py`, `duvidas.py` | Comando corrigido, aviso de comando pesado, próximo comando, trilha e dúvidas |
-| `rede.py`, `falhas.py`, `ip_publico.py`, `curiosidades.py`, `ia.py` | Consultas à internet: base comum, NVD e EPSS, dono do IP, curiosidades e IA |
+| `rede.py`, `falhas.py`, `ip_publico.py`, `dominio.py`, `curiosidades.py`, `ia.py` | Consultas à internet: base comum, NVD e EPSS, dono do IP, ficha do domínio, curiosidades e IA |
 | `servicos.py`, `enderecos.py` | Serviço de cada porta e IPs que aparecem no texto |
 | `regras_nmap.py` | Valores e combinações que o nmap recusa |
 | `manual.py`, `atalho.py`, `inicio.py`, `config.py` | Ajuda instalada, atalho, início automático e preferências |

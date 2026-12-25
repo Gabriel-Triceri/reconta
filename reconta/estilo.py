@@ -125,18 +125,19 @@ def classes(w, *nomes):
 
 
 def rotulo(texto, *nomes):
-    """Texto que quebra linha sozinho."""
-    return classes(
-        Gtk.Label(
-            label=texto,
-            xalign=0,
-            wrap=True,
-            wrap_mode=Pango.WrapMode.WORD_CHAR,
-            max_width_chars=8,
-            hexpand=True,
-        ),
-        *nomes,
+    """Texto que quebra linha sozinho, sem pôr hífen: em um comando, ele pareceria parte do texto."""
+    r = Gtk.Label(
+        label=texto,
+        xalign=0,
+        wrap=True,
+        wrap_mode=Pango.WrapMode.WORD_CHAR,
+        max_width_chars=8,
+        hexpand=True,
     )
+    atributos = Pango.AttrList()
+    atributos.insert(Pango.attr_insert_hyphens_new(False))
+    r.set_attributes(atributos)
+    return classes(r, *nomes)
 
 
 def botao(texto, acao, *nomes):
