@@ -9,7 +9,7 @@ IPs e nomes internos nunca são enviados. Nada é gravado em disco: as respostas
 import datetime
 import re
 
-from comum import BASE, HOST
+from comum import BASE, HOST, carregar
 from rede import baixar
 
 SUPORTE = "https://endoflife.date/api/v1/products"
@@ -27,6 +27,7 @@ INTERNOS = {
     "thm",
 }  # redes e laboratórios
 _memoria = {}
+COMPOSTOS = carregar("dominio.json")["finais_compostos"]  # "com" em com.br, por país
 
 
 def _consultar(url):
@@ -90,7 +91,10 @@ def suporte_ja_consultado(versao):
 def principal(dominio):
     """Domínio que foi registrado: loja.exemplo.com.br vira exemplo.com.br."""
     partes = dominio.lower().rstrip(".").split(".")
-    composto = len(partes) > 2 and len(partes[-1]) == 2 and len(partes[-2]) <= 3
+    # só finais conhecidos: em intranet.usp.br, o domínio é usp.br, e o nome interno não pode ser enviado
+    composto = (
+        len(partes) > 2 and len(partes[-1]) == 2 and partes[-2] in COMPOSTOS.get(partes[-1], COMPOSTOS["*"])
+    )
     return ".".join(partes[-3 if composto else -2 :])
 
 

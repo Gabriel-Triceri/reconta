@@ -60,7 +60,10 @@ class Memoria:
     def registrar(self, texto, alvo=None):
         """Guarda um resultado e devolve um bloco com o que mudou, ou None se não há com o que comparar."""
         data = INICIO.search(texto)
-        data = datetime.datetime.fromisoformat(data.group(1)) if data else None
+        try:
+            data = datetime.datetime.fromisoformat(data.group(1)) if data else None
+        except ValueError:  # o arquivo pode trazer uma data que não existe
+            data = None
         linhas, comparou = [], False
         novas = ler(texto, alvo)
         for ip, portas in novas.items():

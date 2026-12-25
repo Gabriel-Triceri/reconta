@@ -17,10 +17,10 @@
     {"tipo": "Roteador ou equipamento de rede", "texto": "(?i:\\bCisco\\b|TP-LINK|D-Link|Ubiquiti|Juniper|Fortinet)", "pontos": 3, "motivo": "marca de equipamento de rede"},
     {"tipo": "Roteador ou equipamento de rede", "portas": [8291], "pontos": 4, "motivo": "porta 8291, da MikroTik"},
     {"tipo": "Câmera ou gravador", "portas": [554], "pontos": 3, "motivo": "porta 554, de vídeo"},
-    {"tipo": "Câmera ou gravador", "texto": "Hikvision|Dahua|Axis Communications|Intelbras.*(DVR|NVR)", "pontos": 4, "motivo": "marca de câmera"},
+    {"tipo": "Câmera ou gravador", "texto": "Hikvision|Dahua|Axis Communications|Intelbras.{0,80}(DVR|NVR)", "pontos": 4, "motivo": "marca de câmera"},
     {"tipo": "Telefone de rede", "portas": [5060], "pontos": 2, "motivo": "porta 5060, de telefonia"},
     {"tipo": "Aparelho da Apple", "texto": "\\bApple,? Inc|AirTunes|AirPlay", "pontos": 3, "motivo": "placa ou serviço da Apple"},
-    {"tipo": "Celular ou tablet", "texto": "Samsung Electronics|Xiaomi|Motorola Mobility|HUAWEI TECHNOLOGIES.*mobile", "pontos": 2, "motivo": "marca comum em celulares"},
+    {"tipo": "Celular ou tablet", "texto": "Samsung Electronics|Xiaomi|Motorola Mobility|HUAWEI TECHNOLOGIES.{0,80}mobile", "pontos": 2, "motivo": "marca comum em celulares"},
     {"tipo": "Servidor de banco de dados", "alguma": [1433, 1521, 3306, 5432, 27017], "pontos": 2, "motivo": "porta de banco de dados aberta"}
   ],
   "virtual": "VirtualBox|VMware|QEMU|PCS Systemtechnik|Xensource|Parallels|Hyper-V"

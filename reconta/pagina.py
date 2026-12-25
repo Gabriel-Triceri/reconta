@@ -4,7 +4,9 @@ Não roda nada da página, não baixa nada e não usa a internet. O que sai daqu
 caminho no código não quer dizer que dá para entrar nele.
 """
 
+import bisect
 import ipaddress
+import itertools
 import re
 from html.parser import HTMLParser
 
@@ -18,6 +20,7 @@ SITE = carregar("site.json")
 MAX_PAGINA = 3_000_000  # letras
 MAX_ITENS = 12  # por assunto
 MAX_TRECHO = 110
+MAX_ACHADOS = 5000  # de cada padrão: uma página feita para travar pode ter milhões
 PARECE = re.compile(r"<!doctype html|<html[\s>]|<head[\s>]|<body[\s>]", re.I)
 PEDACO = re.compile(r"</?(?:script|form|input|meta|link|div|title|a)\b[^>]*>", re.I)
 ENDERECO = re.compile(rf"https?://(?:{HOST}|[\d.]+)(?::\d+)?")
@@ -94,10 +97,11 @@ class _Pagina:
 
     def __init__(self, texto, endereco):
         self.linhas = texto.split("\n")
+        self.comecos = [0, *(m.end() for m in re.finditer("\n", texto))]  # onde cada linha começa
         self.texto = texto
         self.leitor = _Leitor()
         self.leitor.feed(texto)
-        self.endereco = endereco or next(iter(ENDERECO.findall(self.leitor.site)), "")
+        self.endereco = endereco
 
     def trecho(self, linha, procurado=""):
         """ "linha 48: …" com o pedaço em volta do que foi achado."""
@@ -108,7 +112,8 @@ class _Pagina:
 
     def achar(self, padrao):
         """[(linha, trecho achado)] de um padrão no código todo."""
-        return [(self.texto.count("\n", 0, m.start()) + 1, m) for m in padrao.finditer(self.texto)]
+        achados = itertools.islice(padrao.finditer(self.texto), MAX_ACHADOS)
+        return [(bisect.bisect_right(self.comecos, m.start()), m) for m in achados]
 
 
 def _alerta(chave, provas, **dados):
@@ -124,11 +129,12 @@ def _segredos(p):
     com = [n for n, t in p.leitor.comentarios if segredos.ESCONDIDO in t]
     if com:
         blocos.append(_alerta("comentario", [_com_segredo(p, n) for n in com]))
+    cobertas = {n + i for n, t in p.leitor.comentarios if segredos.ESCONDIDO in t for i in range(31)}
     outras = [
         n
         for n, linha in enumerate(p.linhas, 1)
         if segredos.ESCONDIDO in linha
-        and not any(c <= n <= c + 30 and segredos.ESCONDIDO in t for c, t in p.leitor.comentarios)
+        and n not in cobertas
         and not NAO_E_SEGREDO.search(linha[max(0, linha.find(segredos.ESCONDIDO) - 60) :][:80])
     ]
     if outras:
@@ -270,15 +276,21 @@ def _informacoes(p):
     return blocos
 
 
-def explicar(texto, r):
-    """Preenche r, a resposta vazia do motor, com o que a página mostra."""
+def explicar(texto, r, alvo=""):
+    """Preenche r, a resposta vazia do motor, com o que a página mostra.
+
+    alvo é o endereço do comando da pessoa: o que a página diz de si mesma pode ser mentira.
+    """
     antes = texto[: texto.find("<")]
-    endereco = next(iter(ENDERECO.findall(antes)), "")
+    endereco = next(iter(ENDERECO.findall(alvo)), "")
     cortada = len(texto) > MAX_PAGINA
     codigo = texto[len(antes) :][:MAX_PAGINA]  # as linhas são contadas a partir do começo da página
     p = _Pagina(segredos.esconder(codigo)[0], endereco)
     alertas = _segredos(p) + _formularios(p) + _erros_e_listas(p) + _de_fora(p)
     informacoes = _informacoes(p)
+    if not endereco and (diz := next(iter(ENDERECO.findall(p.leitor.site)), "")):
+        texto = "Confira se é mesmo o seu alvo: quem fez a página escolhe o que escrever aqui."
+        informacoes.append(bloco("mensagem", f"A página diz ser de {diz[:80]}", texto))
     n = len(alertas)
     frase = "Código da página" if n else "Nenhum alerta no código"
     titulo = f"Página: {p.leitor.titulo[:80]}" if p.leitor.titulo else "Código de uma página"

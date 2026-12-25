@@ -13,20 +13,19 @@ from pathlib import Path
 import motor
 import reteste
 import scan_salvo
-import segredos
 from rede import VERSAO
 
 AJUDA = f"""Reconta {VERSAO}: explica comandos e resultados de reconhecimento. Não roda o comando.
 
 Como usar:
   reconta "nmap -sV 192.168.56.101"     explica um comando
-  reconta relatorio.html                mostra o que rodar para conferir um relatório de novo
   reconta scan.xml                      explica um scan salvo (.nmap, .xml ou .gnmap)
   nmap 192.168.56.101 | reconta         explica o resultado que chegar
   reconta "o que é filtered"            responde uma dúvida
 
 Opções, sempre antes do texto:
   --tudo       mostra também a explicação de cada porta e como se defender
+  --conferir   mostra o que rodar para conferir um relatório salvo: reconta --conferir relatorio.html
   --janela     abre o Reconta na área de trabalho
   --sem-cor    não usa cores
   --versao     mostra a versão
@@ -37,7 +36,7 @@ NIVEIS = {
     "leve": ("aviso", "Contato leve"),
     "ativo": ("erro", "Ativo: só em alvo seu ou com autorização por escrito"),
 }
-CONTROLE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+CONTROLE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 MAX_PORTAS = 40
 
 
@@ -160,7 +159,7 @@ def _portas(blocos, tela, tudo):
 
 def explicar(texto, tudo=False, cor=False, largura=80):
     """Explicação completa de um texto, pronta para imprimir."""
-    texto, escondidos = segredos.esconder(texto)
+    texto, escondidos = motor.preparar(texto)
     tela = Tela(cor, largura)
     if escondidos:
         tela.por(f"Escondi {' e '.join(escondidos)}. Cuidado ao selecionar ou colar.", "aviso")
@@ -172,9 +171,20 @@ def _relatorio(anterior):
     """O que rodar para conferir um relatório salvo."""
     linhas = [f"{anterior.nome}, relatório de {anterior.data}. Para conferir de novo, rode:"]
     for comando, pontos in reteste.por_comando(reteste.comecar(anterior)).items():
-        linhas += ["", f"  {comando or 'o mesmo comando de antes, que não foi guardado'}"]
+        if comando and not pontos[0].da_para_copiar:
+            linhas += ["", "  Comando fora do comum. Só rode se entender cada parte:"]
+        else:
+            linhas.append("")
+        linhas.append(f"  {comando or 'o mesmo comando de antes, que não foi guardado'}")
         linhas += [f"    - {p.nome} ({p.maquina})" for p in pontos]
-    return "\n".join([*linhas, "", "Para comparar o resultado, use Conferir de novo na janela do Reconta."])
+    return "\n".join(
+        [
+            *linhas,
+            "",
+            "Leia cada comando antes de rodar: ele veio do arquivo.",
+            "Para comparar o resultado, use Conferir de novo na janela do Reconta.",
+        ]
+    )
 
 
 def _texto_recebido(partes):
@@ -183,8 +193,6 @@ def _texto_recebido(partes):
         return sys.stdin.read()
     if len(partes) == 1:
         arquivo = Path(partes[0])
-        if arquivo.is_file() and reteste.tem_dados(arquivo):
-            return reteste.ler(arquivo)
         if arquivo.suffix in (".xml", ".nmap", ".gnmap") or arquivo.is_file():
             return scan_salvo.abrir(arquivo)
         return partes[0]
@@ -197,7 +205,7 @@ def main(argumentos):
     """Lê as opções, que vêm antes do texto, e imprime a explicação. Devolve o código de saída."""
     opcoes = set()
     while argumentos and argumentos[0] in (
-        "--tudo", "--janela", "--sem-cor", "--versao", "--ajuda", "-h", "--help", "--version"
+        "--tudo", "--janela", "--conferir", "--sem-cor", "--versao", "--ajuda", "-h", "--help", "--version"
     ):  # fmt: skip
         opcoes.add(argumentos.pop(0))
     if "--versao" in opcoes or "--version" in opcoes:
@@ -210,13 +218,13 @@ def main(argumentos):
         print(AJUDA)
         return 0
     try:
+        if "--conferir" in opcoes:
+            print(_relatorio(reteste.ler(argumentos[0] if argumentos else "")))
+            return 0
         texto = _texto_recebido(argumentos)
     except scan_salvo.FalhaArquivo as e:
         print(e, file=sys.stderr)
         return 1
-    if isinstance(texto, reteste.Anterior):
-        print(_relatorio(texto))
-        return 0
     if not texto.strip():
         print("Não recebi nenhum texto. Veja: reconta --ajuda", file=sys.stderr)
         return 1

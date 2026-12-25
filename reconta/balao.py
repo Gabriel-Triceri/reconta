@@ -19,11 +19,10 @@ import pagina  # noqa: E402
 import relatorio  # noqa: E402
 import reteste  # noqa: E402
 import scan_salvo  # noqa: E402
-import segredos  # noqa: E402
 from comum import FERRAMENTAS  # noqa: E402
 from config import ler_cfg  # noqa: E402
 from estilo import bola, botao, classes, pilha, rotulo  # noqa: E402
-from motor import MAX_LETRAS, explicar  # noqa: E402
+from motor import MAX_LETRAS, explicar, preparar  # noqa: E402
 from painel_config import PainelConfig  # noqa: E402
 from painel_dominio import PainelDominio  # noqa: E402
 from painel_falhas import PainelFalhas  # noqa: E402
@@ -346,11 +345,12 @@ class Balao(
 
         Se a explicação falhar, a resposta é o texto do erro. Se a tela mudar antes, nada é chamado.
         """
-        vez = self.vez
-        texto, escondidos = segredos.esconder(texto)
+        vez, escondidos = self.vez, []
 
         def trabalho():
+            nonlocal texto, escondidos
             try:
+                texto, escondidos = preparar(texto)
                 r = explicar(texto)
             except Exception as e:  # nunca deixar o balão preso em "Analisando"
                 r = f"{type(e).__name__}: {e}"
@@ -380,7 +380,7 @@ class Balao(
     def explicar_arquivo(self, caminho):
         """Explica um scan salvo, ou conta por que ele não pôde ser aberto."""
         if reteste.tem_dados(caminho):
-            return self.abrir_relatorio(caminho)
+            return self.parece_relatorio(caminho)
         try:
             texto = scan_salvo.abrir(caminho)
         except scan_salvo.FalhaArquivo as e:

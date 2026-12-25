@@ -175,6 +175,8 @@ def por_maquina(r):
         if b["tipo"] == "secao":
             if b["titulo"].startswith("Resultado de "):
                 maquina = _endereco(b["titulo"])
+            elif b.get("alvo"):  # um comando: o que vem depois é da máquina dele
+                maquina = maquina_do_alvo(b["alvo"])
         else:
             yield maquina, b
 
@@ -297,8 +299,15 @@ def _versoes(item):
         for v in achar_versoes(b.get("servico") or "")
     ]
     com_dono = {(v["nome"], v["versao"]) for _, _, v in achadas}
+    donos = {  # com vários comandos na seleção, cada versão é da máquina do comando dela
+        (v["nome"], v["versao"]): maquina_do_alvo(alvo)
+        for _, alvo, linhas in item.r["secoes"]
+        if alvo
+        for v in achar_versoes("\n".join(linhas))
+    }
     sozinha = maquina_do_alvo(item.r["dominio"] or item.r["alvo"])
-    return achadas + [(sozinha, "", v) for v in item.r["versoes"] if (v["nome"], v["versao"]) not in com_dono]
+    soltas = [v for v in item.r["versoes"] if (v["nome"], v["versao"]) not in com_dono]
+    return achadas + [(donos.get((v["nome"], v["versao"]), sozinha), "", v) for v in soltas]
 
 
 def _das_versoes(item):
@@ -453,30 +462,34 @@ VIZINHO = re.compile(r"^([\d.]+)\s+((?:[\da-fA-F]{2}:){5}[\da-fA-F]{2})\s+(.+)$"
 ALVO_NMAP = re.compile(r"^Nmap scan report for (?:(\S+) \(([^)]+)\)|(\S+))$")
 
 
+def _secoes(inv):
+    """(ferramenta, alvo, linhas) de cada resultado: uma seleção pode ter vários comandos."""
+    return [secao for item in inv.itens if item.r for secao in item.r["secoes"]]
+
+
 def rede(inv):
     """{IP: {nome, fabricante}} das máquinas que responderam, pelo nmap, arp-scan e nbtscan."""
     vistas = {}
-    for item in inv.itens:
+    for ferramenta, _, linhas in _secoes(inv):
         atual = None
-        for linha in item.texto.split("\n") if item.r else ():
-            linha = linha.strip()
-            if m := ALVO_NMAP.match(linha):
+        for linha in map(str.strip, linhas if ferramenta in tipo_maquina.COMECOS else ()):
+            if ferramenta == "nbtscan" and (m := leitor_smb.NBT.match(linha)):
+                vistas.setdefault(m[1], {"nome": "", "fabricante": ""})["nome"] = m[2]
+            elif ferramenta == "arp-scan" and (m := VIZINHO.match(linha)):
+                vistas.setdefault(m[1], {"nome": "", "fabricante": ""})["fabricante"] = m[3]
+            elif m := ALVO_NMAP.match(linha):
                 atual = vistas.setdefault(m[2] or m[3], {"nome": "", "fabricante": ""})
                 atual["nome"] = m[1] or atual["nome"]
             elif atual and (m := FABRICANTE.match(linha)):
                 atual["fabricante"] = m[2]
-            elif m := leitor_smb.NBT.match(linha):
-                vistas.setdefault(m[1], {"nome": "", "fabricante": ""})["nome"] = m[2]
-            elif m := VIZINHO.match(linha):
-                vistas.setdefault(m[1], {"nome": "", "fabricante": ""})["fabricante"] = m[3]
     return vistas
 
 
 def tipos(inv):
     """{máquina: (tipo provável, [motivos])}, somando as pistas de todos os resultados."""
     pistas = [
-        tipo_maquina.evidencias(item.texto, maquina_do_alvo(item.r["alvo"]) if item.r["alvo"] else None)
-        for item in inv.itens
-        if item.r and FERRAMENTAS[item.r["ferramenta"]].get("alvo", "rede") == "rede"
+        tipo_maquina.evidencias("\n".join(linhas), ferramenta, maquina_do_alvo(alvo) if alvo else None)
+        for ferramenta, alvo, linhas in _secoes(inv)
+        if FERRAMENTAS[ferramenta].get("alvo", "rede") == "rede"
     ]
     return {m: t for m, e in tipo_maquina.juntar(pistas).items() if (t := tipo_maquina.supor(e))}

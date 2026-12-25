@@ -10,7 +10,7 @@ import leitor_rede
 import leitor_site
 import leitor_smb
 import leitor_web
-from comum import FERRAMENTAS, HOST, RES, SEM_CORES, mensagens_prontas
+from comum import HOST, RES, SEM_CORES, mensagens_prontas
 
 LEITORES = {
     "host": leitor_dns.frases,
@@ -116,17 +116,20 @@ def detectar(linhas):
     return None
 
 
-def escolher(nome, linhas):
+FAMILIAS = (("nmap", "rustscan", "masscan"), ("enum4linux", "enum4linux-ng"))
+
+
+def escolher(nome, linhas, citadas=()):
     """Ferramenta de um resultado que veio depois de um comando (nome), ou None.
 
-    As ferramentas de DNS dão as mesmas mensagens de erro, então, entre elas, vale o comando.
+    citadas são as ferramentas da linha toda, como em "subfinder … | httpx …". Vale uma delas: o conteúdo
+    de um site pode imitar o resultado de outra ferramenta.
     """
     achada = detectar(linhas) or nome
-    if nome and FERRAMENTAS[nome].get("dns") and FERRAMENTAS[achada].get("dns"):
-        return nome
-    if nome in SO_NOMES and achada in SO_NOMES:
-        return nome
-    return achada
+    if not nome:
+        return achada
+    familias = [f for f in FAMILIAS if set(f) & {nome, *citadas}]
+    return achada if achada in {nome, *citadas}.union(*familias) else nome
 
 
 def explicar_resultado(nome, linhas, usadas=None, alvo=None):

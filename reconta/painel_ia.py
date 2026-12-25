@@ -35,7 +35,8 @@ class PainelIA:
             )
         c = self.caixa(
             "É isto que vai para a IA",
-            "Troquei IPs, domínios e e-mails por nomes falsos. Confira e apague o que não quiser enviar.",
+            "Troquei IPs, domínios e e-mails por nomes falsos. Nomes curtos, como DC01, podem ficar."
+            " Confira e apague o que não quiser enviar.",
             "ia",
         )
         campo = Gtk.TextView(

@@ -5,6 +5,7 @@ As explicações ficam na pasta dados, que qualquer pessoa pode ler.
 """
 
 import re
+from pathlib import Path
 
 import dominio
 import enderecos
@@ -15,10 +16,11 @@ import pagina
 import resultados
 import ritmo
 import scan_salvo
+import segredos
 import sugestoes
 import tipo_maquina
 import trilha
-from comum import FERRAMENTAS, SEM_CORES, bloco, maior, mensagens_prontas, nome_oficial
+from comum import FERRAMENTAS, bloco, maior, mensagens_prontas, nome_oficial
 from correcao import corrigir_comando
 from duvidas import responder_duvida
 from terminal import PREFIXO, RUIDO, TERMINAL, pelo_proxy, usa_proxy
@@ -28,8 +30,16 @@ NOMES = "|".join(sorted(NOMES, key=len, reverse=True)).replace("theHarvester", "
 # "host" também é uma palavra comum: só vale como comando se vier uma opção, um nome com ponto ou um IP
 # antes da ferramenta pode vir outro programa, como em: cat ips.txt | nmap -iL -
 ANTES = rf"(?:(?:sudo\s+)?(?:{'|'.join(TERMINAL['programas'])})\s[^|;&]*[|;&]+\s*)?"
+# O que o terminal escreve antes do comando: "$ ", "ana@kali:~$ ", "└─# ". Um texto do alvo, como o título
+# de uma página com "$ curl …" no meio, não pode passar por comando da pessoa.
+PEDACO = (  # (venv), [ana@pc ~], 12:30, ana@kali:~, ~/aula, └──╼
+    r"(?:\([\w.-]+\)[^\w\s|$#]{0,3}|\[[^\]|\n]{0,80}\]|\d\d?:\d\d(?::\d\d)?|[\w.-]+[@㉿][\w.-]+(?::[^\s|$#]*)?|[~/][^\s|$#]*"
+    r"|[^\w\s|$#]{1,8})"
+)
+PROMPT = rf"((?:{PEDACO}\s+){{0,4}}(?:{PEDACO}|[\w.-]+[@㉿][^\s|:]+:[^|$#]{{0,120}})?[$#]\s+)?"
+PROMPT_CERTO = re.compile(r"^(?=.{0,80}[└@㉿])" + PROMPT.removesuffix("?") + r"\S")
 LINHA_CMD = re.compile(
-    rf"^(?:.*?[$#]\s+)?({ANTES}{PREFIXO}(?:/usr/s?bin/)?"
+    rf"^{PROMPT}({ANTES}{PREFIXO}(?:/usr/s?bin/)?"
     rf"(?!host(?!\s+(?:-|\S*[.:]\S)))({NOMES})(?:\s+(.*))?)$"
 )
 
@@ -41,6 +51,14 @@ MAX_COMANDOS = 30
 NAO_INSTALADO = re.compile(
     r"command not found: (\S+)$|(\S+): (?:command not found|comando não encontrado)$"  # zsh e bash
 )
+
+
+def preparar(texto):
+    """(texto sem segredos, o que foi escondido), já na forma em que o Reconta lê e guarda."""
+    texto = segredos.limpar(texto)
+    if not pagina.parece(texto):
+        texto = scan_salvo.converter(texto)  # no XML, um segredo pode estar com códigos, como &quot;
+    return segredos.esconder(texto)
 
 
 def resumir(blocos):
@@ -121,7 +139,15 @@ def _o_que_faltou(r, trechos):
 
 def _pagina(texto):
     """Resposta para o código de uma página, com os cabeçalhos se vieram junto, como no curl -i."""
-    r = pagina.explicar(texto, resposta_vazia())
+    comeco = re.sub(r"\\\n\s*", " ", texto[:MAX_LINHA])
+    linhas = (x.strip() for x in comeco.split("\n"))
+    primeira = next((x for x in linhas if x and not x.startswith("┌")), "")
+    alvo = None
+    primeira = re.sub(r"^((?:[^\w]*\s)?)wget\s", r"\1curl ", primeira)  # o endereço fica no mesmo lugar
+    if m := LINHA_CMD.match(primeira):  # só o endereço que a pessoa escreveu no comando
+        alvo = nmap.explicar_comando(m[2])["alvo"]
+        alvo = alvo if not alvo or "://" in alvo else f"http://{alvo}"
+    r = pagina.explicar(texto, resposta_vazia(), alvo or "")
     antes = [linha.strip() for linha in texto[: texto.find("<")].split("\n")]
     if any(leitor_site.INICIO.match(linha) for linha in antes):
         blocos, _ = leitor_site.curl(antes, r["alvo"])
@@ -143,7 +169,7 @@ def _tipos(nome, linhas, alvo):
     """Tipo provável das máquinas de um resultado de rede, sempre com o motivo."""
     if FERRAMENTAS[nome].get("alvo", "rede") != "rede":
         return []
-    achadas = tipo_maquina.evidencias("\n".join(linhas), _so_maquina(alvo) or "alvo")
+    achadas = tipo_maquina.evidencias("\n".join(linhas), nome, _so_maquina(alvo) or "alvo")
     tipos = [(m, t) for m, e in achadas.items() if (t := tipo_maquina.supor(e))]
     if not tipos:
         return []
@@ -160,6 +186,11 @@ def _tipos(nome, linhas, alvo):
 def _so_maquina(alvo):
     """O alvo, se for uma máquina só: 192.168.56.0/24 não é."""
     return None if not alvo or re.search(r"/\d+$|,|\d-\d", alvo) else alvo.strip("/").split("/")[0]
+
+
+def _so_host(alvo):
+    """Só o nome ou o IP: http://10.0.0.5/a vira 10.0.0.5."""
+    return re.sub(r"^(?:\w+:)?//", "", alvo).split("/")[0].split(":")[0]
 
 
 def _so_ip(publicos, internos):
@@ -196,6 +227,7 @@ def resposta_vazia():
         "dominio": None,
         "investigar": None,  # domínio que a pessoa pode investigar com um clique
         "alvo": None,
+        "secoes": [],  # (ferramenta, alvo, linhas) de cada resultado
         "resultado": False,  # há resultado, e não só comando
         "portas": False,
         "ips": [],  # IPs públicos, que a pessoa pode consultar
@@ -205,10 +237,12 @@ def resposta_vazia():
 
 def explicar(texto, redes=None):
     """Analisa o texto e devolve um dicionário com tudo o que o balão precisa mostrar."""
-    texto = SEM_CORES.sub("", texto.replace("\r", "").replace("\u00a0", " ")).strip()
+    texto = segredos.limpar(texto).strip()
     if pagina.parece(texto):
         return _pagina(texto)
-    texto = scan_salvo.converter(texto)
+    convertido = scan_salvo.converter(texto)
+    if convertido != texto:  # no XML, um segredo pode estar escrito com códigos, como &quot;
+        texto = segredos.esconder(convertido)[0]
     cortado, texto = len(texto) > MAX_LETRAS, texto[:MAX_LETRAS]
     r = resposta_vazia()
     if not texto:
@@ -220,9 +254,11 @@ def explicar(texto, redes=None):
             continue
         m = LINHA_CMD.match(linha)
         if m and not (
-            linha.endswith("?") or re.match(r"(?:e|é|faz|serve|scan report|complete on)\b", m.group(3) or "")
+            linha.endswith("?") or re.match(r"(?:e|é|faz|serve|scan report|complete on)\b", m[4] or "")
         ):
-            trechos.append([m.group(1), []])
+            trechos.append([m[2], []])
+        elif PROMPT_CERTO.match(linha):  # um comando que eu não conheço: o resultado dele é outro trecho
+            trechos.append([None, []])
         elif linha and not re.match(r"^[┌└]", linha):
             trechos[-1][1].append(linha)
     trechos = [t for t in trechos if t[0] or t[1]]
@@ -235,33 +271,45 @@ def explicar(texto, redes=None):
         trechos = trechos[:MAX_COMANDOS]
     varios = len(trechos) > 1 or bool(trechos and trechos[0][0] and trechos[0][1])
     usadas, alvo = {}, None
+    # depois de um resultado, um "comando" pode ser texto do alvo: não sugiro outra versão dele, e aviso
+    veio_resultado, vistos, conferir = False, set(), ""
     for trecho in trechos:
         cmd, linhas = trecho
         a = {"usadas": {}, "alvo": None}
-        nome = None
+        nome, citadas = None, set()
         if cmd:
+            citadas = {nome_oficial(Path(t).name) for t in re.split(r"[\s|;&]+", cmd)} - {None}
             a = nmap.explicar_comando(cmd, redes)
-            nome = nome_oficial(LINHA_CMD.match(cmd).group(2))
+            nome = nome_oficial(LINHA_CMD.match(cmd)[3])
             r["nivel"] = maior(r["nivel"], a["nivel"])
             if varios:
-                r["blocos"].append(bloco("secao", cmd))
+                r["blocos"].append(bloco("secao", cmd, alvo=a["alvo"]))
             r["blocos"] += a["blocos"]
-            if any(b["tipo"] == "erro" for b in a["blocos"]):
+            if any(b["tipo"] == "erro" for b in a["blocos"]) and not veio_resultado:
                 r["corrigido"] = corrigir_comando(cmd, redes) or r["corrigido"]
-            elif not linhas and not any(b["titulo"] == nmap.FORA_DO_ESCOPO for b in a["blocos"]):
+            elif (
+                not linhas
+                and not veio_resultado
+                and not any(b["titulo"] == nmap.FORA_DO_ESCOPO for b in a["blocos"])
+            ):
                 r["leve"] = a["leve"]  # só faz sentido antes de rodar e se o comando estiver certo
             usadas, alvo = a["usadas"], a["alvo"]
             r["alvo"] = alvo
+            if veio_resultado and alvo and vistos and _so_host(alvo) not in vistos:
+                conferir = alvo
+            vistos |= {_so_host(alvo)} if alvo else set()
         for m in [m for x in linhas if (m := NAO_INSTALADO.search(x))]:
             r["blocos"].append(_nao_instalado(m.group(1) or m.group(2)))
             linhas = [x for x in linhas if not NAO_INSTALADO.search(x)]
-        scanner = leitor_portas.detectar("\n".join(linhas))
+        veio_resultado = veio_resultado or bool(linhas)
+        de_portas = not cmd or citadas & {"nmap", "rustscan", "masscan"}
+        scanner = leitor_portas.detectar("\n".join(linhas)) if de_portas else None
         if scanner and (convertidas := leitor_portas.como_nmap(linhas)):
             extras = mensagens_prontas(scanner, "\n".join(linhas), com_portas=True)
             r["blocos"] += [{**b, "tipo": "dica"} for b in extras]  # dica aparece na primeira tela
             trecho[1] = linhas = convertidas
         if linhas:
-            nome = resultados.escolher(nome, linhas)
+            nome = resultados.escolher(nome, linhas, citadas)
             if nome == "nmap" or nome is None:
                 blocos, desc, versoes = nmap.explicar_resultado(linhas)
                 r["portas"] = r["portas"] or any(b["tipo"] == "porta" and "/" in b["titulo"] for b in blocos)
@@ -284,6 +332,7 @@ def explicar(texto, redes=None):
                 r["blocos"] += responder_duvida("\n".join(linhas))
             if nome and blocos:
                 r["blocos"] += _tipos(nome, linhas, a["alvo"])
+            r["secoes"].append((nome or "nmap", a["alvo"], linhas))
             if nome:
                 r["proximos"] += [
                     p for p in sugestoes.proximos(nome, linhas, a["alvo"]) if p not in r["proximos"]
@@ -316,9 +365,13 @@ def explicar(texto, redes=None):
         r["trilha"] = trilha.montar(
             r["ferramenta"], usadas, alvo, "\n".join(trechos[-1][1]), r["blocos"], r["versoes"]
         )
-        r["dominio"] = trilha.ler_dados(alvo, "\n".join(trechos[-1][1])).get("dominio")
+        r["dominio"] = trilha.ler_dados(alvo, "\n".join(trechos[-1][1]), r["ferramenta"]).get("dominio")
         r["investigar"] = dominio.investigavel(r["dominio"])
     r["proximos"] = r["proximos"][:3]
+    if conferir:
+        texto_aviso = f"O alvo {conferir[:80]} apareceu depois de um resultado. Se não foi você que escreveu"
+        texto_aviso += " esse comando, ele pode ser texto do servidor: não use as sugestões."
+        r["blocos"].append(bloco("aviso", "Confira o alvo antes de copiar", texto_aviso))
     if any(usa_proxy((cmd or "").split()) for cmd, _ in trechos):
         r["proximos"] = [(t, novo, nivel) for t, c, nivel in r["proximos"] if (novo := pelo_proxy(c))]
         for etapa in r["trilha"]["etapas"] if r["trilha"] else ():

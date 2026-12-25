@@ -8,6 +8,8 @@ import servicos
 from comum import FERRAMENTAS, HOST, SEGURO, bloco
 from nmap import RAZAO
 
+COMANDO = re.compile(r"[A-Za-z0-9][\w .:,/+=-]*", re.A)
+
 
 def _interno(ip):
     """True, False, ou None se o IP for inválido."""
@@ -22,6 +24,8 @@ def proximos(nome, linhas, alvo=None):
     t, s = "\n".join(linhas), []
 
     def poe(titulo, comando, nivel):
+        if not COMANDO.fullmatch(comando):
+            return  # o texto vem de fora: nada que o terminal entenda de outro jeito entra aqui
         if len(s) < 3 and comando not in [x[1] for x in s]:
             s.append((titulo, comando, nivel))
 
@@ -158,8 +162,10 @@ def proximos(nome, linhas, alvo=None):
         m = re.search(r"^ERROR Opening: (https?://\S+) -", t, re.M)
         if m and SEGURO.fullmatch(m.group(1)):
             poe("Testar se o site responde", f"curl -I -m 10 {m.group(1)}", "leve")
-        m = re.search(r"\bIP\[([\d.]+)\]|^IP\s+:\s+([\d.]+)", t, re.M)
-        ip = m and (m.group(1) or m.group(2))
+        meu = re.sub(r"^\w+://", "", alvo or "").split("/")[0].split(":")[0]
+        # o servidor pode escrever um IP[…] falso no nome dele: com dois diferentes, não escolho nenhum
+        ips = {x or y for x, y in re.findall(r"\bIP\[([\d.]+)\]|^IP\s+:\s+([\d.]+)", t, re.M)}
+        ip = meu if _interno(meu) is not None else ips.pop() if len(ips) == 1 else None
         if ip and _interno(ip):
             poe("Ver as outras portas desta máquina", f"nmap -sV {ip}", "ativo")
         elif ip and _interno(ip) is False:

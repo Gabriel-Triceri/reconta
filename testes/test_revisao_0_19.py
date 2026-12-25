@@ -79,7 +79,7 @@ class Rede(unittest.TestCase):
             ("Service Info: Host: PC; OS: Windows; CPE: x", "Computador Windows"),
             ("445/tcp open a\n135/tcp open b\nMAC (TP-Link Technologies)", "Pode ser: computador Windows"),
         ):
-            self.assertEqual(tipo_maquina.supor(tipo_maquina.evidencias(texto, "x")["x"])[0], tipo)
+            self.assertEqual(tipo_maquina.supor(tipo_maquina.evidencias(texto, "nmap", "x")["x"])[0], tipo)
 
     def test_dono_do_ip_nao_vira_tipo(self):
         self.assertEqual(i.tipos(com("$ whois 198.51.100.7\nOrgName: Cisco Systems\nNetRange: 1 - 2")), {})

@@ -1,4 +1,4 @@
 {
-  "versao": "0.19.1",
-  "novidades": "Correções de uma revisão: senhas em comandos do snmpwalk, textos que travavam e alertas errados em cookies e SNMP."
+  "versao": "0.19.2",
+  "novidades": "Mais segurança, depois de uma auditoria: esconde mais senhas, não trava com textos preparados e não aceita comandos vindos do alvo."
 }

@@ -9,17 +9,27 @@ VIRTUAL = re.compile(DADOS["virtual"], re.I)
 IP = r"(?:\d{1,3}\.){3}\d{1,3}"
 NMAP = re.compile(rf"^Nmap scan report for (?:\S+ \(({IP})\)|({IP}|\S+))\s*$")
 DE_UMA_LINHA = re.compile(rf"^({IP})\s+(\S.*)$")  # arp-scan e nbtscan: uma máquina por linha
+COMECOS = {
+    **dict.fromkeys(("nmap", "rustscan", "masscan"), NMAP),
+    **dict.fromkeys(("arp-scan", "nbtscan"), DE_UMA_LINHA),
+}
+MAX_LINHA = 1000
 PORTA = re.compile(r"^(\d+)/(?:tcp|udp)\s+open\s+(.*)$")
 RESSALVA = "É uma suposição, e não uma certeza."
 
 
-def evidencias(texto, alvo=None):
-    """{máquina: {portas, texto}} de um resultado. Sem máquina citada, tudo é do alvo do comando."""
-    linhas, achadas, atual = [linha.strip() for linha in texto.split("\n")], {}, None
-    if not any(NMAP.match(linha) or DE_UMA_LINHA.match(linha) for linha in linhas):
+def evidencias(texto, ferramenta, alvo=None):
+    """{máquina: {portas, texto}} de um resultado. Sem máquina citada, tudo é do alvo do comando.
+
+    Cada ferramenta escreve a máquina de um jeito. Nas outras, uma linha que começa com um IP pode ser
+    texto do próprio alvo, e não pode mudar o tipo de outra máquina.
+    """
+    comeco = COMECOS.get(ferramenta, re.compile(r"(?!)"))
+    linhas, achadas, atual = [linha.strip()[:MAX_LINHA] for linha in texto.split("\n")], {}, None
+    if not any(map(comeco.match, linhas)):
         atual = achadas.setdefault(alvo, {"portas": set(), "texto": []}) if alvo else None
     for linha in linhas:
-        if m := NMAP.match(linha) or DE_UMA_LINHA.match(linha):
+        if m := comeco.match(linha):
             atual = achadas.setdefault(m[1] or m[2], {"portas": set(), "texto": []})
         if atual is None:
             continue

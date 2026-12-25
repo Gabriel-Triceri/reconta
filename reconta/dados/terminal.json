@@ -35,6 +35,8 @@
     "amass": "O amass ignora o proxychains e fala direto com a internet.",
     "masscan": "O masscan monta os próprios pacotes e não passa pelo proxy. Eles saem direto da sua máquina e mostram o seu IP.",
     "rustscan": "O nmap que ele chama no final pode sair direto da sua máquina. Termine o comando com: -- -sT -Pn -n",
+    "nbtscan": "O nbtscan usa UDP, que não passa pelo proxy. Os pacotes saem direto da sua máquina.",
+    "snmpwalk": "O SNMP usa UDP, que não passa pelo proxy. Os pacotes saem direto da sua máquina.",
     "dns": "O proxychains só leva conexões TCP. As consultas de DNS comuns usam UDP e podem sair direto da sua máquina."
   },
   "programas": {

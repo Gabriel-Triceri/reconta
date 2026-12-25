@@ -1,4 +1,4 @@
-# Reconta, versão 0.19.1
+# Reconta, versão 0.19.2
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
 
@@ -77,7 +77,7 @@ O que ele mostra:
   - tabela de achados com severidade sugerida, que não é uma nota CVSS
   - cada achado com risco, evidência, recomendação e códigos CWE e WSTG, quando há um que sirva
   - anexos com linha do tempo, máquinas da rede, portas, o que falta testar e os resultados completos
-- **Conferir de novo:** abra um relatório salvo e rode os mesmos comandos. O Reconta mostra o que ainda aparece, o que não aparece mais e o que falta conferir. Ele só conclui quando o comando é igual e a máquina respondeu
+- **Conferir de novo:** abra um relatório salvo e rode os mesmos comandos. O Reconta mostra o que ainda aparece, o que não aparece mais e o que falta conferir. Ele só conclui quando o comando é igual e a máquina respondeu. Abra só relatórios seus ou de alguém de confiança: o arquivo sugere comandos
 - **Cabeçalhos do site:** com o resultado do `curl -I`, mostra versões, proteções que faltam e para que serve cada cookie, sem mostrar o valor dele
 - **Código-fonte:** aponta senha em comentário, login sem HTTPS, versões, caminhos esquecidos e scripts de outros sites, com a linha de cada um. São sinais, e não provas
 - **Rede interna:** mostra os nomes, as pastas compartilhadas e o que cada máquina conta sem senha, e como fechar isso. Dos usuários, mostra só a quantidade
@@ -94,7 +94,7 @@ Para usar por SSH ou sem área de trabalho:
 
     reconta "nmap -sV 192.168.56.101"
     reconta scan.xml
-    reconta relatorio.html
+    reconta --conferir relatorio.html
     nmap 192.168.56.101 | reconta
 
 Ele não roda o comando que recebe e não usa a internet. Veja as opções com `reconta --ajuda`.
@@ -124,7 +124,7 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 ## Privacidade
 
 - Ele só lê o texto selecionado quando você clica. Não vigia a tela. Com **Acompanhar a seleção** ligado, lê também cada texto novo que você selecionar, mas só com o balão aberto.
-- **Senhas e chaves:** se vierem na seleção, ele as esconde antes de mostrar, guardar ou enviar. Reconhece chaves privadas, tokens, cookies e textos como `senha=…`. Uma senha solta, sem nada que a identifique, ele não reconhece.
+- **Senhas e chaves:** se vierem na seleção, ele as esconde antes de mostrar, guardar ou enviar. Reconhece chaves privadas, tokens, cookies, textos como `senha=…` e as senhas nas opções do `curl`, `smbclient`, `enum4linux` e `snmpwalk`. Uma senha solta, sem nada que a identifique, ele não reconhece.
 - O montador só escreve o comando. Quem roda é você. Para alvo da internet em contato ativo, ele pede antes a confirmação de que há autorização.
 - Ele roda sozinho apenas pedidos de ajuda, como `nmap --help`, e `ip addr`, para saber a rede da VM. Se você ligar o atalho, usa também `xfconf-query`.
 - **Curiosidades:** ao explicar um texto, envia sozinho o nome do programa ao endoflife.date e o domínio principal ao órgão que o registra. Não envia IPs, versões nem nomes internos, como `.local`. Para desligar: engrenagem ⚙, **Curiosidades automáticas**. Desligue se o domínio do seu trabalho for confidencial.
@@ -133,7 +133,7 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 - **IP:** só quando você clica, envia o IP público ao RIPEstat e ao Shodan InternetDB. IP interno, como `192.168…`, nunca é enviado.
 - **Investigar um domínio:** só quando você clica, envia o domínio principal ao órgão de registro, ao DNS do Google e ao Cert Spotter, ou ao crt.sh se ele falhar. Os IPs públicos achados vão ao RIPEstat. Nomes internos, como `.local`, nunca são enviados.
 - **Relatório:** a investigação fica só na memória. O arquivo é criado apenas quando você salva, e só o seu usuário pode abrir. As senhas e chaves que o Reconta reconhece não entram. Confira nomes de pessoas antes de enviar.
-- **IA:** mostra o texto antes de enviar e troca IPs, domínios, e-mails, endereços físicos e usuários da rede Windows por nomes falsos. Confira sempre: nomes de pessoas ou empresas escritos no meio do texto não são trocados.
+- **IA:** mostra o texto antes de enviar e troca IPs, domínios, e-mails, endereços físicos e usuários da rede Windows por nomes falsos. Nomes curtos de máquina, como `DC01`, podem ficar. Confira sempre: nomes de pessoas ou empresas escritos no meio do texto não são trocados.
 - A chave fica em `~/.config/reconta/chave_groq`, que só o seu usuário lê. Ela não é criptografada.
 - As anotações ficam em `~/.local/share/reconta-dados`, também com os dados trocados.
 

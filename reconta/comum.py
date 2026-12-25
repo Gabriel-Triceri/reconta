@@ -19,7 +19,7 @@ _todas = carregar("ferramentas.json")
 RES = _todas.pop("_resultados")
 FERRAMENTAS = _todas
 ORDEM = {None: 0, "passivo": 1, "leve": 2, "ativo": 3}
-SEM_CORES = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+SEM_CORES = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|[()][A-Z0-9]|[=>78]|\][^\x07\x1b]{0,200}(?:\x07|\x1b\\))")
 HOST = r"(?:[A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9])?\.)+[A-Za-z][A-Za-z0-9-]*[A-Za-z0-9]"
 SEGURO = re.compile(r"[A-Za-z0-9][A-Za-z0-9.:/-]*")
 

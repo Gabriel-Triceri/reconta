@@ -5,15 +5,17 @@ Assim, o resto do Reconta não precisa saber de onde veio o resultado. Não usa 
 
 import datetime
 import re
+import shlex
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import leitor_portas
 import pagina
+import segredos
 
 MAX_ARQUIVO = 30_000_000  # bytes
 MESES = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
-XML = re.compile(r"<nmaprun\b|<host\b[^>]*>\s*<status\b")
+XML = re.compile(r"<nmaprun\b|<host\b[^<>]{0,500}>\s{0,99}<status\b")
 CABECALHO = re.compile(r"^# Nmap (\S+) scan initiated \w+ (\w+) +(\d+) (\d\d:\d\d):\d\d (\d{4})\b.*$", re.M)
 FIM = re.compile(r"^# Nmap done at .*? -- (.+)$", re.M)
 LINHA_G = re.compile(r"^Host: (\S+) \((\S*)\)\t(.+)$", re.M)
@@ -33,7 +35,8 @@ def abrir(caminho):
         texto = caminho.read_text("utf-8", errors="replace")
     except OSError as e:
         raise FalhaArquivo(
-            f"Não consegui abrir o arquivo. Se ele foi criado com sudo, rode: sudo chown $USER {caminho.name}"
+            "Não consegui abrir o arquivo. Se ele foi criado com sudo, rode: sudo chown $USER -- "
+            + shlex.quote(segredos.limpar(caminho.name))
             if isinstance(e, PermissionError)
             else "Não encontrei esse arquivo."
         ) from e
@@ -122,13 +125,14 @@ def _do_g(texto):
 
 def _do_xml(texto):
     """Converte o XML. Se ele estiver cortado no meio, aproveita as máquinas que já terminaram."""
-    texto = re.sub(r"<\?.*?\?>|<!--.*?-->|<!DOCTYPE[^>\[]*>", "", texto, flags=re.S)
+    texto = _sem_trechos(_sem_trechos(texto, "<?", "?>"), "<!--", "-->")
+    texto = re.sub(r"<!DOCTYPE[^<>\[]{0,500}>", "", texto, count=1)
     if "<!" in texto.replace("<![CDATA[", ""):
         return None  # o nmap não define entidades: não abrir um XML preparado para travar o programa
     saida, fim, inicio, com_versao, aberta = [], [], [], False, None
     for momento, e in _eventos(texto):
         if momento == "start" and e.tag == "nmaprun":
-            quando = datetime.datetime.fromtimestamp(int(e.get("start", 0)))
+            quando = datetime.datetime.fromtimestamp(_numero(e.get("start")))
             inicio = [_inicio(e.get("version", "?"), f"{quando:%Y-%m-%d %H:%M}")]
             com_versao = bool(re.search(r"\s-(?:\w*sV|A)\b", e.get("args", "")))
         elif momento == "start" and e.tag == "host":
@@ -145,6 +149,20 @@ def _do_xml(texto):
     if not saida and not inicio:
         return None
     return "\n".join([*inicio, *saida, *fim])
+
+
+def _sem_trechos(texto, comeco, fim):
+    """Tira os comentários do XML em uma passada só. Um que não fecha fica, e o arquivo é recusado depois."""
+    partes, i = [], 0
+    while (a := texto.find(comeco, i)) >= 0 and (b := texto.find(fim, a)) >= 0:
+        partes.append(texto[i:a])
+        i = b + len(fim)
+    return "".join([*partes, texto[i:]])
+
+
+def _numero(texto):
+    """O número, ou 0 se o arquivo trouxer outra coisa. O limite cabe em uma data."""
+    return int(texto) if re.fullmatch(r"[0-9]{1,10}", texto or "") else 0
 
 
 def _eventos(texto):
@@ -189,7 +207,7 @@ def _maquina(host, com_versao):
         motivo = x.find("extrareasons")
         proto = f" {motivo.get('proto')}" if motivo is not None and motivo.get("proto") else ""
         razao = f" ({motivo.get('reason')})" if motivo is not None else ""
-        extras.append((int(x.get("count", 0)), f"{x.get('count')} {x.get('state')}{proto} ports{razao}"))
+        extras.append((_numero(x.get("count")), f"{x.get('count')} {x.get('state')}{proto} ports{razao}"))
     if extras and not portas:
         total = sum(n for n, _ in extras)
         linhas.append(f"All {total} scanned ports on {titulo} are in ignored states.")

@@ -13,14 +13,22 @@ TRILHA = carregar("trilha.json")
 ETAPAS = TRILHA["etapas"]
 MAQUINAS, PORTAS, VERSOES = 3, 4, 5  # posições das etapas feitas com o nmap
 OPCOES_DE_VERSAO = {"-sV", "-sC", "-A", "-O"}
-DONOS = (  # onde o domínio pesquisado aparece no resultado de cada ferramenta
-    rf"^\s*domain(?: name)?:\s+({HOST})\s*$",
-    rf"^\[\*\] Target:\s+({HOST})\s*$",
-    rf"(?:against: |for domain: )({HOST})(?:\.\.\.)?\s*$",
+DO_DNS = (
     rf"^({HOST})\.?\s+\d+\s+IN\s",
     rf"^({HOST}) (?:has address|has IPv6|mail is handled|is an alias|name server|descriptive text)",
     rf"^Name:\s+({HOST})$",
 )
+DONOS = {  # onde o domínio pesquisado aparece no resultado de cada ferramenta
+    "whois": (rf"^\s*domain(?: name)?:\s+({HOST})\s*$",),
+    "theHarvester": (rf"^\[\*\] Target:\s+({HOST})\s*$",),
+    "dnsrecon": (
+        r"^(?:\[[*+-]\]|\S+ \S+ INFO|\S+ INFO)?\s*(?:std: )?(?:Performing|Starting) [\w ]{0,60}"
+        rf"(?:against: |for domain: )({HOST})(?:\.\.\.)?\s*$",
+    ),
+    "dig": DO_DNS,
+    "host": DO_DNS,
+    "nslookup": DO_DNS,
+}
 
 
 def _etapa(ferramenta, usadas, blocos, tentou_versoes):
@@ -38,21 +46,29 @@ def _etapa(ferramenta, usadas, blocos, tentou_versoes):
     return next((i for i, e in enumerate(ETAPAS) if ferramenta in e["ferramentas"]), None)
 
 
-def ler_dados(alvo, texto):
-    """Domínio, IP e portas abertas que aparecem no texto, para preencher os comandos."""
+def ler_dados(alvo, texto, ferramenta=None):
+    """Domínio, IP e portas abertas que aparecem no texto, para preencher os comandos.
+
+    Vale primeiro o alvo que a pessoa escreveu. O texto do resultado só completa, e só nos lugares em que
+    a ferramenta escreve o alvo: um título de página não pode escolher quem será testado.
+    """
     if re.fullmatch(r"[\d.]+/\d+", alvo or ""):
         alvo = ""  # uma rede inteira não serve como endereço de uma máquina
-    alvo = re.sub(r"^\w+://", "", alvo or "").split("/")[0].split(":")[0]
-    dados = {"portas": ""}
-    achado = re.search(r"^Nmap scan report for (?:\S+ \(([\d.]+)\)|([\d.]+))$", texto, re.M)
-    vizinho = re.search(r"^([\d.]+)\s+(?:[0-9a-fA-F]{2}:){5}", texto, re.M)
-    ip = (achado and (achado.group(1) or achado.group(2))) or (vizinho and vizinho.group(1)) or alvo
-    try:
-        if ipaddress.ip_address(ip).is_private:  # na internet, a pessoa decide e escreve o alvo
-            dados["ip"] = ip
-    except ValueError:
-        pass
-    dono = next((m for padrao in DONOS if (m := re.search(padrao, texto, re.M | re.I))), None)
+    alvo = re.sub(r"^(?:\w+:)?//", "", alvo or "").split("/")[0].split(":")[0]
+    dados, achado = {"portas": ""}, None
+    if ferramenta in ("nmap", "rustscan", "masscan", None):
+        achado = re.search(r"^Nmap scan report for (?:\S+ \(([\d.]+)\)|([\d.]+))$", texto, re.M)
+    elif ferramenta == "arp-scan":
+        achado = re.search(r"^(([\d.]+))\s+(?:[0-9a-fA-F]{2}:){5}", texto, re.M)
+    for ip in (alvo, achado and (achado.group(1) or achado.group(2))):
+        try:
+            if ip and ipaddress.ip_address(ip).is_private:  # na internet, a pessoa decide e escreve o alvo
+                dados["ip"] = ip
+                break
+        except ValueError:
+            pass
+    padroes = () if re.fullmatch(HOST, alvo) else DONOS.get(ferramenta, ())
+    dono = next((m for padrao in padroes if (m := re.search(padrao, texto, re.M | re.I))), None)
     dominio = dono.group(1).lower() if dono else alvo
     if re.fullmatch(HOST, dominio) and SEGURO.fullmatch(dominio):
         dados["dominio"] = dominio.removeprefix("www.")
@@ -80,7 +96,7 @@ def montar(ferramenta=None, usadas=None, alvo=None, texto="", blocos=(), versoes
     atual = _etapa(ferramenta, usadas or {}, blocos, tentou) if ferramenta else None
     if ferramenta and atual is None:
         return None
-    dados = ler_dados(alvo, texto)
+    dados = ler_dados(alvo, texto, ferramenta)
     etapas = [{**e, "comando": _comando(e, dados)} for e in ETAPAS]
     proxima = 0 if atual is None else atual + 1
     return {"atual": atual, "proxima": proxima if proxima < len(etapas) else None, "etapas": etapas}

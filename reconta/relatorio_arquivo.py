@@ -7,6 +7,7 @@ O resultado de um scan traz textos que o servidor do alvo escolheu. Por isso, tu
 pelo escape de cada formato: nada do que veio do alvo vira título, link ou código no relatório.
 """
 
+import contextlib
 import datetime
 import html
 import os
@@ -189,7 +190,8 @@ class Markdown:
     def linha(t):
         """Texto em uma linha só, sem nada que o Markdown entenda como comando."""
         t = " ".join(cortar(t).split())
-        return re.sub(r"([\\`*_{}\[\]<>|#~])", r"\\\1", t)
+        t = re.sub(r"([\\`*_{}\[\]<>|#~])", r"\\\1", t)
+        return re.sub(r"(?i)(https?|ftp|mailto|www)([:.])", lambda m: f"{m[1]}&#{ord(m[2])};", t)  # sem link
 
     def texto(self, t):
         """Texto comum, com as quebras de linha."""
@@ -516,8 +518,16 @@ def salvar(inv, caminho, formato):
     """Grava o arquivo, que só o usuário pode ler, e devolve o caminho. Lança OSError."""
     if not caminho.lower().endswith(formato):
         caminho += formato
+    caminho = os.path.realpath(caminho)  # se for um atalho, grava no arquivo de verdade
     conteudo = montar(inv, formato)
-    with open(caminho, "wb", opener=lambda c, m: os.open(c, m, 0o600)) as f:
-        f.write(conteudo)
+    parte = f"{caminho}.{os.getpid()}.parte"  # se faltar espaço no meio, o arquivo antigo continua inteiro
+    try:
+        with open(parte, "xb", opener=lambda c, m: os.open(c, m, 0o600)) as f:
+            f.write(conteudo)
+        os.replace(parte, caminho)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.unlink(parte)
+        raise
     inv.salvo, inv.versao = True, inv.versao + 1
     return caminho

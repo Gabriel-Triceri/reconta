@@ -14,7 +14,7 @@ import zlib
 
 import investigacao as inv_
 import segredos
-from comum import FERRAMENTAS
+from comum import nome_oficial
 from scan_salvo import MAX_ARQUIVO, FalhaArquivo
 
 MARCA = b"reconta-dados:"
@@ -22,12 +22,35 @@ DADOS = re.compile(MARCA + rb"([A-Za-z0-9+/=]+)")
 FORMATO = 1  # muda se um dia a lista mudar de jeito
 MAX_DADOS, MAX_PONTOS = 2_000_000, 500
 AINDA, SUMIU, FALTA = "Ainda aparece", "Não aparece mais", "Falta conferir"
-PERIGO = re.compile(r"[;|&$`<>(){}\\\n]")  # o terminal faria mais do que rodar a ferramenta
 SEM_RESPOSTA = re.compile(
     r"NT_STATUS_(?:HOST_UNREACHABLE|IO_TIMEOUT|CONNECTION_REFUSED)|No Response from"
     r"|Host seems down|timed out|[Cc]ould(?: not|n't) resolve|[Ff]ailed to connect|ERROR Opening"
     r"|appears to be down|NXDOMAIN|no servers could be reached",
 )
+PERIGO = re.compile(r"[;|&$`<>(){}\\\n!~*?#'\"]")  # o terminal faria mais do que rodar a ferramenta
+VALOR = re.compile(r"[+@]?(?:https?://|//)?[A-Za-z0-9][\w.:,/-]*", re.A)  # alvo, porta ou número
+# Só estas opções ganham o botão Copiar. As outras podem gravar ou enviar arquivos e rodar código.
+SIMPLES = {
+    "nmap": r"-s[VSTUnC]{1,3}|-Pn|-p[\w,:-]*|-[FOAn6]|-v{1,3}|-T[0-5]?|"
+    r"--(?:top-ports|open|reason|version-all)",
+    "curl": r"-[sSIiLvkm]+|--(?:head|location|silent|max-time)",
+    "whatweb": r"-[av]",
+    "wafw00f": r"-a",
+    "dnsrecon": r"-[dt]",
+    "host": r"-[ta]",
+    "subfinder": r"-(?:d|all|silent)",
+    "theHarvester": r"-[dbl]",
+    "amass": r"-(?:d|passive)",
+    "httpx": r"-(?:u|sc|title|td|tech-detect|status-code|server|ip|cdn)",
+    "arp-scan": r"-[lI]|--localnet",
+    "rustscan": r"-[apr]|--|-s[VC]{1,2}|-Pn",
+    "masscan": r"-p[\w,:-]*|--(?:rate|top-ports)",
+    "nbtscan": r"-[vrh]",
+    "smbclient": r"-[NLg]",
+    "enum4linux": r"-[aUSPGoni]",
+    "enum4linux-ng": r"-[AUGSPOIN]",
+    "snmpwalk": r"-[vc]\w*",
+}
 SEM_SMB = "neither SMB nor LDAP are accessible", "Server doesn't allow session"  # o enum4linux avisa assim
 DA_VERSAO = re.compile(r" com falhas conhecidas$| sem suporte$|: falhas não consultadas$")
 
@@ -51,7 +74,13 @@ class Ponto:
     def da_para_copiar(self):
         """O comando é só de uma ferramenta conhecida, sem nada escondido depois dele?"""
         programa = self.comando.removeprefix("sudo ").split(" ")[0]
-        return programa in FERRAMENTAS and not PERIGO.search(self.comando)
+        nome = nome_oficial(programa)
+        permitidas = SIMPLES.get(nome, "(?!)")
+        return (
+            bool(nome)
+            and not PERIGO.search(self.comando)
+            and all(VALOR.fullmatch(t) or re.fullmatch(permitidas, t, re.A) for t in self.comando.split()[1:])
+        )
 
 
 @dataclasses.dataclass
@@ -123,7 +152,7 @@ def ler(caminho):
     try:
         texto = zlib.decompressobj().decompress(base64.b64decode(achados[-1]), MAX_DADOS)
         return _montar(json.loads(texto))
-    except (binascii.Error, zlib.error, ValueError, KeyError, TypeError) as e:
+    except (binascii.Error, zlib.error, ValueError, KeyError, TypeError, OverflowError, RecursionError) as e:
         raise FalhaArquivo("A lista de achados deste relatório está estragada.") from e
 
 

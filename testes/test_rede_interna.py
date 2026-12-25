@@ -127,7 +127,7 @@ class Tipo(unittest.TestCase):
 
     def supor(self, texto):
         """Tipo suposto para uma máquina só."""
-        return (tipo_maquina.supor(tipo_maquina.evidencias(texto, "x")["x"]) or [None])[0]
+        return (tipo_maquina.supor(tipo_maquina.evidencias(texto, "nmap", "x")["x"]) or [None])[0]
 
     def test_tipos(self):
         for texto, tipo in (

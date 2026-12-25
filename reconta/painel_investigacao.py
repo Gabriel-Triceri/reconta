@@ -99,6 +99,16 @@ class PainelInvestigacao:
             self.abrir_relatorio(janela.get_filename())
         janela.destroy()
 
+    def parece_relatorio(self, caminho):
+        """Pergunta antes de conferir: a página de um site pode imitar um relatório e sugerir comandos."""
+        self._tela("Este arquivo parece um relatório")
+        texto = "Só confira se foi você ou alguém de confiança que salvou. Ele sugere comandos para rodar."
+        self.caixa("De onde ele veio?", texto, "aviso")
+        self._botoes(
+            ("Conferir de novo", lambda: self.abrir_relatorio(caminho), "forte"),
+            ("Voltar", self.boas_vindas, "link"),
+        )
+
     def abrir_relatorio(self, caminho):
         """Começa a conferência, ou conta por que o relatório não pôde ser lido."""
         if self.investigacao:
@@ -184,6 +194,7 @@ class PainelInvestigacao:
         if faltam:
             texto = "Rode cada comando, selecione tudo, inclusive a linha do comando, e clique no ícone."
             self.por(rotulo(texto, "suave"))
+            self.por(rotulo("Leia cada comando antes de rodar: ele veio do arquivo.", "suave"))
         for comando, pontos in faltam.items():
             c = self._pontos("Falta conferir", pontos)
             if not comando:

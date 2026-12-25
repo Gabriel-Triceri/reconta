@@ -15,10 +15,10 @@ REDIRECIONA = re.compile(r"&?>{1,2}&?|<")
 # o que pode vir antes da ferramenta, em qualquer ordem: time sudo proxychains -q nmap ...
 PREFIXO = (
     r"(?:[A-Za-z_]\w*=\S*\s+"  # LANG=C nmap ...
-    r"|sudo\s+(?:-[ugCpRT]\s+\S+\s+|-\S+\s+)*"
+    r"|sudo\s+(?:-[ugCpRT]\s+\S+\s+|-(?![ugCpRT]\s)\S+\s+)*"
     r"|proxychains4?\s+(?:-f\s+\S+\s+|-q\s+)*"
     r"|time\s+(?:-p\s+)?"
-    r"|timeout\s+(?:-[sk]\s+\S+\s+|-\S+\s+)*[\d.]+[smhd]?\s+)*"
+    r"|timeout\s+(?:-[sk]\s+\S+\s+|-(?![sk]\s)\S+\s+)*[\d.]+[smhd]?\s+)*"
 )
 RUIDO = re.compile(  # linhas que o proxychains e o time escrevem no meio do resultado da ferramenta
     r"^\[proxychains\]|^\|\w-chain\||^ProxyChains-\d|^(?:real|user|sys)\s+\d+m[\d.,]+s$"

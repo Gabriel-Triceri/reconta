@@ -4,6 +4,7 @@ Antes de enviar ou gravar, IPs, domínios, e-mails e endereços físicos viram n
 """
 
 import datetime
+import ipaddress
 import json
 import os
 import re
@@ -21,6 +22,11 @@ ARQ_CHAVE = PASTA_CFG / "chave_groq"
 ARQ_FEEDBACK = PASTA_DADOS / "nao_ajudou.jsonl"
 MAX_TEXTO = 4000
 ARQUIVOS = r"(?:txt|xml|json|jsonl|nse|yaml|yml|conf|log|csv|html?|php|js|css|py|sh|rb|gnmap|nmap|zip|gz|so)"
+NOME_CURTO = (  # onde as ferramentas escrevem o nome de uma máquina ou de um grupo
+    r"(?<=scan report for )[A-Za-z][\w-]*(?=\s|$)|(?<=Info: Host: )[\w-]+|(?<=NetBIOS computer name: )[\w-]+"
+    r"|(?<=[Cc]omputer name: )[\w-]+|(?<=NetBIOS name: )[\w-]+|(?<=workgroup name: )[\w-]+"
+    r"|(?<=Target_Name: )[\w-]+|(?<=commonName=)[\w-]+(?![\w.-])|(?<=\\\\)[\w-]+(?=\\)"
+)
 
 INSTRUCOES = """Você é um tutor de cibersegurança para estudantes brasileiros iniciantes no Kali Linux.
 Explique comandos e resultados de ferramentas de reconhecimento, como nmap, whois, dig e whatweb.
@@ -52,24 +58,33 @@ def esconder(texto):
 
         return f
 
+    def ipv6(m):
+        try:
+            ipaddress.IPv6Address(m[0])
+        except ValueError:
+            return m[0]
+        return troca("IPv6_")(m)
+
     texto = re.sub(
-        r"^.*㉿.*$|^└─.*?[$#] ?|^\S+@\S+:\S*[$#] ?", "", texto, flags=re.M
+        r"^.*㉿.*$|^└─.*?[$#] ?|^[^\s@]+@[^\s:]+:[^\s$#]*[$#] ?", "", texto, flags=re.M
     )  # nome de usuário no terminal
     texto = re.sub(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+", troca("email-"), texto)
     texto = re.sub(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b", troca("MAC_"), texto)
     # usuários de uma rede Windows, como o enum4linux mostra
     texto = re.sub(r"(?<=user:\[)[^\]\n]+(?=\])|(?<=username: )\S.*", troca("usuario-"), texto)
-    texto = re.sub(
-        r"(?<![\w:.])(?:[0-9A-Fa-f]{1,4}:){2,7}(?::?[0-9A-Fa-f]{1,4})+(?![\w:])|(?<![\w:])(?:[0-9A-Fa-f]{1,4}:)+:(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?(?![\w:])",
-        troca("IPv6_"),
-        texto,
-    )
+    texto = re.sub(r"(?<![\w:.])[0-9A-Fa-f:]{3,39}(?![\w:])", ipv6, texto)
     texto = re.sub(r"(?<![\d.])(?!127\.0\.0\.1\b)(?:\d{1,3}\.){3}\d{1,3}(?![\d.]*\d)", troca("IP_"), texto)
+
+    # nomes de máquina sem ponto, nos lugares em que o nmap e o enum4linux os escrevem
+    texto = re.sub(NOME_CURTO, troca("maquina-"), texto)
 
     def dominio(m):
         v = m.group(2)
-        if re.search(rf"(?i)(?:^|\.)nmap\.org$|\.{ARQUIVOS}$", v) or not re.search(
-            r"\.[A-Za-z][A-Za-z-]{1,22}$", v
+        arquivo = re.search(rf"(?i)\.{ARQUIVOS}$", v) and not re.search(r"(?i)\..+\.(?:py|sh|so|zip)$", v)
+        if (
+            arquivo
+            or re.search(r"(?i)(?:^|\.)nmap\.org$", v)
+            or not re.search(r"\.[A-Za-z][A-Za-z-]{1,22}$", v)
         ):
             return m.group(0)
         return m.group(1) + troca("dominio-")(re.match(r".*", v))
@@ -115,12 +130,22 @@ def apagar_chave():
 
 def montar(texto_escondido, trecho_manual=""):
     """Junta o texto, já com os dados trocados, e o trecho do manual."""
+    # um texto do alvo não pode fechar a marca e se passar pelo manual
+    texto_escondido = re.sub(r"(?i)<(?=\s*/?\s*(?:tex|man))", "‹", texto_escondido)
     pedido = f"Explique este texto:\n<texto>\n{texto_escondido[:MAX_TEXTO]}\n</texto>"
     if trecho_manual:
         pedido += (
             f"\n\nTrechos do manual da ferramenta instalada:\n<manual>\n{trecho_manual[:2500]}\n</manual>"
         )
     return pedido
+
+
+class _SemDesvio(urllib.request.HTTPRedirectHandler):
+    """Um desvio levaria a chave para outro site."""
+
+    def redirect_request(self, *_):
+        """Não segue: vira erro."""
+        return None
 
 
 def perguntar(pedido, chave):
@@ -140,8 +165,8 @@ def perguntar(pedido, chave):
         {"Authorization": f"Bearer {chave}", "Content-Type": "application/json", "User-Agent": rede.AGENTE},
     )
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            resposta = json.load(r)["choices"][0]["message"]["content"].strip()
+        with urllib.request.build_opener(_SemDesvio).open(req, timeout=60) as r:
+            resposta = json.loads(r.read(rede.MAX_RESPOSTA))["choices"][0]["message"]["content"].strip()
     except urllib.error.HTTPError as e:
         raise FalhaIA(
             {
@@ -161,13 +186,14 @@ def perguntar(pedido, chave):
 def nao_ajudou(texto, ferramenta):
     """Guarda no próprio computador, com os dados escondidos."""
     PASTA_DADOS.mkdir(parents=True, exist_ok=True)
-    with open(ARQ_FEEDBACK, "a", encoding="utf-8") as f:
+    with open(ARQ_FEEDBACK, "a", encoding="utf-8", opener=lambda c, m: os.open(c, m, 0o600)) as f:
+        os.fchmod(f.fileno(), 0o600)
         f.write(
             json.dumps(
                 {
                     "dia": datetime.date.today().isoformat(),
                     "ferramenta": ferramenta,
-                    "texto": esconder(texto)[0][:MAX_TEXTO],
+                    "texto": esconder(texto[:MAX_TEXTO])[0],
                 },
                 ensure_ascii=False,
             )

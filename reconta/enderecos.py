@@ -24,7 +24,8 @@ def _candidatos(ferramenta, linhas):
     if ferramenta == "whois":  # mostra começo e fim de faixas, e não máquinas
         return []
     if ferramenta == "whatweb":  # os outros números entre colchetes são versões
-        return [a or b for linha in linhas for a, b in DO_WHATWEB.findall(linha)]
+        por_linha = [{a or b for a, b in DO_WHATWEB.findall(linha)} for linha in linhas]
+        return [ip for ips in por_linha if len(ips) == 1 for ip in ips]  # com dois, um pode ser falso
     return [ip for linha in linhas if not IGNORAR.search(linha) for ip in ENDERECO.findall(linha)]
 
 
