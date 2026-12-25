@@ -1,8 +1,12 @@
 # Reconta, versão 0.11
 
+[![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
+
 Um assistente que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**.
 
 Ele informa e ensina. Não ataca, não explora falhas e não roda o comando que você selecionou.
+
+![Terminal do Kali com o resultado de um nmap. Ao lado, o balão do Reconta mostra: 3 portas abertas, 2 alertas, o próximo comando e uma curiosidade sobre a versão do Apache](imagens/reconta.png)
 
 | Assunto | Ferramentas |
 |---|---|
@@ -36,6 +40,10 @@ Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é
 **Configurações:** clique na engrenagem ⚙ no topo do balão. Lá ficam a chave da IA, o balão escuro, as curiosidades automáticas, o atalho e o início junto com o Kali.
 
 **Placar e abas:** a primeira tela mostra a frase principal, os números e o próximo comando. Clique em um número, como **3 portas** ou **2 atenção**, para abrir o assunto em uma aba. **Resumo** volta para a primeira tela.
+
+![Três telas do Reconta: a aba Atenção, com FTP sem senha e pasta .git exposta; um comando com erro e a versão corrigida; e a primeira tela no tema escuro](imagens/telas.png)
+
+*As imagens usam um resultado de exemplo, com IP de laboratório.*
 
 O que ele mostra:
 
@@ -112,7 +120,9 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 | `manual.py`, `atalho.py`, `inicio.py`, `config.py` | Ajuda instalada, atalho, início automático e preferências |
 | `dados/*.json` | Todos os textos em português, separados do código |
 
-Rodar os testes:
+O GitHub roda os testes sozinho a cada envio, dentro de um Kali Linux. Nenhum teste acessa a internet nem escaneia nada.
+
+Rodar os testes no seu computador:
 
     python3 -m unittest discover -s testes
 

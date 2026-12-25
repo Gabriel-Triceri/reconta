@@ -1,0 +1,51 @@
+# Roda os testes a cada envio. É gratuito: o repositório é público e a máquina é a comum do GitHub.
+# Nenhum teste acessa a internet nem escaneia nada: as respostas das APIs são exemplos.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: # botão "Run workflow", para rodar quando quiser
+
+permissions:
+  contents: read # os testes só leem o código
+
+concurrency: # um envio novo cancela o teste do anterior
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kali:
+    name: Kali Linux, com tela
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: kalilinux/kali-rolling
+    steps:
+      - name: Instalar Python, GTK e nmap
+        run: |
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends \
+            python3 python3-gi gir1.2-gtk-3.0 xvfb xauth nmap iproute2
+        env:
+          DEBIAN_FRONTEND: noninteractive
+      - uses: actions/checkout@v7
+      - name: Rodar os testes
+        run: xvfb-run -a python3 -m unittest discover -s testes
+
+  estilo:
+    name: Python mais antigo aceito e estilo
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - name: Rodar os testes
+        run: python -m unittest discover -s testes
+      - name: Conferir o estilo do código
+        run: |
+          pip install ruff==0.16.9
+          ruff check .
+          ruff format --check .
