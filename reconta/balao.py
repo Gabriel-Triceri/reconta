@@ -12,6 +12,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 import atalho  # noqa: E402
 import comparar  # noqa: E402
 import curiosidades  # noqa: E402
+import enderecos  # noqa: E402
 import ia  # noqa: E402
 import relatorio  # noqa: E402
 from comum import FERRAMENTAS  # noqa: E402
@@ -21,6 +22,7 @@ from motor import MAX_LETRAS, explicar  # noqa: E402
 from painel_config import PainelConfig  # noqa: E402
 from painel_falhas import PainelFalhas  # noqa: E402
 from painel_ia import PainelIA  # noqa: E402
+from painel_ip import PainelIp  # noqa: E402
 from painel_secoes import PainelSecoes, Secao  # noqa: E402
 from painel_trilha import PainelTrilha  # noqa: E402
 
@@ -29,7 +31,7 @@ AVISOS = {"ativo": "Só em alvo seu ou com autorização por escrito."}
 LARG, MARGEM = 348, 15
 
 
-class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelSecoes, Gtk.Window):
+class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, PainelSecoes, Gtk.Window):
     """Janela de resposta, presa ao ícone flutuante."""
 
     def __init__(self, icone):
@@ -198,7 +200,10 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelSecoes, Gt
         self.por(linha, c)
 
     def abre(self, titulo, preencher, detalhe="", onde=None, aberto=False, colunas=None):
-        """Linha que abre ao clicar. O conteúdo só é criado na primeira vez."""
+        """Linha que abre ao clicar. O conteúdo só é criado na primeira vez.
+
+        Devolve o botão da linha. Em botão.detalhe fica o texto da direita, que pode ser trocado.
+        """
         grupo, dentro = pilha(0), pilha(8, margin_bottom=6)
         dentro.set_no_show_all(True)
         b = classes(Gtk.Button(), "abre")
@@ -212,11 +217,10 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelSecoes, Gt
                 conteudo.pack_start(r, not larg, not larg, 0)
         else:
             conteudo.pack_start(rotulo(titulo, "nome"), True, True, 0)
-            if detalhe:
-                d = classes(
-                    Gtk.Label(label=detalhe, ellipsize=Pango.EllipsizeMode.END, max_width_chars=20), "suave"
-                )
-                conteudo.pack_start(d, False, False, 0)
+            b.detalhe = classes(
+                Gtk.Label(label=detalhe, ellipsize=Pango.EllipsizeMode.END, max_width_chars=20), "suave"
+            )
+            conteudo.pack_start(b.detalhe, False, False, 0)
         seta = classes(Gtk.Label(label="▸"), "suave")
         conteudo.pack_end(seta, False, False, 0)
         b.add(conteudo)
@@ -423,6 +427,9 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelSecoes, Gt
             )
         if r["versoes"]:
             secoes.append(Secao("Falhas", "ver", lambda d: self.lista_versoes(r["versoes"], d)))
+        if r["ips"]:
+            n = str(min(len(r["ips"]), enderecos.MAXIMO))
+            secoes.append(Secao("IP", n, lambda d: self.lista_ips(r, d)))
         if r["trilha"]:
             t = r["trilha"]
             etapa = f"{t['atual'] + 1}/{len(t['etapas'])}"

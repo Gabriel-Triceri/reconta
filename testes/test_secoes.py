@@ -40,6 +40,10 @@ class Placar(unittest.TestCase):
         texto = "$ theHarvester -d a.com -b hunter,crtsh\n[!] Missing API key for Hunter. \nwww.a.com"
         self.assertIn(("Chaves", "1"), secoes(texto))
 
+    def test_ip_publico_tem_quadro_proprio(self):
+        self.assertIn(("IP", "1"), secoes("$ host a.test\na.test has address 1.1.1.1"))
+        self.assertNotIn("IP", [nome for nome, _ in secoes(META)])
+
     def test_duvida_nao_tem_placar(self):
         self.assertEqual(secoes("o que é filtered"), [])
 

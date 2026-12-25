@@ -6,6 +6,7 @@ As explicações ficam na pasta dados, que qualquer pessoa pode ler.
 
 import re
 
+import enderecos
 import nmap
 import resultados
 import sugestoes
@@ -93,6 +94,22 @@ def _nao_instalado(programa):
     )
 
 
+def _so_ip(publicos, internos):
+    """Bloco para quando a pessoa seleciona só um IP ou uma lista deles."""
+    if not publicos:
+        return bloco(
+            "mensagem",
+            "IP interno" if len(internos) == 1 else "IPs internos",
+            "Só existe dentro de uma rede local, como a do seu laboratório. Ninguém na internet sabe de quem"
+            " ele é.",
+        )
+    return bloco(
+        "mensagem",
+        "IP da internet" if len(publicos) == 1 else f"{len(publicos)} IPs da internet",
+        'Clique em "IP" para ver de quem é, sem tocar nele.',
+    )
+
+
 def explicar(texto, redes=None):
     """Analisa o texto e devolve um dicionário com tudo o que o balão precisa mostrar."""
     texto = SEM_CORES.sub("", texto.replace("\r", "").replace("\u00a0", " ")).strip()
@@ -114,6 +131,8 @@ def explicar(texto, redes=None):
         "alvo": None,
         "resultado": False,  # há resultado, e não só comando
         "portas": False,
+        "ips": [],  # IPs públicos, que a pessoa pode consultar
+        "ips_internos": [],
     }
     if not texto:
         return r
@@ -179,7 +198,13 @@ def explicar(texto, redes=None):
                 r["proximos"] += [
                     p for p in sugestoes.proximos(nome, linhas, a["alvo"]) if p not in r["proximos"]
                 ]
+        for lista, achados in zip(
+            ("ips", "ips_internos"), enderecos.achar(nome, linhas, a["alvo"]), strict=True
+        ):
+            r[lista] += [ip for ip in achados if ip not in r[lista]]
         r["ferramenta"] = nome or r["ferramenta"]
+    if not r["blocos"] and (r["ips"] or r["ips_internos"]):
+        r["blocos"], r["resultado"] = [_so_ip(r["ips"], r["ips_internos"])], True
     if not r["blocos"] and not r["versoes"]:
         r["blocos"] = [
             bloco(

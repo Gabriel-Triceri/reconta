@@ -119,10 +119,10 @@ def proximos(nome, linhas, alvo=None):
         frases = rf"^({HOST}) has address |^Name:\s+({HOST})$"
         nomes = nomes or [a or b for a, b in re.findall(frases, t, re.M)]
         ips = re.findall(r"(?:\sIN\s+A\s+| has address |^Address:\s+)([\d.]+)$", t, re.M)
-        if ips and _interno(ips[0]) is False:
-            poe("Ver de quem é este IP", f"whois {ips[0]}", "passivo")
         if nomes and "NXDOMAIN" not in t:
             poe("Ver as tecnologias do site", f"whatweb {nomes[0]}", "leve")
+        if ips and _interno(ips[0]) is False:
+            poe("Ver o registro completo deste IP", f"whois {ips[0]}", "passivo")
     elif nome == "whatweb":
         m = re.search(r"^ERROR Opening: (https?://\S+) -", t, re.M)
         if m and SEGURO.fullmatch(m.group(1)):
@@ -132,7 +132,7 @@ def proximos(nome, linhas, alvo=None):
         if ip and _interno(ip):
             poe("Ver as outras portas desta máquina", f"nmap -sV {ip}", "ativo")
         elif ip and _interno(ip) is False:
-            poe("Ver de quem é este IP", f"whois {ip}", "passivo")
+            poe("Ver o registro completo deste IP", f"whois {ip}", "passivo")
     return s
 
 

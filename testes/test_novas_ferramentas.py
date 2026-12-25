@@ -87,7 +87,7 @@ class ResultadosNovos(unittest.TestCase):
             "lab.test aponta para 1.1.1.1.",
             "MX 10 mail.lab.test",
         )
-        self.assertEqual([p[1] for p in r["proximos"]], ["whois 1.1.1.1", "whatweb lab.test"])
+        self.assertEqual([p[1] for p in r["proximos"]], ["whatweb lab.test", "whois 1.1.1.1"])
         self.conferir(HOST + "Host x.lab.test not found: 3(NXDOMAIN)", "host", "Este nome não existe.")
         r, _ = ver("host -l lab.test\n" + HOST + "Host lab.test not found: 5(REFUSED)\n; Transfer failed.")
         self.assertEqual(r["ferramenta"], "host")

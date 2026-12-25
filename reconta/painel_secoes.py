@@ -10,6 +10,7 @@ from gi.repository import Gtk  # noqa: E402
 from estilo import botao, classes, pilha  # noqa: E402
 
 RESUMO = "Resumo"
+POR_FILEIRA = 5  # com mais quadros, eles não cabem lado a lado: viram fileiras de 3
 
 
 class Secao(NamedTuple):
@@ -39,11 +40,12 @@ class PainelSecoes:
         """Mostra um quadro para cada assunto e prepara as abas, que começam escondidas."""
         if not secoes:
             return
-        linha = self.por(Gtk.Box(spacing=6, homogeneous=True))
+        largura = POR_FILEIRA if len(secoes) <= POR_FILEIRA else 3
+        quadros = Gtk.Grid(row_spacing=6, column_spacing=6, column_homogeneous=True)
         self._aba(RESUMO, None)
-        for s in secoes:
-            quadro = classes(Gtk.Button(), "quadro", *([s.cor] if s.cor else []))
-            legenda = s.nome.lower()
+        for i, s in enumerate(secoes):
+            quadro = classes(Gtk.Button(hexpand=True), "quadro", *([s.cor] if s.cor else []))
+            legenda = s.nome if s.nome.isupper() else s.nome.lower()  # IP é sigla
             if s.numero == "1":
                 legenda = legenda.removesuffix("s")  # "1 porta"
             dentro = pilha(0)
@@ -52,9 +54,9 @@ class PainelSecoes:
             quadro.add(dentro)
             quadro.get_accessible().set_name(f"{s.nome}: {s.numero}")
             quadro.connect("clicked", lambda _, s=s: self.abrir_secao(s))
-            linha.pack_start(quadro, True, True, 0)
+            quadros.attach(quadro, i % largura, i // largura, 1, 1)
             self._aba(s.nome, s)
-        linha.show_all()
+        self.por(quadros)
 
     def _aba(self, nome, secao):
         """Acrescenta uma aba. Só a de atenção repete o número, para continuar chamando a atenção."""

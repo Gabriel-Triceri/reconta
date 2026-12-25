@@ -1,4 +1,4 @@
-# Reconta, versão 0.10
+# Reconta, versão 0.11
 
 Um assistente que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**.
 
@@ -52,6 +52,7 @@ O que ele mostra:
 - **O que vem antes do comando:** `sudo`, `time`, `timeout` e `proxychains`, com aviso quando a ferramenta não passa pelo proxy
 - **Falhas conhecidas** de Apache, nginx, IIS, Tomcat, PHP, WordPress, OpenSSH, vsftpd, ProFTPD, Samba, MySQL e MariaDB
 - **Mudou:** compara dois resultados do nmap do mesmo alvo, enquanto o programa está aberto
+- **De quem é este IP:** empresa que cuida da rede, portas já vistas na internet e aviso de CDN, sem tocar no alvo. Só para IP público, e só quando você clica
 - **Copiar resumo:** alvo, portas, versões, falhas e correções, para colar no relatório da aula
 - **Curiosidade:** pesquisa sozinho se a versão ainda recebe correções e quem registrou o domínio
 - **Isso não ajudou:** anota o que faltou, só no seu computador
@@ -64,6 +65,8 @@ O que ele mostra:
 | Explicações em português | Arquivos da pasta `reconta/dados` | Neste repositório, pelo autor |
 | Falhas conhecidas | NVD e EPSS | Na hora da consulta |
 | Fim do suporte de cada versão | endoflife.date | Na hora, sozinho |
+| Quem cuida da rede de um IP | RIPEstat | Na hora, quando você clica |
+| Portas já vistas em um IP | Shodan InternetDB, grátis para uso não comercial | Na hora, quando você clica. A base muda uma vez por semana |
 | Registro de domínios | RDAP, do órgão que cuida do domínio | Na hora, sozinho |
 
 O que uma fonte pública informa, o Reconta consulta. No projeto ficam só as explicações em português.
@@ -80,6 +83,7 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 - Ele roda sozinho apenas pedidos de ajuda, como `nmap --help`, e `ip addr`, para saber a rede da VM. Se você ligar o atalho, usa também `xfconf-query`.
 - **Curiosidades:** ao explicar um texto, envia sozinho o nome do programa ao endoflife.date e o domínio principal ao órgão que o registra. Não envia IPs, versões nem nomes internos, como `.local`. Para desligar: engrenagem ⚙, **Curiosidades automáticas**. Desligue se o domínio do seu trabalho for confidencial.
 - **Falhas:** só quando você pede, envia ao NVD o nome e a versão da tecnologia, e ao EPSS os números das falhas.
+- **IP:** só quando você clica, envia o IP público ao RIPEstat e ao Shodan InternetDB. IP interno, como `192.168…`, nunca é enviado.
 - **IA:** mostra o texto antes de enviar e troca IPs, domínios, e-mails e endereços físicos por nomes falsos. Confira sempre: nomes de pessoas ou empresas escritos no meio do texto não são trocados.
 - A chave fica em `~/.config/reconta/chave_groq`, que só o seu usuário lê. Ela não é criptografada.
 - As anotações ficam em `~/.local/share/reconta-dados`, também com os dados trocados.
@@ -102,7 +106,8 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 | `terminal.py` | Explica o que não é da ferramenta: `\|`, `&&`, `>`, `grep` |
 | `comparar.py`, `relatorio.py` | O que mudou entre dois resultados e o resumo para copiar |
 | `correcao.py`, `ritmo.py`, `sugestoes.py`, `trilha.py`, `duvidas.py` | Comando corrigido, aviso de comando pesado, próximo comando, trilha e dúvidas |
-| `rede.py`, `falhas.py`, `curiosidades.py`, `ia.py` | Consultas à internet: base comum, NVD e EPSS, curiosidades e IA |
+| `rede.py`, `falhas.py`, `ip_publico.py`, `curiosidades.py`, `ia.py` | Consultas à internet: base comum, NVD e EPSS, dono do IP, curiosidades e IA |
+| `servicos.py`, `enderecos.py` | Serviço de cada porta e IPs que aparecem no texto |
 | `regras_nmap.py` | Valores e combinações que o nmap recusa |
 | `manual.py`, `atalho.py`, `inicio.py`, `config.py` | Ajuda instalada, atalho, início automático e preferências |
 | `dados/*.json` | Todos os textos em português, separados do código |
