@@ -27,11 +27,25 @@ CABECALHO = re.compile(  # Set-Cookie: id=abc; Cookie: id=abc; Authorization: Be
     r"(?im)^((?:[<>] )?(?:(?:set-)?cookie:\s*[^=;\s]+=|authorization:\s*\w+\s+))([^;\s\[]{4,})"
 )
 
-OPCAO = re.compile(  # smbclient -U ana%senha, enum4linux -p senha, snmpwalk -c comunidade
-    r"(\bsmb\w+ [^\n]*?(?:-U|--user)[ =]?['\"]?[^\s%'\"]+%|\bsmb\w+ [^\n]*?--password[ =]"
-    r"|\benum4linux(?:-ng)? [^\n]*?-p |\bsnmp\w+ [^\n]*?-(?:c ?(?!public\b|private\b)|[AX] ))"
-    r"([^\s'\"\[]+)"
-)
+COM_OPCAO = re.compile(r"\b(smb|enum4linux|snmp)[\w-]* .*")  # do nome da ferramenta até o fim da linha
+OPCAO = {  # smbclient -U ana%senha, enum4linux -p senha, snmpwalk -c comunidade
+    "smb": r"(?<=\s)((?:-U|--user)[ =]?['\"]?[^\s%'\"]+%|--password[ =])",
+    "enum4linux": r"(?<=\s)(-p )",
+    "snmp": r"(?<=\s)(-(?:c ?(?!public\b|private\b)|[AX] ))",
+}
+
+
+def _das_opcoes(texto):
+    """Esconde a senha escrita nas opções de um comando. Devolve (texto, quantas)."""
+    total = 0
+
+    def trocar(m):
+        nonlocal total
+        linha, n = re.subn(OPCAO[m[1]] + r"([^\s'\"\[]+)", rf"\1{ESCONDIDO}", m[0])
+        total += n
+        return linha
+
+    return COM_OPCAO.sub(trocar, texto), total
 
 
 def esconder(texto):
@@ -44,7 +58,7 @@ def esconder(texto):
     texto, n = CABECALHO.subn(rf"\1{ESCONDIDO}", texto)
     if n:
         achados.append("um cookie ou uma credencial")
-    texto, n = OPCAO.subn(rf"\1{ESCONDIDO}", texto)
+    texto, n = _das_opcoes(texto)
     if n:
         achados.append("uma senha do comando")
     texto, n = COM_ROTULO.subn(rf"\1{ESCONDIDO}", texto)

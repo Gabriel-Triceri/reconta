@@ -10,8 +10,10 @@ SITE = carregar("site.json")
 INICIO = re.compile(r"^(?:< )?HTTP/\d(?:\.\d)? (\d{3})\b", re.M)
 CABECALHO = re.compile(r"^(?:< )?([A-Za-z][\w-]*):\s?(.*)$")
 ERRO = re.compile(r"^curl: \((\d+)\) (.+)$", re.M)
+APAGADO = "está sendo apagado"
 QUE_CONTAM = ("server", "x-powered-by", "x-aspnet-version", "x-generator", "via")
 SESSAO = re.compile(r"sess|(?:^|[._-])s?id$|auth|token|login|jwt|remember|\.sid", re.I)
+CSRF = re.compile(r"csrf|xsrf", re.I)  # protege formulários e precisa ser lido por script
 EFEITOS = {
     "HttpOnly": "Sem HttpOnly, um script da página pode ler o cookie.",
     "Secure": "Sem Secure, ele pode viajar sem criptografia.",
@@ -57,7 +59,7 @@ def _duracao(marcas):
     if segundos is None:
         return "vale até fechar o navegador"
     if segundos <= 0:
-        return "está sendo apagado"
+        return APAGADO
     dias = round(segundos / 86400)
     return f"dura {dias} dia{'s' if dias > 1 else ''}" if dias else "dura menos de um dia"
 
@@ -70,9 +72,10 @@ def _cookies(cabecalhos, https):
         nome = cookie.partition("=")[0][:40]
         marcas = {k.strip().lower(): v.strip() for k, _, v in (m.partition("=") for m in resto)}
         serve = next((t for padrao, t in SITE["cookies"].items() if re.search(padrao, nome, re.I)), None)
-        sessao = bool(SESSAO.search(nome))
+        sessao = bool(SESSAO.search(nome)) and not CSRF.search(nome)
         serve = serve or ("parece de sessão ou login" if sessao else "uso não identificado")
-        partes = [serve, _duracao(marcas)]
+        duracao = _duracao(marcas)
+        partes = [serve, duracao]
         if marcas.get("domain"):
             partes.append("vale em todos os subdomínios")
         tem = [m for m in EFEITOS if m.lower() in marcas]
@@ -82,7 +85,7 @@ def _cookies(cabecalhos, https):
         if marcas.get("samesite", "").lower() == "none" and "SameSite" not in faltam:
             pares.append((nome, "usa SameSite=None: outros sites podem fazer o navegador enviá-lo"))
         graves = [m for m in faltam if m != "SameSite"]  # sem ele, os navegadores usam uma regra própria
-        if sessao and graves:
+        if sessao and graves and duracao != APAGADO:
             alertas.append(
                 bloco(
                     "alerta",
@@ -118,7 +121,8 @@ def curl(linhas, alvo=None):
     codigo, cabecalhos = lista[-1]
     caminho = [c for c, _ in lista]
     destinos = [v for _, cs in lista for n, v in cs if n == "location"]
-    https = (destinos[-1] if destinos else alvo or "").startswith("https://")
+    inteiros = [alvo or "", *(d for d in destinos if "://" in d)]  # "/login" continua no mesmo site
+    https = inteiros[-1].lower().startswith("https://")
     frases = [f"{c}: {RES['http'].get(c, 'código de resposta do site.')}" for c in dict.fromkeys(caminho)]
     if destinos:
         frases.append(f"Foi mandado para: {destinos[-1]}")

@@ -69,7 +69,7 @@ class Anterior:
 
 def _chave(maquina, titulo):
     """Os achados de uma versão mudam de nome quando as falhas são consultadas. Aqui, valem como um só."""
-    return maquina, DA_VERSAO.sub("", titulo)
+    return _texto(maquina), DA_VERSAO.sub("", _texto(titulo))
 
 
 def _comandos(texto):

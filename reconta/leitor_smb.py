@@ -213,6 +213,8 @@ def snmpwalk(linhas, usadas=None):
             bloco("dica", "O que a máquina conta", "\n".join(f"{k}: {v}" for k, v in dados.items()))
         )
     comunidade = usadas.get("-c")
+    if str(usadas.get("-v")) == "3":
+        return blocos, []
     chave = "snmp_padrao" if comunidade in SENHAS_PADRAO else "snmp_aberto"
     blocos.append(_alerta(chave, [m[0][:110] for m in achados[:2]], nome=comunidade))
     return blocos, []

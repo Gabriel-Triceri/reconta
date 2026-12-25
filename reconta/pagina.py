@@ -34,7 +34,9 @@ BIBLIOTECA = re.compile(
     r"(?i)\b(jquery|bootstrap)(?:@|/|-|\.|(?:\.bundle)?(?:\.min)?\.(?:js|css)\?v(?:er)?=)v?(\d+\.\d+\.\d+)\b"
 )
 NO_TEXTO = re.compile(r"\b(jQuery|Bootstrap)(?: JavaScript Library)? v(\d+\.\d+\.\d+)\b")
-PLUGIN = re.compile(r"/wp-content/(plugins|themes)/([\w-]{1,60})/[^\"'\s]*?(?:\?ver=([\d.]+))?(?=[\"'\s&])")
+PLUGIN = re.compile(
+    r"/wp-content/(plugins|themes)/([\w-]{1,60})/[^\"'\s]{0,200}?(?:\?ver=([\d.]+))?(?=[\"'\s&])"
+)
 
 
 def parece(texto):

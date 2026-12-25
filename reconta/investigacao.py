@@ -14,7 +14,7 @@ import falhas
 import leitor_smb
 import tipo_maquina
 import trilha
-from comum import carregar
+from comum import FERRAMENTAS, carregar
 from nmap import achar_versoes
 
 REFERENCIAS = carregar("referencias.json")
@@ -55,6 +55,8 @@ class Item:
         """O comando que gerou o resultado, se a pessoa o selecionou."""
         if self.ficha is not None:
             return f"ficha de {self.dominio}, no Reconta"
+        if "texto_curto" in self.r:
+            return f"código de {self.r['alvo'] or self.r['blocos'][0]['titulo']}"
         comandos = [
             b["titulo"]
             for b in self.r["blocos"]
@@ -475,6 +477,6 @@ def tipos(inv):
     pistas = [
         tipo_maquina.evidencias(item.texto, maquina_do_alvo(item.r["alvo"]) if item.r["alvo"] else None)
         for item in inv.itens
-        if item.r and "texto_curto" not in item.r
+        if item.r and FERRAMENTAS[item.r["ferramenta"]].get("alvo", "rede") == "rede"
     ]
     return {m: t for m, e in tipo_maquina.juntar(pistas).items() if (t := tipo_maquina.supor(e))}

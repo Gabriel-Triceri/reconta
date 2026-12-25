@@ -1,4 +1,4 @@
 {
-  "versao": "0.19",
-  "novidades": "Conferir de novo: abra um relatório salvo e veja o que ainda aparece e o que não aparece mais depois das correções."
+  "versao": "0.19.1",
+  "novidades": "Correções de uma revisão: senhas em comandos do snmpwalk, textos que travavam e alertas errados em cookies e SNMP."
 }

@@ -57,6 +57,8 @@ def esconder(texto):
     )  # nome de usuário no terminal
     texto = re.sub(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+", troca("email-"), texto)
     texto = re.sub(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b", troca("MAC_"), texto)
+    # usuários de uma rede Windows, como o enum4linux mostra
+    texto = re.sub(r"(?<=user:\[)[^\]\n]+(?=\])|(?<=username: )\S.*", troca("usuario-"), texto)
     texto = re.sub(
         r"(?<![\w:.])(?:[0-9A-Fa-f]{1,4}:){2,7}(?::?[0-9A-Fa-f]{1,4})+(?![\w:])|(?<![\w:])(?:[0-9A-Fa-f]{1,4}:)+:(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?(?![\w:])",
         troca("IPv6_"),
