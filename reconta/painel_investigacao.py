@@ -12,7 +12,8 @@ from estilo import botao, classes, pilha, rotulo  # noqa: E402
 from investigacao import Investigacao  # noqa: E402
 
 FORMATOS = (
-    (".html", "Página (.html)", "Abre no navegador. Para ter um PDF, use Imprimir."),
+    (".pdf", "Documento (.pdf)", "Pronto para entregar ou imprimir."),
+    (".html", "Página (.html)", "Abre no navegador, com os links clicáveis."),
     (".md", "Texto (.md)", "Bom para editar ou guardar no GitHub."),
 )
 
@@ -62,6 +63,7 @@ class PainelInvestigacao:
             ("Nome", "Laboratório da aula 5"),
             ("Alvo (opcional)", "192.168.56.101"),
             ("Quem autorizou (opcional)", "Professor, laboratório próprio"),
+            ("Responsável (opcional)", "Seu nome"),
         ):
             grupo = self.por(pilha(3))
             self.por(rotulo(nome, "suave"), grupo)

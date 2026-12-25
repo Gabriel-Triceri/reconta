@@ -1,6 +1,9 @@
-"""Escreve o relatório de reconhecimento em um arquivo .html ou .md.
+"""Monta o relatório de reconhecimento e grava em .pdf, .html ou .md.
 
-O resultado de um scan traz textos que o servidor do alvo escolheu. Por isso, tudo passa por _limpo e
+montar() decide o conteúdo e a ordem, no formato usado em relatórios profissionais: capa, resumo
+executivo, escopo, tabela de achados, achados detalhados e anexos. Cada formato só desenha as peças.
+
+O resultado de um scan traz textos que o servidor do alvo escolheu. Por isso, tudo passa por limpo() e
 pelo escape de cada formato: nada do que veio do alvo vira título, link ou código no relatório.
 """
 
@@ -9,6 +12,7 @@ import html
 import os
 import re
 import unicodedata
+from typing import NamedTuple
 
 import comparar
 import investigacao as inv_
@@ -16,245 +20,460 @@ import segredos
 from comum import SEM_CORES
 from rede import VERSAO
 
-GRUPOS = {
-    inv_.PRIMEIRO: "Corrija primeiro",
-    inv_.DEPOIS: "Corrija depois",
-    inv_.INFORMACAO: "Só informação",
+TITULO = "Relatório de Reconhecimento"
+SIGILO = "Confidencial. Contém dados sobre a segurança do alvo. Compartilhe só com quem precisa."
+SEVERIDADES = {  # nível: (nome, cor, critério)
+    inv_.CRITICA: ("Crítica", "#7b1c2e", "Falha desta versão já usada em ataques reais, segundo a CISA."),
+    inv_.ALTA: ("Alta", "#c0392b", "Acesso ou dados expostos sem senha, ou falha conhecida grave."),
+    inv_.MEDIA: ("Média", "#b36b00", "Proteção fraca, programa sem suporte ou falha de gravidade média."),
+    inv_.BAIXA: ("Baixa", "#2e7d4f", "Boa prática ausente, com impacto limitado."),
+    inv_.INFORMATIVA: ("Informativa", "#4f6b7d", "Registro para acompanhamento."),
 }
-MAX_ANEXO = 80  # linhas de cada resultado no fim do relatório
-LIMITES = (
-    "Este relatório é só de reconhecimento. Nenhuma falha foi explorada ou confirmada.",
-    '"Possível, só pela versão" não prova que o problema existe. Confirme antes de concluir.',
-    "A prioridade é uma sugestão. Quem conhece o sistema pode mudar a ordem.",
-    "Não achar um problema não quer dizer que ele não exista.",
-    "As horas são de quando cada resultado foi explicado no Reconta.",
+PRAZOS = (  # (prazo, níveis)
+    ("Imediato", (inv_.CRITICA, inv_.ALTA)),
+    ("Curto prazo", (inv_.MEDIA,)),
+    ("Quando possível", (inv_.BAIXA,)),
+    ("Próximo teste", (inv_.INFORMATIVA,)),
 )
-CSS = """
-body{font:16px/1.55 system-ui,sans-serif;color:#15202a;max-width:820px;margin:32px auto;padding:0 20px}
-h1{margin:0}h2{margin:32px 0 8px;border-bottom:2px solid #14506f;padding-bottom:4px}h3{margin:20px 0 6px}
-table{border-collapse:collapse;width:100%;margin:8px 0}
-th,td{border-bottom:1px solid #d3dde4;padding:6px 10px 6px 0;text-align:left;vertical-align:top}
-td,p,h1,h3{overflow-wrap:anywhere}.suave{color:#53636f}
-.achado{background:#e3ecf2;border-radius:8px;padding:10px 14px;margin:10px 0;break-inside:avoid}
-.p0{background:#fbe0e0}.p1{background:#fbedc8}.achado h3{margin:0 0 4px}.achado p{margin:4px 0}
-pre{background:#f2f6f8;border-radius:6px;padding:8px 10px;white-space:pre-wrap;
-  overflow-wrap:anywhere;font-size:13px}
-@media print{body{margin:0;max-width:none}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+MAX_ACOES = 5  # recomendações citadas em cada prazo do resumo
+MAX_ANEXO = 80  # linhas de cada resultado no anexo
+MAX_CELULA = 700  # letras em uma célula de tabela
+AZUL = "#12344d"
+CSS = f"""
+@page{{size:A4;margin:18mm}}
+body{{font:15px/1.55 "Liberation Sans",Arial,sans-serif;color:#1d2730;
+  max-width:860px;margin:0 auto 40px;padding:0 24px}}
+.capa{{background:{AZUL};color:#fff;margin:0 -24px 24px;padding:90px 24px 60px}}
+.capa h1{{font-size:38px;line-height:1.15;margin:0 0 12px;color:#fff}}
+h2,h3{{color:{AZUL}}}h2{{margin:40px 0 12px;font-size:23px}}h3{{margin:24px 0 8px;font-size:17px}}
+table{{border-collapse:collapse;width:100%;margin:8px 0 18px;font-size:14px}}
+th{{background:{AZUL};color:#fff;text-align:left;padding:7px 9px}}
+td{{border:1px solid #c3ccd2;padding:7px 9px;vertical-align:top;overflow-wrap:anywhere}}
+.r{{background:#eef2f5;font-weight:bold;width:130px}}.s{{color:#fff;font-weight:bold;text-align:center}}
+.achado{{break-inside:avoid}}.achado th{{font-size:16px}}.achado th:last-child{{text-align:right}}
+.suave{{color:#5b6872;font-size:13px}}
+.contas{{display:flex;gap:10px;margin:14px 0 22px}}
+.contas div{{flex:1;color:#fff;text-align:center;padding:10px 0;font-size:13px}}
+.contas b{{display:block;font-size:27px;line-height:1.1}}
+pre{{font:12px/1.45 "Liberation Mono",monospace;background:#f4f6f8;border:1px solid #c3ccd2;
+  margin:4px 0;padding:8px;white-space:pre-wrap;overflow-wrap:anywhere}}
+.nova{{break-before:page}}
+@media print{{body{{max-width:none;margin:0;padding:0}}.capa{{margin:0 0 24px}}
+  *{{print-color-adjust:exact;-webkit-print-color-adjust:exact}}}}
 """
 
 
-def _limpo(texto):
+class Severidade(NamedTuple):
+    """Célula com a cor da severidade."""
+
+    nivel: int
+
+
+class Evidencia(NamedTuple):
+    """Célula com o trecho do resultado e a legenda."""
+
+    trecho: str
+    legenda: str
+
+
+class Links(NamedTuple):
+    """Célula com referências: [(código, nome, endereço)]."""
+
+    lista: list
+
+
+def limpo(texto):
     """Sem segredos, cores do terminal ou caracteres invisíveis, que poderiam esconder ou inverter o texto."""
     texto = SEM_CORES.sub("", str(texto))
     texto = "".join(c for c in texto if c in "\n\t" or unicodedata.category(c) not in ("Cc", "Cf"))
     return segredos.esconder(texto)[0]
 
 
-class Html:
-    """Peças do relatório em HTML."""
+def cortar(texto):
+    """Texto limpo que cabe em uma célula."""
+    texto = limpo(texto)
+    return texto[:MAX_CELULA] + "…" if len(texto) > MAX_CELULA else texto
 
-    def __init__(self, titulo):
+
+class Html:
+    """Desenha as peças em HTML."""
+
+    def __init__(self, inv):
         self.partes = [
             "<!DOCTYPE html>",
             '<html lang="pt-BR"><head><meta charset="utf-8">',
             '<meta http-equiv="Content-Security-Policy"'  # o navegador não carrega nem roda nada de fora
             " content=\"default-src 'none'; style-src 'unsafe-inline'\">",
             '<meta name="viewport" content="width=device-width">',
-            f"<title>{self.texto(titulo)}</title><style>{CSS}</style></head><body>",
-            f"<h1>{self.texto(titulo)}</h1>",
+            f"<title>{TITULO}: {self.texto(inv.nome)}</title><style>{CSS}</style></head><body>",
         ]
 
     @staticmethod
     def texto(t):
         """Texto comum, com as quebras de linha."""
-        return html.escape(_limpo(t)).replace("\n", "<br>")
+        return html.escape(cortar(t)).replace("\n", "<br>")
 
-    def titulo(self, t, nivel=2):
+    def capa(self, nome, linhas):
+        """Título e dados do trabalho."""
+        self.partes.append(f'<div class="capa"><h1>{TITULO}</h1>{self.texto(nome)}</div>')
+        self._campos(linhas)
+        self.paragrafo(SIGILO, True)
+
+    def titulo(self, t, nivel=1, nova_pagina=False):
         """Título de uma parte."""
-        self.partes.append(f"<h{nivel}>{self.texto(t)}</h{nivel}>")
+        classe = ' class="nova"' if nova_pagina else ""
+        self.partes.append(f"<h{nivel + 1}{classe}>{self.texto(t)}</h{nivel + 1}>")
 
     def paragrafo(self, t, suave=False):
-        """Um parágrafo. suave deixa o texto mais claro."""
+        """Um parágrafo. suave deixa o texto menor e mais claro."""
         self.partes.append(f"<p{' class=suave' if suave else ''}>{self.texto(t)}</p>")
 
-    def tabela(self, cabecalho, linhas):
-        """Uma tabela. O cabeçalho pode ficar vazio."""
+    def contas(self, quantos):
+        """Um quadro por severidade. quantos é {nível: número}."""
+        quadros = "".join(
+            f'<div style="background:{SEVERIDADES[n][1]}"><b>{q}</b>{SEVERIDADES[n][0]}</div>'
+            for n, q in quantos.items()
+        )
+        self.partes.append(f'<div class="contas">{quadros}</div>')
+
+    def _celula(self, c, classe=""):
+        if isinstance(c, Severidade):
+            nome, cor, _ = SEVERIDADES[c.nivel]
+            return f'<td class="s" style="background:{cor}">{nome}</td>'
+        if isinstance(c, Evidencia):
+            trecho = html.escape(limpo(c.trecho))
+            return f'<td><pre>{trecho}</pre><span class="suave">{self.texto(c.legenda)}</span></td>'
+        if isinstance(c, Links):
+            links = "<br>".join(
+                f'<a href="{url}">{cod}</a>, {self.texto(nome)}' for cod, nome, url in c.lista
+            )
+            return f"<td>{links}</td>"
+        return f"<td{classe}>{self.texto(c)}</td>"
+
+    def tabela(self, cabecalho, linhas, larguras=None):
+        """Tabela com cabeçalho. larguras só é usada no PDF."""
         topo = "".join(f"<th>{self.texto(c)}</th>" for c in cabecalho)
-        corpo = "".join("<tr>" + "".join(f"<td>{self.texto(c)}</td>" for c in x) + "</tr>" for x in linhas)
-        self.partes.append(f"<table>{f'<tr>{topo}</tr>' if topo else ''}{corpo}</table>")
+        corpo = "".join("<tr>" + "".join(map(self._celula, x)) + "</tr>" for x in linhas)
+        self.partes.append(f"<table><thead><tr>{topo}</tr></thead>{corpo}</table>")
+
+    def _campos(self, campos, topo="", classe=""):
+        corpo = "".join(
+            f'<tr><td class="r">{self.texto(nome)}</td>{self._celula(valor)}</tr>' for nome, valor in campos
+        )
+        self.partes.append(f"<table{classe}>{topo}{corpo}</table>")
+
+    def achado(self, titulo, nivel, campos):
+        """Tabela de um achado, com a faixa na cor da severidade."""
+        nome, cor, _ = SEVERIDADES[nivel]
+        cor = f'style="background:{cor}"'
+        topo = f'<tr><th colspan="2" {cor}>{self.texto(titulo)} ({nome})</th></tr>'
+        self._campos(campos, topo, ' class="achado"')
 
     def codigo(self, t):
         """Trecho do terminal."""
-        self.partes.append(f"<pre>{html.escape(_limpo(t))}</pre>")
-
-    def achado(self, a, numero, referencias):
-        """Caixa com a cor da prioridade."""
-        self.partes.append(f'<div class="achado p{a.prioridade}"><h3>{self.texto(a.titulo)}</h3>')
-        self.paragrafo(a.texto)
-        self.paragrafo(f"Por que esta prioridade: {a.motivo}")
-        self.paragrafo(f"Certeza: {a.certeza}. Prova: item {numero}, às {a.item.hora:%H:%M}.")
-        if a.prova:
-            self.codigo("\n".join(a.prova))
-        if referencias:
-            links = ", ".join(
-                f'<a href="{url}">{codigo}</a> ({self.texto(nome)})' for codigo, nome, url in referencias
-            )
-            self.partes.append(f'<p class="suave">Referências: {links}</p>')
-        self.partes.append("</div>")
+        self.partes.append(f"<pre>{html.escape(limpo(t))}</pre>")
 
     def fim(self):
         """O arquivo inteiro."""
-        return "\n".join([*self.partes, "</body></html>", ""])
+        return "\n".join([*self.partes, "</body></html>", ""]).encode()
 
 
 class Markdown:
-    """As mesmas peças em Markdown."""
+    """Desenha as peças em Markdown."""
 
-    def __init__(self, titulo):
-        self.partes = [f"# {self.linha(titulo)}"]
+    def __init__(self, inv):
+        self.partes = []
 
     @staticmethod
     def linha(t):
         """Texto em uma linha só, sem nada que o Markdown entenda como comando."""
-        t = " ".join(_limpo(t).split())
+        t = " ".join(cortar(t).split())
         return re.sub(r"([\\`*_{}\[\]<>|#~])", r"\\\1", t)
 
     def texto(self, t):
         """Texto comum, com as quebras de linha."""
-        return "  \n".join(self.linha(x) for x in str(t).split("\n"))
+        return "  \n".join(self.linha(x) for x in limpo(t).split("\n"))
 
-    def titulo(self, t, nivel=2):
+    def capa(self, nome, linhas):
+        """Título e dados do trabalho."""
+        self.partes.append(f"# {TITULO}")
+        self.paragrafo(nome)
+        self.tabela(["Dado", "Valor"], linhas)
+        self.paragrafo(SIGILO)
+
+    def titulo(self, t, nivel=1, nova_pagina=False):
         """Título de uma parte."""
-        self.partes.append(f"{'#' * nivel} {self.linha(t)}")
+        self.partes.append(f"{'#' * (nivel + 1)} {self.linha(t)}")
 
     def paragrafo(self, t, suave=False):
         """Um parágrafo."""
         self.partes.append(self.texto(t))
 
-    def tabela(self, cabecalho, linhas):
-        """Uma tabela. O Markdown exige um cabeçalho, mesmo vazio."""
-        n = len(linhas[0]) if linhas else len(cabecalho)
-        todas = [list(cabecalho) or [""] * n, ["---"] * n]
-        prontas = [todas[0], *linhas]
-        texto = ["| " + " | ".join(self.linha(c) for c in x) + " |" for x in prontas]
-        self.partes.append("\n".join([texto[0], "| " + " | ".join(todas[1]) + " |", *texto[1:]]))
+    def contas(self, quantos):
+        """Quantos achados há em cada severidade."""
+        self.tabela(["Severidade", "Achados"], [(Severidade(n), q) for n, q in quantos.items()])
+
+    def _celula(self, c):
+        if isinstance(c, Severidade):
+            return SEVERIDADES[c.nivel][0]
+        if isinstance(c, Links):
+            return ", ".join(f"[{cod}]({url}) ({self.linha(nome)})" for cod, nome, url in c.lista)
+        return self.linha(c)
+
+    def tabela(self, cabecalho, linhas, larguras=None):
+        """Tabela com cabeçalho."""
+        prontas = [[self._celula(c) for c in x] for x in (cabecalho, *linhas)]
+        prontas.insert(1, ["---"] * len(cabecalho))
+        self.partes.append("\n".join("| " + " | ".join(x) + " |" for x in prontas))
+
+    def achado(self, titulo, nivel, campos):
+        """Título, severidade e um parágrafo por campo."""
+        self.titulo(f"{titulo} ({SEVERIDADES[nivel][0]})", 2)
+        for nome, valor in campos:
+            if isinstance(valor, Evidencia):
+                self.partes.append(f"**{nome}:** {self.linha(valor.legenda)}")
+                self.codigo(valor.trecho)
+            else:
+                texto = self._celula(valor) if isinstance(valor, Links) else self.texto(valor)
+                self.partes.append(f"**{nome}:** {texto}")
 
     def codigo(self, t):
         """Trecho do terminal. A cerca é maior que qualquer sequência de crases do texto."""
-        t = _limpo(t)
+        t = limpo(t)
         cerca = "`" * max(3, 1 + max((len(x) for x in re.findall(r"`+", t)), default=0))
         self.partes.append(f"{cerca}\n{t}\n{cerca}")
 
-    def achado(self, a, numero, referencias):
-        """Título, motivo e prova."""
-        self.titulo(a.titulo, 4)
-        self.paragrafo(a.texto)
-        self.paragrafo(f"Por que esta prioridade: {a.motivo}")
-        self.paragrafo(f"Certeza: {a.certeza}. Prova: item {numero}, às {a.item.hora:%H:%M}.")
-        if a.prova:
-            self.codigo("\n".join(a.prova))
-        if referencias:
-            links = ", ".join(f"[{codigo}]({url}) ({self.linha(nome)})" for codigo, nome, url in referencias)
-            self.partes.append(f"Referências: {links}")
-
     def fim(self):
         """O arquivo inteiro."""
-        return "\n\n".join(self.partes) + "\n"
+        return ("\n\n".join(self.partes) + "\n").encode()
 
 
-FORMATOS = {".html": Html, ".md": Markdown}
+def _pdf(inv):
+    from relatorio_pdf import Pdf  # só o PDF precisa da parte gráfica
+
+    return Pdf(inv)
+
+
+FORMATOS = {".pdf": _pdf, ".html": Html, ".md": Markdown}
 
 
 def _referencias(codigos):
-    """[(código, nome em português, endereço)]."""
     guia = "https://owasp.org/www-project-web-security-testing-guide/"
-    return [
-        (
-            c,
-            inv_.REFERENCIAS["nomes"][c],
-            f"https://cwe.mitre.org/data/definitions/{c[4:]}.html" if c.startswith("CWE") else guia,
-        )
-        for c in codigos
-    ]
-
-
-def _plural(n, um, varios):
-    return f"{n} {um if n == 1 else varios}"
-
-
-def montar(inv, formato):
-    """Texto do arquivo inteiro. formato é ".html" ou ".md"."""
-    d = FORMATOS[formato]("Relatório de reconhecimento")
-    agora, achados, maquinas = datetime.datetime.now(), inv_.achados(inv), inv_.maquinas(inv)
-    d.paragrafo(f"{inv.nome}. Começou em {inv.inicio:%d/%m/%Y às %H:%M} e foi salvo às {agora:%H:%M}.", True)
-    d.tabela([], [("Alvo", inv.alvo or "não informado"), ("Autorização", inv.autorizacao or "não informada")])
-
-    d.titulo("Resumo")
-    abertas = sum(estado == "open" for portas in maquinas.values() for estado, _ in portas.values())
-    contas = [_plural(sum(a.prioridade == p for a in achados), "ponto", "pontos") for p in GRUPOS]
-    d.paragrafo(
-        f"{_plural(len(inv.itens), 'resultado analisado', 'resultados analisados')},"
-        f" {_plural(len(maquinas), 'máquina', 'máquinas')} com portas vistas e"
-        f" {_plural(abertas, 'porta aberta', 'portas abertas')}."
+    return Links(
+        [
+            (
+                c,
+                inv_.REFERENCIAS["nomes"][c],
+                f"https://cwe.mitre.org/data/definitions/{c[4:]}.html" if c.startswith("CWE") else guia,
+            )
+            for c in codigos
+        ]
     )
-    d.tabela(["Prioridade", "Quantidade"], list(zip(GRUPOS.values(), contas, strict=True)))
 
-    d.titulo("O que merece atenção")
-    if not achados:
-        d.paragrafo("Nada chamou a atenção nos resultados analisados.")
-    for prioridade, nome in GRUPOS.items():
-        grupo = [a for a in achados if a.prioridade == prioridade]
-        for maquina in dict.fromkeys(a.maquina for a in grupo):
-            d.titulo(f"{nome}: {maquina}", 3)
-            for a in grupo:
-                if a.maquina == maquina:
-                    d.achado(a, inv.itens.index(a.item) + 1, _referencias(a.codigos))
 
+def _juntar(lista):
+    """a, b e c."""
+    return " e ".join(filter(None, [", ".join(lista[:-1]), lista[-1]])) if lista else ""
+
+
+def _periodo(inv):
+    horas = [inv.inicio, *(x.hora for x in inv.itens)]
+    comeco, fim = min(horas), max(horas)
+    if comeco.date() == fim.date():
+        return f"{comeco:%d/%m/%Y}, das {comeco:%H:%M} às {fim:%H:%M}"
+    return f"{comeco:%d/%m/%Y %H:%M} a {fim:%d/%m/%Y %H:%M}"
+
+
+def _ativo(a):
+    return f"{a.maquina}, porta {a.porta}" if a.porta else a.maquina
+
+
+def _alvos(inv):
+    """{alvo: ferramentas usadas nele, sem repetir}."""
+    alvos = {}
+    for item in inv.itens:
+        if item.r is None:
+            alvos.setdefault(item.dominio, {})["fontes públicas, sem contato com o site"] = True
+            continue
+        vistos = {m for m, _ in inv_.por_maquina(item.r)} | set(inv_.maquinas_do_resultado(item.r))
+        if len(vistos) > 1:  # um resultado de rede: o alvo do comando é a rede, não uma máquina
+            vistos.discard(inv_.SEM_ALVO)
+        for alvo in vistos:
+            alvos.setdefault(alvo, {})[item.r["ferramenta"]] = True
+    return alvos
+
+
+def _executivo(d, inv, achados):
+    d.titulo("1. Resumo executivo", nova_pagina=True)
+    alvo = inv.alvo or _juntar(list(_alvos(inv))[:4])
+    d.paragrafo(
+        f"Este relatório apresenta o reconhecimento de {alvo}. O objetivo foi identificar serviços expostos e"
+        " pontos fracos visíveis, sem explorar nenhuma falha."
+    )
+    graves = [a for a in achados if a.nivel <= inv_.ALTA]
+    n = len(achados)
+    texto = f"{'Foi encontrado 1 ponto' if n == 1 else f'Foram encontrados {n} pontos'}." if n else ""
+    if graves:
+        nomes = _juntar([f"{a.titulo} ({a.maquina})" for a in graves[:4]])
+        verbo = "Um pede" if len(graves) == 1 else f"{len(graves)} pedem"
+        texto += f" {verbo} ação imediata, por ter severidade crítica ou alta: {nomes}"
+        texto += f", entre outros {len(graves) - 4}." if len(graves) > 4 else "."
+    elif n:
+        texto += " Nenhum tem severidade crítica ou alta."
+    d.paragrafo(
+        texto or "Nada chamou a atenção nos resultados analisados. Isso não prova que o alvo é seguro."
+    )
+    if achados:
+        _numeros_e_acoes(d, achados)
+    if bons := inv_.positivos(inv):
+        d.titulo("Pontos positivos", 2)
+        d.paragrafo("\n".join(bons))
+
+
+def _numeros_e_acoes(d, achados):
+    d.contas({nivel: sum(a.nivel == nivel for a in achados) for nivel in SEVERIDADES})
+    acoes = []
+    for prazo, niveis in PRAZOS:
+        lista = list(dict.fromkeys(a.recomendacao.split("\n")[0] for a in achados if a.nivel in niveis))
+        if lista:
+            sobra = len(lista) - MAX_ACOES
+            mais = [f"E mais {sobra}, nos achados detalhados."] if sobra > 0 else []
+            acoes.append((prazo, "\n".join(lista[:MAX_ACOES] + mais)))
+    d.titulo("Recomendações principais", 2)
+    d.tabela(["Prazo sugerido", "Ação"], acoes, (22, 78))
+
+
+def _escopo(d, inv, mapa):
+    d.titulo("2. Escopo e método")
+    d.tabela(
+        ["Alvo", "Como foi analisado"],
+        [(alvo, ", ".join(f)) for alvo, f in _alvos(inv).items()],
+        (35, 65),
+    )
+    d.paragrafo("Fora do escopo: exploração de falhas, teste de senhas e negação de serviço.")
+    limites = [
+        "As versões vêm da resposta dos serviços e podem ter sido alteradas pelo administrador.",
+        "Não achar um problema não quer dizer que ele não exista.",
+    ]
+    if any("nmap -p-" in falta for *_, falta in mapa):
+        limites.insert(0, "Nem todas as portas foram testadas.")
+    d.paragrafo("Limitações: " + " ".join(limites))
+
+
+def _resumo_dos_achados(d, achados):
+    d.titulo("3. Resumo dos achados", nova_pagina=True)
+    if achados:
+        linhas = [
+            (f"REC-{i:02}", a.titulo, _ativo(a), Severidade(a.nivel), a.recomendacao.split("\n")[0])
+            for i, a in enumerate(achados, 1)
+        ]
+        d.tabela(["ID", "Achado", "Ativo", "Severidade", "Recomendação"], linhas, (11, 25, 21, 15, 28))
+    else:
+        d.paragrafo("Nenhum achado.")
+    d.titulo("Critério de severidade", 2)
+    criterios = [(Severidade(n), criterio) for n, (_, _, criterio) in SEVERIDADES.items()]
+    d.tabela(["Nível", "Significado"], criterios, (18, 82))
+    d.paragrafo(
+        "A severidade é uma sugestão do Reconta, feita só com dados de reconhecimento. Não é uma nota CVSS."
+        " Quem conhece o sistema deve revisar.",
+        True,
+    )
+
+
+def _detalhes(d, inv, achados):
+    d.titulo("4. Achados detalhados", nova_pagina=True)
+    for i, a in enumerate(achados, 1):
+        numero = inv.itens.index(a.item) + 1
+        campos = [
+            ("Ativo", _ativo(a)),
+            ("Descrição", a.descricao),
+            ("Risco", a.risco),
+            ("Situação", a.certeza),
+        ]
+        if a.prova:
+            legenda = f"Resultado {numero}, às {a.item.hora:%H:%M}: {a.item.comando}"
+            campos.append(("Evidência", Evidencia("\n".join(a.prova), legenda)))
+        campos.append(("Recomendação", a.recomendacao))
+        if a.codigos:
+            campos.append(("Referências", _referencias(a.codigos)))
+        d.achado(f"REC-{i:02}: {a.titulo}", a.nivel, campos)
+
+
+def _anexos(d, inv, mapa):
+    maquinas, rede = inv_.maquinas(inv), inv_.rede(inv)
+    letras = iter("ABCDEFG")
+
+    def anexo(nome, primeiro=False):
+        d.titulo(f"Anexo {next(letras)}. {nome}", nova_pagina=primeiro)
+
+    anexo("Linha do tempo", True)
+    d.tabela(
+        ["Nº", "Quando", "Comando ou fonte", "Nota"],
+        [(i, f"{x.hora:%d/%m %H:%M}", x.comando, x.nota) for i, x in enumerate(inv.itens, 1)],
+        (7, 17, 46, 30),
+    )
+    if rede:
+        anexo("Máquinas encontradas")
+        linhas = [
+            (
+                ip,
+                x["nome"] or "não informado",
+                x["fabricante"] or "não informado",
+                ", ".join(p for p, (e, _) in maquinas.get(ip, {}).items() if e == "open") or "nenhuma vista",
+            )
+            for ip, x in rede.items()
+        ]
+        d.tabela(["Endereço", "Nome", "Fabricante da placa", "Portas abertas"], linhas, (22, 22, 28, 28))
     if maquinas:
-        d.titulo("Portas de cada máquina")
+        anexo("Portas e serviços")
     for maquina, portas in maquinas.items():
-        d.titulo(maquina, 3)
+        d.titulo(maquina, 2)
         d.tabela(
             ["Porta", "Situação", "Programa ou serviço"],
             [(p, comparar.ESTADOS.get(e, e), prog or "não identificado") for p, (e, prog) in portas.items()],
+            (18, 24, 58),
         )
-
-    if mapa := inv_.mapa(inv):
-        d.titulo("Mapa do que foi testado")
+    anexo("O que foi testado e o que falta")
+    if mapa:
         d.tabela(
-            ["Máquina", "Portas abertas", "Com versão", "O que falta ver"],
-            [(m, abertas, n, falta or "nada desta lista") for m, abertas, n, falta in mapa],
+            ["Máquina", "Falta ver"], [(m, falta or "nada desta lista") for m, _, _, falta in mapa], (30, 70)
         )
-
-    d.titulo("Etapas do reconhecimento")
     d.tabela(
         ["Etapa", "Situação", "Próximo comando"],
+        [(e["nome"], s, comando if s == "falta" else "") for e, s, comando in inv_.etapas(inv)],
+        (32, 20, 48),
+    )
+    anexo("Resultados completos", True)
+    for i, item in enumerate(inv.itens, 1):
+        d.titulo(f"Resultado {i}: {item.titulo}", 2)
+        if item.extras:
+            d.paragrafo("\n".join(item.extras))
+        texto = item.texto.split("\n")
+        d.codigo("\n".join(texto[:MAX_ANEXO]))
+        if len(texto) > MAX_ANEXO:
+            d.paragrafo(f"Mostrei {MAX_ANEXO} de {len(texto)} linhas.", True)
+    d.paragrafo(f"Feito com o Reconta {VERSAO}, a partir de resultados selecionados pela pessoa.", True)
+
+
+def montar(inv, formato):
+    """Conteúdo do arquivo, em bytes. formato é ".pdf", ".html" ou ".md"."""
+    d, achados, mapa = FORMATOS[formato](inv), inv_.achados(inv), inv_.mapa(inv)
+    d.capa(
+        inv.nome,
         [
-            (e["nome"], situacao, comando if situacao == "falta" else "")
-            for e, situacao, comando in inv_.etapas(inv)
+            ("Alvo", inv.alvo or _juntar(list(_alvos(inv))[:4]) or "não informado"),
+            ("Período", _periodo(inv)),
+            ("Autorização", inv.autorizacao or "não informada"),
+            ("Responsável", inv.responsavel or "não informado"),
+            ("Versão", f"{inv.versao}, de {datetime.date.today():%d/%m/%Y}"),
         ],
     )
-
-    d.titulo("Linha do tempo")
-    d.tabela(
-        ["Item", "Hora", "O que foi feito", "Nota"],
-        [(i, f"{x.hora:%d/%m %H:%M}", x.comando, x.nota) for i, x in enumerate(inv.itens, 1)],
-    )
-
-    d.titulo("Limites")
-    for limite in LIMITES:
-        d.paragrafo(limite)
-
-    d.titulo("Resultados completos")
-    for i, item in enumerate(inv.itens, 1):
-        d.titulo(f"Item {i}: {item.titulo}", 3)
-        for extra in item.extras:
-            d.paragrafo(extra)
-        linhas = item.texto.split("\n")
-        d.codigo("\n".join(linhas[:MAX_ANEXO]))
-        if len(linhas) > MAX_ANEXO:
-            d.paragrafo(f"Mostrei {MAX_ANEXO} de {len(linhas)} linhas.", True)
-    d.paragrafo(f"Feito com o Reconta {VERSAO}, a partir de resultados selecionados pela pessoa.", True)
+    _executivo(d, inv, achados)
+    _escopo(d, inv, mapa)
+    _resumo_dos_achados(d, achados)
+    if achados:
+        _detalhes(d, inv, achados)
+    _anexos(d, inv, mapa)
     return d.fim()
 
 
@@ -268,8 +487,8 @@ def salvar(inv, caminho, formato):
     """Grava o arquivo, que só o usuário pode ler, e devolve o caminho. Lança OSError."""
     if not caminho.lower().endswith(formato):
         caminho += formato
-    texto = montar(inv, formato)
-    with open(caminho, "w", encoding="utf-8", opener=lambda c, m: os.open(c, m, 0o600)) as f:
-        f.write(texto)
-    inv.salvo = True
+    conteudo = montar(inv, formato)
+    with open(caminho, "wb", opener=lambda c, m: os.open(c, m, 0o600)) as f:
+        f.write(conteudo)
+    inv.salvo, inv.versao = True, inv.versao + 1
     return caminho

@@ -1,4 +1,4 @@
 {
-  "versao": "0.15",
-  "novidades": "Relatório de reconhecimento: junta o que você explicou, com prioridade, provas e o que falta testar."
+  "versao": "0.15.1",
+  "novidades": "Relatório com modelo profissional, que já sai em PDF: capa, resumo executivo, achados e anexos."
 }

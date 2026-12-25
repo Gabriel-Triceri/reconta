@@ -1,4 +1,4 @@
-# Reconta, versão 0.15
+# Reconta, versão 0.15.1
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
 
@@ -67,10 +67,11 @@ O que ele mostra:
 - **Mudou:** compara dois resultados do nmap do mesmo alvo, enquanto o programa está aberto
 - **De quem é este IP:** empresa que cuida da rede, portas já vistas na internet e aviso de CDN, sem tocar no alvo. Só para IP público, e só quando você clica
 - **Investigar um domínio:** junta registro, nomes, IPs e proteção do e-mail em uma ficha, só com fontes públicas e sem tocar no site. Aparece quando há um domínio no texto. Também dá para escrever só o domínio
-- **Relatório de reconhecimento:** clique em **Começar investigação** e dê um nome. Cada resultado que você explicar entra sozinho, e você pode tirar itens e escrever notas. No fim, salve em `.html` ou `.md`. O relatório traz:
-  - o que corrigir primeiro, com o motivo, a prova e o quanto aquilo é certo
-  - falhas conhecidas que você consultou e códigos CWE e WSTG, quando há um que sirva
-  - portas de cada máquina, mapa do que foi testado e o que ainda falta
+- **Relatório de reconhecimento:** clique em **Começar investigação** e dê um nome. Cada resultado que você explicar entra sozinho, e você pode tirar itens e escrever notas. No fim, salve em `.pdf`, `.html` ou `.md`. O relatório segue a ordem dos relatórios profissionais:
+  - capa, resumo executivo, escopo e limitações
+  - tabela de achados com severidade sugerida, que não é uma nota CVSS
+  - cada achado com risco, evidência, recomendação e códigos CWE e WSTG, quando há um que sirva
+  - anexos com linha do tempo, máquinas da rede, portas, o que falta testar e os resultados completos
 - **Seleção incompleta:** diz qual linha faltou selecionar
 - **Copiar resumo:** alvo, portas, versões, falhas e correções, para colar no relatório da aula
 - **Curiosidade:** pesquisa sozinho se a versão ainda recebe correções e quem registrou o domínio
@@ -143,7 +144,7 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 | `segredos.py`, `atualizacao.py` | Esconde senhas e confere se há versão nova |
 | `terminal.py` | Explica o que não é da ferramenta: `\|`, `&&`, `>`, `grep` |
 | `comparar.py`, `relatorio.py` | O que mudou entre dois resultados e o resumo para copiar |
-| `investigacao.py`, `relatorio_arquivo.py` | Itens, prioridades e provas de uma investigação, e o arquivo do relatório |
+| `investigacao.py`, `relatorio_arquivo.py`, `relatorio_pdf.py` | Itens, severidades e provas de uma investigação, o conteúdo do relatório e o desenho do PDF |
 | `correcao.py`, `ritmo.py`, `sugestoes.py`, `trilha.py`, `duvidas.py` | Comando corrigido, aviso de comando pesado, próximo comando, trilha e dúvidas |
 | `rede.py`, `falhas.py`, `ip_publico.py`, `dominio.py`, `curiosidades.py`, `ia.py` | Consultas à internet: base comum, NVD e EPSS, dono do IP, ficha do domínio, curiosidades e IA |
 | `servicos.py`, `enderecos.py` | Serviço de cada porta e IPs que aparecem no texto |

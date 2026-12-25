@@ -44,6 +44,15 @@ def com(*textos, **dados):
     return inv
 
 
+TEXTOS = (".html", ".md")
+try:
+    import relatorio_pdf  # noqa: F401
+except (ImportError, ValueError):
+    TEM_PDF = False
+else:
+    TEM_PDF = True
+
+
 class Itens(unittest.TestCase):
     """O que entra na investigação."""
 
@@ -90,32 +99,44 @@ class Conclusoes(unittest.TestCase):
     def test_alerta_sem_senha_vem_primeiro_e_tem_prova(self):
         inv = com("nmap -sC 192.168.56.101\n" + REAL)
         ftp = self.achar(inv, "FTP aberto sem senha")
-        self.assertEqual((ftp.prioridade, ftp.certeza, ftp.codigos), (i.PRIMEIRO, i.VISTO, ["CWE-306"]))
+        self.assertEqual((ftp.nivel, ftp.porta, ftp.codigos), (i.ALTA, "21/tcp", ["CWE-306"]))
         self.assertIn("Anonymous FTP login allowed", ftp.prova[0])
         self.assertEqual(self.achar(inv, "Pasta .git").codigos, ["CWE-527"])
-        self.assertEqual(self.achar(inv, "SMB 1").prioridade, i.DEPOIS)
-        prioridades = [a.prioridade for a in i.achados(inv)]
-        self.assertEqual(prioridades, sorted(prioridades))
+        self.assertEqual(self.achar(inv, "SMB 1").nivel, i.MEDIA)
+        self.assertTrue(ftp.recomendacao.startswith("Desligue o acesso anônimo"))
+        self.assertNotIn("Como corrigir", ftp.descricao + ftp.risco)
+        niveis = [a.nivel for a in i.achados(inv)]
+        self.assertEqual(niveis, sorted(niveis))
 
     def test_versao_nao_consultada_aparece_como_pendente(self):
         a = self.achar(com(META), "vsftpd 2.3.4")
-        self.assertEqual((a.prioridade, a.certeza), (i.INFORMACAO, i.POSSIVEL))
+        self.assertEqual((a.nivel, a.certeza), (i.INFORMATIVA, i.POSSIVEL))
         self.assertIn("não consultadas", a.titulo)
 
     def test_falha_usada_em_ataques_vem_primeiro(self):
         falhas._memoria["vsftpd_project:vsftpd", "2.3.4"] = [FALHA]
         a = self.achar(com(META), "vsftpd 2.3.4")
-        self.assertEqual((a.prioridade, a.certeza, a.maquina), (i.PRIMEIRO, i.POSSIVEL, "192.168.56.101"))
-        self.assertIn("CVE-2021-0001", a.texto)
-        self.assertIn("2.3.5", a.texto)
+        self.assertEqual((a.nivel, a.certeza, a.maquina), (i.CRITICA, i.POSSIVEL, "192.168.56.101"))
+        self.assertIn("CVE-2021-0001", a.descricao)
+        self.assertIn("2.3.5", a.recomendacao)
         falhas._memoria["vsftpd_project:vsftpd", "2.3.4"] = [
             {**FALHA, "ataques": False, "gravidade": "baixa"}
         ]
-        self.assertEqual(self.achar(com(META), "vsftpd 2.3.4").prioridade, i.INFORMACAO)
+        self.assertEqual(self.achar(com(META), "vsftpd 2.3.4").nivel, i.BAIXA)
 
     def test_nenhuma_falha_nao_vira_achado(self):
         falhas._memoria["vsftpd_project:vsftpd", "2.3.4"] = []
-        self.assertFalse([a for a in i.achados(com(META)) if "vsftpd" in a.titulo])
+        inv = com(META)
+        self.assertFalse([a for a in i.achados(inv) if "vsftpd" in a.titulo])
+        self.assertEqual(i.positivos(inv), ["O NVD não lista falhas para vsftpd 2.3.4."])
+
+    def test_maquinas_da_rede(self):
+        arp = "192.168.56.1\t0a:00:27:00:00:00\t(Unknown: locally administered)\n192.168.56.7\t08:00:27:aa:bb:cc\tPCS Systemtechnik GmbH"
+        inv = com(META, "sudo arp-scan -l\nInterface: eth0, type: EN10MB\n" + arp)
+        rede = i.rede(inv)
+        self.assertEqual(list(rede), ["192.168.56.101", "192.168.56.1", "192.168.56.7"])
+        self.assertIn("VirtualBox", rede["192.168.56.101"]["fabricante"])
+        self.assertIn("PCS", rede["192.168.56.7"]["fabricante"])
 
     def test_uma_parte_por_maquina(self):
         self.assertEqual(list(i.maquinas(com(META, SEGUNDA))), ["192.168.56.101", "192.168.56.102"])
@@ -147,8 +168,10 @@ class Conclusoes(unittest.TestCase):
     def test_ficha_traz_o_dmarc(self):
         inv = com()
         inv.acrescentar_ficha("example.com", FICHA)
-        a = self.achar(inv, "DMARC: falta")
-        self.assertEqual((a.maquina, a.prova), ("example.com", ["DMARC no DNS: nenhum registro"]))
+        a = self.achar(inv, "Domínio sem DMARC")
+        self.assertEqual(
+            (a.maquina, a.nivel, a.prova), ("example.com", i.BAIXA, ["DMARC no DNS: nenhum registro"])
+        )
 
     def test_toda_regra_de_referencia_tem_nome(self):
         for regra in i.REFERENCIAS["regras"]:
@@ -176,16 +199,18 @@ class Arquivo(unittest.TestCase):
     def test_tem_todas_as_partes(self):
         inv = com("nmap -sV 192.168.56.101\n" + REAL, alvo="192.168.56.101", autorizacao="Professor")
         inv.anotar(inv.itens[0], "Falar na aula")
-        for formato in arq.FORMATOS:
-            texto = arq.montar(inv, formato)
+        for formato in TEXTOS:
+            texto = arq.montar(inv, formato).decode()
             for parte in (
-                "Resumo",
-                "Corrija primeiro: 192.168.56.101",
-                "Portas de cada máquina",
-                "Mapa do que foi testado",
-                "Etapas do reconhecimento",
-                "Linha do tempo",
-                "Limites",
+                "1. Resumo executivo",
+                "2. Escopo e método",
+                "3. Resumo dos achados",
+                "4. Achados detalhados",
+                "REC-01: FTP aberto sem senha",
+                "Critério de severidade",
+                "Não é uma nota CVSS",
+                "Anexo A",
+                "Portas e serviços",
                 "Resultados completos",
                 "Professor",
                 "Falar na aula",
@@ -199,28 +224,29 @@ class Arquivo(unittest.TestCase):
         inv = com(scan + "\n```\n# Falso", nome=mau, alvo=mau, autorizacao=mau)
         inv.itens[0].extras.append(mau)
         inv.anotar(inv.itens[0], mau)
-        pagina = arq.montar(inv, ".html")
+        pagina = arq.montar(inv, ".html").decode()
         leitor = Etiquetas()
         leitor.feed(pagina)
         self.assertFalse({"script", "img", "iframe", "svg"} & set(leitor.nomes))
         self.assertTrue(all(e.startswith("https://") for e in leitor.enderecos))
         self.assertNotIn("\u202e", pagina)
-        texto = arq.montar(inv, ".md")
+        texto = arq.montar(inv, ".md").decode()
         fora = re.sub(r"^(`{3,})\n.*?\n\1$", "", texto, flags=re.S | re.M)  # sem os trechos do terminal
-        self.assertNotRegex(fora, r"(?<!\\)<|(?<!\\)\[a|^# (?!Relatório)")
+        self.assertNotRegex(fora, r"(?<!\\)<|(?<!\\)\[a|\n# (?!Relatório)")
         self.assertNotIn("Falso", fora)
 
     def test_cores_do_terminal_somem(self):
         inv = com(META)
         inv.itens[0].texto += "\n[\x1b[32m200\x1b[0m]"
-        for formato in arq.FORMATOS:
-            self.assertIn("[200]", arq.montar(inv, formato))
+        for formato in TEXTOS:
+            self.assertIn("200]", arq.montar(inv, formato).decode())
+            self.assertNotIn("[32m", arq.montar(inv, formato).decode())
 
     def test_segredos_ficam_de_fora(self):
         inv = com(META, nome="password: hunter2secreta", autorizacao="senha=abcd1234")
         inv.anotar(inv.itens[0], "token=zzzz9999yyyy")
-        for formato in arq.FORMATOS:
-            texto = arq.montar(inv, formato)
+        for formato in TEXTOS:
+            texto = arq.montar(inv, formato).decode()
             for segredo in ("hunter2secreta", "abcd1234", "zzzz9999yyyy"):
                 self.assertNotIn(segredo, texto)
 
@@ -237,6 +263,23 @@ class Arquivo(unittest.TestCase):
                 arq.salvar(inv, os.path.join(pasta, "nao", "existe"), ".md")
             self.assertFalse(inv.salvo)
 
+    @unittest.skipUnless(TEM_PDF, "sem as bibliotecas gráficas")
+    def test_pdf(self):
+        gigante = META + "\n" + "\n".join(f"{p}/tcp open http {'x' * 300}" for p in range(1000, 1060))
+        for textos in ((META, SEGUNDA), (gigante,), ()):
+            inv = com(*textos, nome="Aula <b>5</b> & \u202e" + "n" * 200)
+            if inv.itens:
+                inv.anotar(inv.itens[0], "nota " * 100)
+            conteudo = arq.montar(inv, ".pdf")
+            self.assertTrue(conteudo.startswith(b"%PDF-"))
+            self.assertNotIn(b"/JavaScript", conteudo)
+
+    def test_versao_sobe_a_cada_arquivo(self):
+        inv = com(META)
+        with tempfile.TemporaryDirectory() as pasta:
+            arq.salvar(inv, pasta + "/a", ".md")
+        self.assertEqual(inv.versao, 2)
+
     def test_todo_resultado_dos_testes_vira_relatorio(self):
         for texto in (
             "Domain Name: EXAMPLE.COM\nCreation Date: 2016-03-08",
@@ -244,7 +287,7 @@ class Arquivo(unittest.TestCase):
         ):
             inv = com(texto)
             self.assertEqual(len(inv.itens), 1, texto)
-            for formato in arq.FORMATOS:
+            for formato in TEXTOS:
                 arq.montar(inv, formato)
 
 

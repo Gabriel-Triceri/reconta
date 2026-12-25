@@ -17,8 +17,10 @@ from nmap import achar_versoes
 
 REFERENCIAS = carregar("referencias.json")
 SEM_ALVO = "Alvo não informado"
-PRIMEIRO, DEPOIS, INFORMACAO = range(3)
-VISTO, POSSIVEL = "Visto no resultado", "Possível, só pela versão"
+CRITICA, ALTA, MEDIA, BAIXA, INFORMATIVA = range(5)
+VISTO = "Observado no resultado. Não foi explorado."
+POSSIVEL = "Possível, deduzido só pela versão. Não foi confirmado."
+LEVES = re.compile(r"^(Proteção dos cookies|DMARC|SPF: falta)")
 SEM_SENHA = re.compile(
     r"sem senha|sem pedir senha|sem login|sem controle|exposta|usuário anonymous|\(VNC\)|Heartbleed", re.I
 )
@@ -56,17 +58,19 @@ class Item:
 
 @dataclasses.dataclass
 class Achado:
-    """Um ponto do relatório, com o motivo da prioridade e a prova."""
+    """Um ponto do relatório. nivel é a severidade sugerida; prova são linhas do resultado."""
 
-    prioridade: int
+    nivel: int
     titulo: str
-    texto: str
-    motivo: str
+    descricao: str
+    risco: str
+    recomendacao: str
     certeza: str
     maquina: str
     item: Item
     prova: list
-    codigos: list  # CWE e WSTG
+    porta: str = ""
+    codigos: list = dataclasses.field(default_factory=list)  # CWE e WSTG
 
 
 def maquina_do_alvo(alvo):
@@ -77,9 +81,10 @@ def maquina_do_alvo(alvo):
 class Investigacao:
     """Nome, alvo, autorização e os itens, na ordem em que entraram."""
 
-    def __init__(self, nome, alvo="", autorizacao=""):
+    def __init__(self, nome, alvo="", autorizacao="", responsavel=""):
         self.nome = nome.strip() or f"Investigação de {datetime.date.today():%d/%m/%Y}"
         self.alvo, self.autorizacao = alvo.strip(), autorizacao.strip()
+        self.responsavel, self.versao = responsavel.strip(), 1  # a versão sobe a cada arquivo salvo
         self.inicio = datetime.datetime.now()
         self.itens = []
         self.salvo = True  # ainda não há nada a perder
@@ -151,7 +156,7 @@ def _endereco(titulo):
     return ip.split(")")[0] or nome.split(" ")[0]
 
 
-def _por_maquina(r):
+def por_maquina(r):
     """Gera (máquina, bloco) para cada bloco do resultado."""
     maquina = maquina_do_alvo(r["dominio"] or r["alvo"])
     for b in r["blocos"]:
@@ -165,7 +170,7 @@ def _por_maquina(r):
 def maquinas_do_resultado(r):
     """{máquina: {porta: (estado, programa)}} de um resultado."""
     maquinas = {}
-    for maquina, b in _por_maquina(r):
+    for maquina, b in por_maquina(r):
         if b["tipo"] == "porta" and "/" in b["titulo"]:
             porta = b["titulo"].split()[0]
             maquinas.setdefault(maquina, {})[porta] = (b["estado"], b.get("servico") or "")
@@ -192,35 +197,48 @@ def _linhas(texto, *trechos):
     return [x[:MAX_LINHA] + ("…" if len(x) > MAX_LINHA else "") for x in achadas[:MAX_PROVA]]
 
 
+def _separar(texto):
+    """(descrição, risco, recomendação) de uma explicação pronta."""
+    partes = {"": [], "Atenção: ": [], "Como corrigir: ": []}
+    for linha in texto.split("\n"):
+        if linha and not linha.startswith("Resposta: "):
+            comeco = next((c for c in partes if c and linha.startswith(c)), "")
+            resto = linha.removeprefix(comeco)
+            partes[comeco].append(resto[:1].upper() + resto[1:])
+    return tuple("\n".join(x) for x in partes.values())
+
+
 def _dos_alertas(item):
     """Alertas dos scripts do nmap e qualquer outra explicação do alvo que traga como corrigir."""
-    for maquina, b in _por_maquina(item.r):
+    for maquina, b in por_maquina(item.r):
         if b["tipo"] != "alerta" and "Como corrigir:" not in b["texto"]:
             continue
         corpo = b["texto"].split("\n")
         resposta = next((x.removeprefix("Resposta: ") for x in corpo if x.startswith("Resposta: ")), "")
-        grave = SEM_SENHA.search(b["titulo"] + " " + corpo[0])
+        titulo = re.sub(r" \(porta \d+\)$", "", b["titulo"])
         if b["tipo"] == "script":
-            prioridade, motivo = INFORMACAO, "Vale conferir: pode ser normal neste servidor."
-        elif grave:
-            prioridade, motivo = PRIMEIRO, "Dá acesso ou mostra dados sem controle."
+            nivel, risco = INFORMATIVA, "Pode ser normal neste servidor. Vale conferir."
+        elif SEM_SENHA.search(titulo + " " + corpo[0]):
+            nivel, risco = ALTA, "Dá acesso ou mostra dados sem controle."
+        elif LEVES.search(titulo):
+            nivel, risco = BAIXA, "Enfraquece uma proteção, com impacto limitado."
         else:
-            prioridade, motivo = DEPOIS, "Enfraquece a proteção do serviço."
+            nivel, risco = MEDIA, "Enfraquece a proteção do serviço."
         citados = resposta.rstrip("…") if resposta else corpo[0].split(":")[0]
-        prova = _linhas(item.texto, *re.split(r"[;,] ", citados))
-        if resposta and not prova:
-            prova = [resposta]
-        texto = "\n".join(x for x in corpo if x and not x.startswith("Resposta: "))
+        prova = _linhas(item.texto, *re.split(r"[;,] ", citados)) or ([resposta] if resposta else [])
+        descricao, atencao, recomendacao = _separar(b["texto"])
         yield Achado(
-            prioridade,
-            b["titulo"],
-            texto,
-            motivo,
+            nivel,
+            titulo,
+            descricao,
+            atencao or risco,
+            recomendacao or "Confirme se este serviço precisa ficar assim.",
             VISTO,
             maquina,
             item,
             prova,
-            _codigos(b["titulo"], resposta),
+            b.get("porta") or "",
+            _codigos(titulo, resposta),
         )
 
 
@@ -236,68 +254,71 @@ def _codigos(titulo, resposta=""):
 
 
 def _versoes(item):
-    """Gera (máquina, versão) para cada programa do resultado."""
+    """Gera (máquina, porta, versão) para cada programa do resultado."""
     achadas = [
-        (maquina, v)
-        for maquina, b in _por_maquina(item.r)
+        (maquina, b["titulo"].split()[0], v)
+        for maquina, b in por_maquina(item.r)
         if b["tipo"] == "porta"
         for v in achar_versoes(b.get("servico") or "")
     ]
-    com_dono = {(v["nome"], v["versao"]) for _, v in achadas}
+    com_dono = {(v["nome"], v["versao"]) for _, _, v in achadas}
     sozinha = maquina_do_alvo(item.r["dominio"] or item.r["alvo"])
-    return achadas + [(sozinha, v) for v in item.r["versoes"] if (v["nome"], v["versao"]) not in com_dono]
+    return achadas + [(sozinha, "", v) for v in item.r["versoes"] if (v["nome"], v["versao"]) not in com_dono]
 
 
 def _das_versoes(item):
-    for maquina, v in _versoes(item):
+    for maquina, porta, v in _versoes(item):
         nome = f"{v['nome']} {v['versao']}"
         prova = _linhas(item.texto, v["versao"])
         ressalva = (
-            "\nA distribuição do sistema pode já ter corrigido sem mudar a versão." if v["distro"] else ""
+            " A distribuição do sistema pode já ter corrigido sem mudar a versão." if v["distro"] else ""
         )
-
-        def achado(prioridade, titulo, texto, motivo, maquina=maquina, prova=prova):
-            return Achado(prioridade, titulo, texto, motivo, POSSIVEL, maquina, item, prova, _codigos(titulo))
-
-        fim = curiosidades.suporte_ja_consultado(v)
-        if fim and "não recebe mais correções" in fim:
-            yield achado(
-                DEPOIS,
-                f"{nome} sem suporte",
-                f"{fim}\nComo corrigir: atualize para uma versão que ainda recebe correções.",
-                "Falhas novas não serão corrigidas nesta versão.",
+        onde = (POSSIVEL, maquina, item, prova, porta)
+        if (fim := curiosidades.suporte_ja_consultado(v)) and "não recebe mais correções" in fim:
+            titulo = f"{nome} sem suporte"
+            yield Achado(
+                MEDIA,
+                titulo,
+                fim,
+                "Falhas novas não serão corrigidas nesta versão." + ressalva,
+                "Atualize para uma versão que ainda recebe correções.",
+                *onde,
+                _codigos(titulo),
             )
         lista = falhas.ja_consultadas(v["cpe"], v["versao"])
         if lista is None:
-            yield achado(
-                INFORMACAO,
+            yield Achado(
+                INFORMATIVA,
                 f"{nome}: falhas não consultadas",
-                "Ninguém consultou as falhas conhecidas desta versão durante a investigação.",
+                "As falhas conhecidas desta versão não foram consultadas durante a investigação.",
                 "Falta conferir. Não quer dizer que seja seguro.",
+                f"Consulte as falhas conhecidas do {nome}.",
+                *onde,
             )
         elif lista:
-            yield _das_falhas(nome, lista, ressalva, achado)
+            yield _das_falhas(nome, lista, ressalva, onde)
 
 
-def _das_falhas(nome, lista, ressalva, achado):
+def _das_falhas(nome, lista, ressalva, onde):
     """Um só achado com as falhas mais urgentes de um programa."""
-    reais = [f for f in lista if f["ataques"]]
-    graves = [f for f in lista if f["gravidade"] in ("crítica", "alta")]
+    gravidades = {f["gravidade"] for f in lista}
+    if any(f["ataques"] for f in lista):
+        nivel, risco = CRITICA, "Há falha desta versão usada em ataques reais."
+    elif gravidades & {"crítica", "alta"}:
+        nivel, risco = ALTA, "Há falhas graves para esta versão."
+    elif "média" in gravidades:
+        nivel, risco = MEDIA, "Há falhas de gravidade média para esta versão."
+    else:
+        nivel, risco = BAIXA, "As falhas desta versão têm gravidade baixa ou sem nota."
     linhas = [f"{len(lista)} falhas possíveis no NVD." if len(lista) > 1 else "1 falha possível no NVD."]
     for f in lista[:MAX_PROVA]:
         chance = f", chance de exploração em 30 dias: {f['epss'] * 100:.0f}%" if f["epss"] else ""
         uso = ", já usada em ataques reais" if f["ataques"] else ""
         linhas.append(f"{f['id']}: gravidade {f['gravidade']}{chance}{uso}. {f['resumo'] or ''}".strip())
     correcao = next((f["correcao"] for f in lista if f["correcao"]), None)
-    linhas.append(
-        f"Como corrigir: {'use a ' + correcao if correcao else 'atualize para a versão mais nova'}."
-    )
-    if reais:
-        motivo = "Há falha desta versão usada em ataques reais."
-    else:
-        motivo = "Há falhas graves para esta versão." if graves else "As falhas têm gravidade média ou baixa."
-    prioridade = PRIMEIRO if reais else DEPOIS if graves else INFORMACAO
-    return achado(prioridade, f"{nome} com falhas conhecidas", "\n".join(linhas) + ressalva, motivo)
+    recomendacao = f"Atualize o {nome} para a {correcao}." if correcao else f"Atualize o {nome}."
+    titulo = f"{nome} com falhas conhecidas"
+    return Achado(nivel, titulo, "\n".join(linhas), risco + ressalva, recomendacao, *onde, _codigos(titulo))
 
 
 def _da_ficha(item):
@@ -307,18 +328,39 @@ def _da_ficha(item):
     for sigla, (titulo, texto, classe) in dominio.protecao(dns).items():
         if classe == "aviso":
             prova = [f"{sigla.upper()} no DNS: {dns[sigla] or 'nenhum registro'}"]
-            motivo = "Facilita o e-mail falso com o nome do domínio."
-            yield Achado(DEPOIS, titulo, texto, motivo, VISTO, item.dominio, item, prova, [])
+            descricao, _, recomendacao = _separar(texto)
+            risco = "Facilita o e-mail falso com o nome do domínio."
+            nivel = BAIXA if LEVES.search(titulo) else MEDIA
+            titulo = re.sub(r"^(\w+): falta$", r"Domínio sem \1", titulo)
+            yield Achado(nivel, titulo, descricao, risco, recomendacao, VISTO, item.dominio, item, prova)
+
+
+def positivos(inv):
+    """Frases sobre o que está bem, só com o que foi conferido."""
+    frases = []
+    for item in inv.itens:
+        if item.r is None:
+            dns, registro = item.ficha.get("dns"), item.ficha.get("registro")
+            if isinstance(dns, dict) and dns["existe"]:
+                bons = [s.upper() for s, (_, _, c) in dominio.protecao(dns).items() if c == "ok"]
+                frases += [f"{item.dominio} publica {sigla}." for sigla in bons]
+            if isinstance(registro, dict) and registro.get("dnssec"):
+                frases.append(f"{item.dominio} usa DNSSEC.")
+            continue
+        for _, _, v in _versoes(item):
+            if falhas.ja_consultadas(v["cpe"], v["versao"]) == []:
+                frases.append(f"O NVD não lista falhas para {v['nome']} {v['versao']}.")
+    return list(dict.fromkeys(frases))
 
 
 def achados(inv):
-    """Tudo o que merece atenção, do mais urgente para o menos. O item mais novo vale mais."""
+    """Tudo o que merece atenção, do mais grave para o menos. O item mais novo vale mais."""
     unicos = {}
     for item in inv.itens:
         novos = _da_ficha(item) if item.r is None else [*_dos_alertas(item), *_das_versoes(item)]
         for a in novos:
             unicos[a.maquina, a.titulo] = a
-    return sorted(unicos.values(), key=lambda a: a.prioridade)
+    return sorted(unicos.values(), key=lambda a: a.nivel)
 
 
 def etapas(inv):
@@ -347,14 +389,8 @@ def etapas(inv):
 def mapa(inv):
     """[(máquina, portas abertas, programas com versão, o que falta)] do que já foi testado."""
     todas = maquinas(inv)
-    ligadas = [
-        _endereco(b["titulo"])
-        for item in inv.itens
-        for b in (item.r["blocos"] if item.r else ())
-        if b["tipo"] == "secao" and b["titulo"].startswith("Resultado de ")
-    ]
     linhas = []
-    for maquina in dict.fromkeys([*todas, *ligadas]):
+    for maquina in dict.fromkeys([*todas, *rede(inv)]):
         portas = todas.get(maquina, {})
         abertas = {p: programa for p, (estado, programa) in portas.items() if estado == "open"}
         com_versao = [p for p, programa in abertas.items() if re.search(r"\d", programa)]
@@ -375,3 +411,25 @@ def _todas_as_portas(inv, maquina):
         for item in inv.itens
         if item.r
     )
+
+
+FABRICANTE = re.compile(r"^MAC Address: (\S+) \((.+)\)$")
+VIZINHO = re.compile(r"^([\d.]+)\s+((?:[\da-fA-F]{2}:){5}[\da-fA-F]{2})\s+(.+)$")
+ALVO_NMAP = re.compile(r"^Nmap scan report for (?:(\S+) \(([^)]+)\)|(\S+))$")
+
+
+def rede(inv):
+    """{IP: {nome, fabricante}} das máquinas que responderam, pelo nmap e pelo arp-scan."""
+    vistas = {}
+    for item in inv.itens:
+        atual = None
+        for linha in item.texto.split("\n") if item.r else ():
+            linha = linha.strip()
+            if m := ALVO_NMAP.match(linha):
+                atual = vistas.setdefault(m[2] or m[3], {"nome": "", "fabricante": ""})
+                atual["nome"] = m[1] or atual["nome"]
+            elif atual and (m := FABRICANTE.match(linha)):
+                atual["fabricante"] = m[2]
+            elif m := VIZINHO.match(linha):
+                vistas.setdefault(m[1], {"nome": "", "fabricante": ""})["fabricante"] = m[3]
+    return vistas
