@@ -262,6 +262,8 @@ class Icone(Gtk.Window):
         m = Gtk.Menu()
         ajustes = Gtk.MenuItem(label="Configurações")
         ajustes.connect("activate", lambda *_: (self.popup.configuracoes(), self.abrir()))
+        montar = Gtk.MenuItem(label="Montar um comando")
+        montar.connect("activate", lambda *_: (self.popup.montar_comando(), self.abrir()))
         investigar = Gtk.MenuItem(
             label="Ver a investigação" if self.popup.investigacao else "Começar investigação"
         )
@@ -286,7 +288,17 @@ class Icone(Gtk.Window):
         )
         sair = Gtk.MenuItem(label="Sair")
         sair.connect("activate", lambda *_: self.pedir_saida())
-        for i in (investigar, arquivo, ajustes, limpar, lista, esconder, Gtk.SeparatorMenuItem(), sair):
+        for i in (
+            montar,
+            investigar,
+            arquivo,
+            ajustes,
+            limpar,
+            lista,
+            esconder,
+            Gtk.SeparatorMenuItem(),
+            sair,
+        ):
             m.append(i)
         m.show_all()
         m.attach_to_widget(self)

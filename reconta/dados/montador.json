@@ -1,0 +1,94 @@
+{
+  "velocidades": [
+    {"nome": "Devagar", "opcao": "-T2 ", "texto": "Pesa menos na rede e demora bem mais. Não esconde você."},
+    {"nome": "Normal", "opcao": "", "texto": "Equilíbrio entre tempo e carga na rede."},
+    {"nome": "Rápida", "opcao": "-T4 ", "texto": "Boa para laboratório. Em rede lenta, pode perder respostas."}
+  ],
+  "alvos": [
+    {
+      "id": "rede", "nome": "Rede inteira", "texto": "Achar as máquinas ligadas e o que cada uma oferece.",
+      "pergunta": "Qual rede?", "campo": "Rede", "exemplo": "192.168.56.0/24",
+      "objetivos": [
+        {"nome": "Quais máquinas estão ligadas", "texto": "Comece por aqui.", "opcoes": [
+          {"programa": "nmap", "comando": "nmap {vel}-sn {alvo}"},
+          {"programa": "arp-scan", "comando": "sudo arp-scan {alvo}", "diferenca": "Só funciona na mesma rede da VM."}
+        ]},
+        {"nome": "Quais portas estão abertas", "texto": "Depois de saber quem está ligado.", "opcoes": [
+          {"programa": "nmap", "comando": "nmap {vel}{alvo}"},
+          {"programa": "rustscan", "comando": "rustscan -a {alvo}", "diferenca": "Testa todas as portas e abre muito mais conexões."}
+        ]},
+        {"nome": "Quais programas e versões", "texto": "Para consultar falhas conhecidas.", "opcoes": [
+          {"programa": "nmap", "comando": "nmap {vel}-sV {alvo}"}
+        ]},
+        {"nome": "Compartilhamentos do Windows", "texto": "Pastas da rede e assinatura SMB.", "opcoes": [
+          {"programa": "nmap", "comando": "nmap {vel}-p 139,445 --script smb-enum-shares,smb2-security-mode {alvo}"}
+        ]}
+      ]
+    },
+    {
+      "id": "maquina", "nome": "Uma máquina", "texto": "Ver portas, programas e versões de um IP.",
+      "pergunta": "Qual máquina?", "campo": "IP ou nome", "exemplo": "192.168.56.101",
+      "objetivos": [
+        {"nome": "Portas mais comuns", "texto": "As 1.000 mais usadas. Comece por aqui.", "opcoes": [
+          {"programa": "nmap", "comando": "nmap {vel}{alvo}"},
+          {"programa": "rustscan", "comando": "rustscan -a {alvo}", "diferenca": "Testa todas as portas e abre muito mais conexões."}
+        ]},
+        {"nome": "Todas as portas", "texto": "Acha serviços em portas diferentes. Demora mais.", "opcoes": [
+          {"programa": "nmap", "comando": "nmap {vel}-p- {alvo}"},
+          {"programa": "rustscan", "comando": "rustscan -a {alvo}", "diferenca": "É mais rápido, mas abre muitas conexões juntas."}
+        ]},
+        {"nome": "Programas e versões", "texto": "Para consultar falhas conhecidas.", "opcoes": [
+          {"programa": "nmap", "comando": "nmap {vel}-sV {alvo}"}
+        ]},
+        {"nome": "Detalhes de cada serviço", "texto": "Versões e os scripts padrão do nmap.", "opcoes": [
+          {"programa": "nmap", "comando": "nmap {vel}-sC -sV {alvo}"}
+        ]}
+      ]
+    },
+    {
+      "id": "site", "nome": "Um site", "texto": "Ver tecnologias, HTTPS e proteções.",
+      "pergunta": "Qual site?", "campo": "Endereço", "exemplo": "http://192.168.56.101",
+      "objetivos": [
+        {"nome": "Se o site responde", "texto": "Mostra o código de resposta e o título.", "opcoes": [
+          {"programa": "httpx-toolkit", "comando": "httpx-toolkit -u {alvo} -sc -title"},
+          {"programa": "whatweb", "comando": "whatweb {alvo}", "diferenca": "Mostra também as tecnologias."},
+          {"programa": "nmap", "comando": "nmap -p {portas} {host}", "diferenca": "Só diz se a porta está aberta."}
+        ]},
+        {"nome": "Quais tecnologias ele usa", "texto": "Servidor, linguagem e sistema do site.", "opcoes": [
+          {"programa": "whatweb", "comando": "whatweb {alvo}"},
+          {"programa": "httpx-toolkit", "comando": "httpx-toolkit -u {alvo} -sc -title -td", "diferenca": "Mostra menos detalhes."},
+          {"programa": "nmap", "comando": "nmap -sV -p {portas} {host}", "diferenca": "Mostra só o servidor e tem mais contato com o alvo."}
+        ]},
+        {"nome": "Como está o HTTPS", "texto": "Protocolos, cifras e certificado.", "opcoes": [
+          {"programa": "sslscan", "comando": "sslscan {seguro}"},
+          {"programa": "nmap", "comando": "nmap -p {porta_segura} --script ssl-enum-ciphers {host}", "diferenca": "Mostra protocolos e cifras, mas não o certificado."}
+        ]},
+        {"nome": "Se tem firewall de aplicação", "texto": "Envia pedidos parecidos com ataques.", "opcoes": [
+          {"programa": "wafw00f", "comando": "wafw00f {alvo}"}
+        ]}
+      ]
+    },
+    {
+      "id": "dominio", "nome": "Um domínio", "texto": "Ver dono, DNS, e-mail e outros nomes.",
+      "pergunta": "Qual domínio?", "campo": "Domínio", "exemplo": "example.com",
+      "objetivos": [
+        {"nome": "Quem é o dono", "texto": "Datas, servidores DNS e contato.", "opcoes": [
+          {"programa": "whois", "comando": "whois {alvo}"}
+        ]},
+        {"nome": "Registros do DNS", "texto": "IPs, e-mail e servidores de nomes.", "opcoes": [
+          {"programa": "dnsrecon", "comando": "dnsrecon -d {alvo}"},
+          {"programa": "dig", "comando": "dig {alvo}", "diferenca": "Mostra um tipo de registro por vez."},
+          {"programa": "host", "comando": "host {alvo}", "diferenca": "Mostra só o principal."}
+        ]},
+        {"nome": "Quem cuida do e-mail", "texto": "Servidores que recebem as mensagens.", "opcoes": [
+          {"programa": "dig", "comando": "dig MX {alvo}"},
+          {"programa": "host", "comando": "host -t MX {alvo}", "diferenca": "Mostra a mesma resposta, mais curta."}
+        ]},
+        {"nome": "Outros nomes do domínio", "texto": "Subdomínios em fontes públicas.", "opcoes": [
+          {"programa": "subfinder", "comando": "subfinder -d {alvo}"},
+          {"programa": "theHarvester", "comando": "theHarvester -d {alvo} -b crtsh", "diferenca": "Usa só uma fonte, a de certificados."}
+        ]}
+      ]
+    }
+  ]
+}

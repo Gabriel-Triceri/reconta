@@ -28,6 +28,7 @@ from painel_falhas import PainelFalhas  # noqa: E402
 from painel_ia import PainelIA  # noqa: E402
 from painel_investigacao import PainelInvestigacao  # noqa: E402
 from painel_ip import PainelIp  # noqa: E402
+from painel_montador import PainelMontador  # noqa: E402
 from painel_secoes import PainelSecoes, Secao  # noqa: E402
 from painel_trilha import PainelTrilha  # noqa: E402
 
@@ -44,6 +45,7 @@ class Balao(
     PainelIp,
     PainelDominio,
     PainelInvestigacao,
+    PainelMontador,
     PainelSecoes,
     Gtk.Window,
 ):
@@ -295,6 +297,7 @@ class Balao(
                 "suave",
             )
         )
+        self.por(botao("Montar um comando", lambda *_: self.montar_comando()))
         nome = "Ver a investigação" if self.investigacao else "Começar investigação"
         self.por(botao(nome, lambda *_: self.comecar_investigacao()))
         self.por(botao("Abrir scan salvo do nmap", lambda *_: self.abrir_arquivo()))

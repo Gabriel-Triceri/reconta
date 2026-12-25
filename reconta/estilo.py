@@ -77,6 +77,10 @@ window.pop { background: transparent; }
 .pop button.abre { padding: 7px 2px; }
 .pop button.link:hover label { color: @tinta; }
 .pop .icone label { font-size: 17px; }
+.pop button.cartao { padding: 8px 12px; }
+.pop button.marcado { box-shadow: inset 0 0 0 2px @botao; }
+.pop button.forte:disabled { background: @caixa; }
+.pop button.marcado label { font-weight: bold; }
 .pop button.quadro { border-radius: 9px; padding: 6px 1px; }
 .pop button.quadro.aviso { background: @aviso; }
 .pop button.quadro.ok { background: @ok; }
@@ -94,7 +98,7 @@ window.pop { background: transparent; }
 .pop button.aba:hover label { color: @tinta; }
 .pop button.aba.atual { border-bottom-color: @botao; }
 .pop button.aba.atual label { color: @botao; font-weight: bold; }
-.pop button:disabled label { color: @suave; }
+.pop button:disabled label, .pop button.forte:disabled label { color: @suave; }
 .pop textview, .pop textview text, .pop entry { background: @campo; color: @tinta; caret-color: @tinta; }
 .pop textview { font-family: monospace; font-size: 13px; }
 .pop .campo, .pop entry { border: 1px solid @borda; border-radius: 6px; box-shadow: none; }
