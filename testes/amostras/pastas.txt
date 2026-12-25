@@ -1,0 +1,15 @@
+$ smbclient -N -L //192.168.56.102
+
+	Sharename       Type      Comment
+	---------       ----      -------
+	publico         Disk      Arquivos da turma
+	rh              Disk      
+	IPC$            IPC       IPC Service (Servidor de arquivos)
+Reconnecting with SMB1 for workgroup listing.
+
+	Server               Comment
+	---------            -------
+
+	Workgroup            Master
+	---------            -------
+	LABORATORIO

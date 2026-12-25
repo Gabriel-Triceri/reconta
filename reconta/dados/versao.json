@@ -1,4 +1,4 @@
 {
-  "versao": "0.17",
-  "novidades": "Analisa sites: cabeçalhos, cookies e código-fonte da página, e avisa quando o site limita você."
+  "versao": "0.18",
+  "novidades": "Explica redes internas: nomes, pastas compartilhadas, regras de senha e SNMP, e diz o tipo provável de cada máquina."
 }

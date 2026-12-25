@@ -11,6 +11,8 @@ import re
 import curiosidades
 import dominio
 import falhas
+import leitor_smb
+import tipo_maquina
 import trilha
 from comum import carregar
 from nmap import achar_versoes
@@ -80,7 +82,7 @@ class Achado:
 
 def maquina_do_alvo(alvo):
     """Só o endereço: https://site.com:8080/a vira site.com."""
-    return re.sub(r"^\w+://", "", alvo or "").split("/")[0].split(":")[0] or SEM_ALVO
+    return re.sub(r"^(?:\w+:)?//", "", alvo or "").split("/")[0].split(":")[0] or SEM_ALVO
 
 
 class Investigacao:
@@ -449,7 +451,7 @@ ALVO_NMAP = re.compile(r"^Nmap scan report for (?:(\S+) \(([^)]+)\)|(\S+))$")
 
 
 def rede(inv):
-    """{IP: {nome, fabricante}} das máquinas que responderam, pelo nmap e pelo arp-scan."""
+    """{IP: {nome, fabricante}} das máquinas que responderam, pelo nmap, arp-scan e nbtscan."""
     vistas = {}
     for item in inv.itens:
         atual = None
@@ -460,6 +462,18 @@ def rede(inv):
                 atual["nome"] = m[1] or atual["nome"]
             elif atual and (m := FABRICANTE.match(linha)):
                 atual["fabricante"] = m[2]
+            elif m := leitor_smb.NBT.match(linha):
+                vistas.setdefault(m[1], {"nome": "", "fabricante": ""})["nome"] = m[2]
             elif m := VIZINHO.match(linha):
                 vistas.setdefault(m[1], {"nome": "", "fabricante": ""})["fabricante"] = m[3]
     return vistas
+
+
+def tipos(inv):
+    """{máquina: (tipo provável, [motivos])}, somando as pistas de todos os resultados."""
+    pistas = [
+        tipo_maquina.evidencias(item.texto, maquina_do_alvo(item.r["alvo"]) if item.r["alvo"] else None)
+        for item in inv.itens
+        if item.r and "texto_curto" not in item.r
+    ]
+    return {m: t for m, e in tipo_maquina.juntar(pistas).items() if (t := tipo_maquina.supor(e))}

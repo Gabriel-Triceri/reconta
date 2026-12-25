@@ -1,0 +1,167 @@
+$ enum4linux-ng -A 192.168.56.102
+ENUM4LINUX - next generation (v1.3.10)
+
+ ==========================
+|    Target Information    |
+ ==========================
+[*] Target ........... 192.168.56.102
+[*] Username ......... ''
+[*] Random Username .. 'sxxywixf'
+[*] Password ......... ''
+[*] Timeout .......... 10 second(s)
+
+ ===================================
+|    Listener Scan on 192.168.56.102    |
+ ===================================
+[*] Checking LDAP
+[-] Could not connect to LDAP on 389/tcp: connection refused
+[*] Checking LDAPS
+[-] Could not connect to LDAPS on 636/tcp: connection refused
+[*] Checking SMB
+[+] SMB is accessible on 445/tcp
+[*] Checking SMB over NetBIOS
+[+] SMB over NetBIOS is accessible on 139/tcp
+
+ =========================================================
+|    NetBIOS Names and Workgroup/Domain for 192.168.56.102    |
+ =========================================================
+[+] Got domain/workgroup name: LABORATORIO
+[+] Full NetBIOS names information:
+- SERVIDOR        <00> -         B <ACTIVE>  Workstation Service
+- SERVIDOR        <03> -         B <ACTIVE>  Messenger Service
+- SERVIDOR        <20> -         B <ACTIVE>  File Server Service
+- ..__MSBROWSE__. <01> - <GROUP> B <ACTIVE>  Master Browser
+- LABORATORIO     <00> - <GROUP> B <ACTIVE>  Domain/Workgroup Name
+- LABORATORIO     <1e> - <GROUP> B <ACTIVE>  Browser Service Elections
+- MAC Address = 00-00-00-00-00-00
+
+ =======================================
+|    SMB Dialect Check on 192.168.56.102    |
+ =======================================
+[*] Trying on 445/tcp
+[+] Supported dialects and settings:
+Supported dialects:
+  SMB 1.0: true
+  SMB 2.0.2: true
+  SMB 2.1: true
+  SMB 3.0: true
+  SMB 3.1.1: true
+Preferred dialect: SMB 3.1.1
+SMB1 only: false
+SMB signing required: true
+
+ =========================================================
+|    Domain Information via SMB session for 192.168.56.102    |
+ =========================================================
+[*] Enumerating via unauthenticated SMB session on 445/tcp
+[+] Found domain information via SMB
+NetBIOS computer name: SERVIDOR
+NetBIOS domain name: ''
+DNS domain: ''
+FQDN: servidor
+Derived membership: workgroup member
+Derived domain: unknown
+
+ =======================================
+|    RPC Session Check on 192.168.56.102    |
+ =======================================
+[*] Check for anonymous access (null session)
+[+] Server allows authentication via username '' and password ''
+[*] Check for guest access
+[+] Server allows authentication via username 'sxxywixf' and password ''
+[H] Rerunning enumeration with user 'sxxywixf' might give more results
+
+ =================================================
+|    Domain Information via RPC for 192.168.56.102    |
+ =================================================
+[+] Domain: LABORATORIO
+[+] Domain SID: NULL SID
+[+] Membership: workgroup member
+
+ =============================================
+|    OS Information via RPC for 192.168.56.102    |
+ =============================================
+[*] Enumerating via unauthenticated SMB session on 445/tcp
+[+] Found OS information via SMB
+[*] Enumerating via 'srvinfo'
+[+] Found OS information via 'srvinfo'
+[+] After merging OS information we have the following result:
+OS: Linux/Unix (Samba 4.25.4-Debian-4.25.4+dfsg-1)
+OS version: '6.1'
+OS release: ''
+OS build: '0'
+Native OS: Windows 6.1
+Native LAN manager: Samba 4.25.4-Debian-4.25.4+dfsg-1
+Platform id: '500'
+Server type: '0x809a03'
+Server type string: Wk Sv PrQ Unx NT SNT Servidor de arquivos
+
+ ===================================
+|    Users via RPC on 192.168.56.102    |
+ ===================================
+[*] Enumerating users via 'querydispinfo'
+[+] Found 2 user(s) via 'querydispinfo'
+[*] Enumerating users via 'enumdomusers'
+[+] Found 2 user(s) via 'enumdomusers'
+[+] After merging user results we have 2 user(s) total:
+'1000':
+  username: maria
+  name: ''
+  acb: '0x00000010'
+  description: ''
+'1001':
+  username: joao
+  name: ''
+  acb: '0x00000010'
+  description: ''
+
+|    Shares via RPC on 192.168.56.102    |
+ ====================================
+[*] Enumerating shares
+[+] Found 3 share(s):
+IPC$:
+  comment: IPC Service (Servidor de arquivos)
+  type: IPC
+publico:
+  comment: Arquivos da turma
+  type: Disk
+rh:
+  comment: ''
+  type: Disk
+[*] Testing share IPC$
+[+] Mapping: OK, Listing: NOT SUPPORTED
+[*] Testing share publico
+[+] Mapping: OK, Listing: OK
+[*] Testing share rh
+[+] Mapping: DENIED, Listing: N/A
+
+ =======================================
+|    Policies via RPC for 192.168.56.102    |
+ =======================================
+[*] Trying port 445/tcp
+[+] Found policy:
+Domain password information:
+  Password history length: None
+  Minimum password length: 5
+  Minimum password age: none
+  Maximum password age: 49710 days (136 years) 6 hours 21 minutes
+  Password properties:
+  - DOMAIN_PASSWORD_COMPLEX: false
+  - DOMAIN_PASSWORD_NO_ANON_CHANGE: false
+  - DOMAIN_PASSWORD_NO_CLEAR_CHANGE: false
+  - DOMAIN_PASSWORD_LOCKOUT_ADMINS: false
+  - DOMAIN_PASSWORD_PASSWORD_STORE_CLEARTEXT: false
+  - DOMAIN_PASSWORD_REFUSE_PASSWORD_CHANGE: false
+Domain lockout information:
+  Lockout observation window: 30 minutes
+  Lockout duration: 30 minutes
+  Lockout threshold: None
+Domain logoff information:
+  Force logoff time: 49710 days (136 years) 6 hours 21 minutes
+
+ =======================================
+|    Printers via RPC for 192.168.56.102    |
+ =======================================
+[+] No printers returned (this is not an error)
+
+Completed after 0.54 seconds

@@ -19,7 +19,7 @@
       "comando": "subfinder -d {dominio}", "exemplo": "subfinder -d example.com"
     },
     {
-      "nome": "Máquinas ligadas", "nivel": "ativo", "ferramentas": ["arp-scan"],
+      "nome": "Máquinas ligadas", "nivel": "ativo", "ferramentas": ["arp-scan", "nbtscan"],
       "faz": "Mostra quais máquinas da rede respondem.",
       "anote": "O IP de cada máquina do laboratório.",
       "comando": null, "exemplo": "nmap -sn 192.168.56.0/24"
@@ -31,7 +31,7 @@
       "comando": "nmap {ip}", "exemplo": "nmap 192.168.56.101"
     },
     {
-      "nome": "Programas e versões", "nivel": "ativo", "ferramentas": ["whatweb", "curl", "httpx", "wafw00f", "sslscan"],
+      "nome": "Programas e versões", "nivel": "ativo", "ferramentas": ["whatweb", "curl", "httpx", "wafw00f", "sslscan", "smbclient", "enum4linux", "enum4linux-ng", "snmpwalk"],
       "faz": "Descobre o programa e a versão por trás de cada porta aberta.",
       "anote": "Nome e versão de cada programa, para consultar as falhas conhecidas.",
       "comando": "nmap -sV {portas}{ip}", "exemplo": "nmap -sV 192.168.56.101"

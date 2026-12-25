@@ -1,0 +1,2 @@
+$ smbclient -N //192.168.56.102/rh -c ls
+tree connect failed: NT_STATUS_ACCESS_DENIED

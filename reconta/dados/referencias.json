@@ -1,6 +1,8 @@
 {
   "_sobre": "Referências oficiais de cada achado. padrao é procurado no título e no texto. WSTG só entra se o número for o mesmo na versão estável e na mais nova do guia.",
   "nomes": {
+    "CWE-1392": "senha de fábrica",
+    "CWE-521": "regra de senha fraca",
     "CWE-209": "mensagem de erro com dados internos",
     "CWE-319": "dados enviados sem criptografia",
     "CWE-353": "arquivo sem conferência de integridade",
@@ -35,6 +37,11 @@
     {"padrao": "^Scripts de outros sites", "codigos": ["CWE-353"]},
     {"padrao": "^Cookie .* sem HttpOnly", "codigos": ["CWE-1004", "WSTG-SESS-02"]},
     {"padrao": "^Cookie .* Secure", "codigos": ["CWE-614", "WSTG-SESS-02"]},
+    {"padrao": "^(Aceita entrar sem usuário e senha|Pasta aberta sem senha|Mostra as pastas sem senha|Entrega a lista de usuários)", "codigos": ["CWE-306"]},
+    {"padrao": "^Assinatura SMB", "codigos": ["CWE-924"]},
+    {"padrao": "^Regra de senha fraca", "codigos": ["CWE-521"]},
+    {"padrao": "^SNMP com a senha de fábrica", "codigos": ["CWE-1392"]},
+    {"padrao": "^SNMP sem criptografia", "codigos": ["CWE-319"]},
     {"padrao": "^Lista de arquivos aberta", "codigos": ["CWE-548"]},
     {"padrao": "^(Protocolos e cifras HTTPS|SSLv2 ligado|Protocolos antigos ligados|Cifras fracas)", "codigos": ["CWE-327", "WSTG-CRYP-01"]},
     {"padrao": "^SSH versão 1", "codigos": ["CWE-327"]},

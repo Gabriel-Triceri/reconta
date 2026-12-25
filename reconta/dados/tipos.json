@@ -1,0 +1,26 @@
+{
+  "minimo": 2,
+  "certo": 4,
+  "regras": [
+    {"tipo": "Controlador de domínio Windows", "portas": [88, 389], "pontos": 5, "motivo": "portas 88 e 389 juntas, de login em rede do Windows"},
+    {"tipo": "Controlador de domínio Windows", "texto": "\\b(NETLOGON|SYSVOL)\\b", "pontos": 4, "motivo": "pastas NETLOGON e SYSVOL"},
+    {"tipo": "Computador Windows", "portas": [135, 445], "pontos": 3, "motivo": "portas 135 e 445 juntas, comuns no Windows"},
+    {"tipo": "Computador Windows", "portas": [3389], "pontos": 3, "motivo": "porta 3389, da área de trabalho remota"},
+    {"tipo": "Computador Windows", "texto": "Microsoft Windows|Windows Server|Windows (7|8|10|11)\\b|microsoft-ds +Microsoft", "pontos": 4, "motivo": "o próprio serviço diz que é Windows"},
+    {"tipo": "Servidor Linux", "texto": "\\b(Samba \\d|Ubuntu|Debian|CentOS|Red Hat|Alpine)", "pontos": 4, "motivo": "os programas citam Linux"},
+    {"tipo": "Servidor Linux", "texto": "\\bLinux \\S+ \\d+\\.\\d+", "pontos": 4, "motivo": "o próprio serviço diz que é Linux"},
+    {"tipo": "Servidor Linux", "texto": "OpenSSH", "pontos": 2, "motivo": "usa OpenSSH, comum no Linux"},
+    {"tipo": "Impressora", "portas": [9100], "pontos": 4, "motivo": "porta 9100, de impressão"},
+    {"tipo": "Impressora", "portas": [515], "pontos": 2, "motivo": "porta 515, de impressão"},
+    {"tipo": "Impressora", "texto": "LaserJet|JetDirect|OfficeJet|\\bEPSON\\b|\\bBrother\\b|Kyocera|Lexmark|Xerox", "pontos": 4, "motivo": "marca de impressora"},
+    {"tipo": "Roteador ou equipamento de rede", "texto": "RouterOS|MikroTik|Routerboard|DD-WRT|OpenWrt|pfSense|OPNsense|\\bCisco\\b|TP-LINK|D-Link|Ubiquiti|Juniper|Fortinet", "pontos": 4, "motivo": "marca ou sistema de equipamento de rede"},
+    {"tipo": "Roteador ou equipamento de rede", "portas": [8291], "pontos": 4, "motivo": "porta 8291, da MikroTik"},
+    {"tipo": "Câmera ou gravador", "portas": [554], "pontos": 3, "motivo": "porta 554, de vídeo"},
+    {"tipo": "Câmera ou gravador", "texto": "Hikvision|Dahua|Axis Communications|Intelbras.*(DVR|NVR)", "pontos": 4, "motivo": "marca de câmera"},
+    {"tipo": "Telefone de rede", "portas": [5060], "pontos": 2, "motivo": "porta 5060, de telefonia"},
+    {"tipo": "Aparelho da Apple", "texto": "\\bApple,? Inc|AirTunes|AirPlay", "pontos": 3, "motivo": "placa ou serviço da Apple"},
+    {"tipo": "Celular ou tablet", "texto": "Samsung Electronics|Xiaomi|Motorola Mobility|HUAWEI TECHNOLOGIES.*mobile", "pontos": 2, "motivo": "marca comum em celulares"},
+    {"tipo": "Servidor de banco de dados", "alguma": [1433, 1521, 3306, 5432, 27017], "pontos": 2, "motivo": "porta de banco de dados aberta"}
+  ],
+  "virtual": "VirtualBox|VMware|QEMU|PCS Systemtechnik|Xensource|Parallels|Hyper-V"
+}

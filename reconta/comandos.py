@@ -181,7 +181,9 @@ def explicar_comando(nome, cabeca, toks, ver_ip):
             usadas["tipo"] = tipo
             continue
         if not (re.match(r"-\S", tok) or (nome == "dig" and tok.startswith("+"))):
-            if f.get("dns") and nome != "dig" and alvos:
+            if f.get("segundo") and alvos:
+                partes.append(bloco("parte", tok, f["segundo"]))
+            elif f.get("dns") and nome != "dig" and alvos:
                 partes.append(bloco("parte", tok, "Pergunta a este servidor DNS, em vez do seu."))
             else:
                 alvos.append(tok)
@@ -263,6 +265,8 @@ def explicar_comando(nome, cabeca, toks, ver_ip):
     for a in alvos:
         solto = not isinstance(a, tuple)
         valor = a if solto else a[1]
+        if f.get("compartilhamento"):  # //maquina/pasta
+            valor = re.split(r"[/\\]", valor.lstrip("/\\"))[0]
         if solto and f.get("opcao_alvo"):
             problemas.append(
                 bloco(

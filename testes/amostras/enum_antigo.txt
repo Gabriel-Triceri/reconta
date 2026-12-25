@@ -1,0 +1,93 @@
+$ enum4linux -a 192.168.56.102
+Starting enum4linux v0.9.1 ( http://labs.portcullis.co.uk/application/enum4linux/ ) on Fri Dec 25 17:23:01 2026
+
+ =========================================( Target Information )=========================================
+
+Target ........... 192.168.56.102
+RID Range ........ 500-550,1000-1050
+Username ......... ''
+Password ......... ''
+Known Usernames .. administrator, guest, krbtgt, domain admins, root, bin, none
+
+
+ =============================( Enumerating Workgroup/Domain on 192.168.56.102 )=============================
+
+
+[+] Got domain/workgroup name: LABORATORIO
+
+
+ =================================( Nbtstat Information for 192.168.56.102 )=================================
+
+Looking up status of 192.168.56.102
+	SERVIDOR        <00> -         B <ACTIVE>  Workstation Service
+	SERVIDOR        <03> -         B <ACTIVE>  Messenger Service
+	SERVIDOR        <20> -         B <ACTIVE>  File Server Service
+	LABORATORIO     <00> - <GROUP> B <ACTIVE>  Domain/Workgroup Name
+	LABORATORIO     <1e> - <GROUP> B <ACTIVE>  Browser Service Elections
+
+	MAC Address = 00-00-00-00-00-00
+
+ ====================================( Session Check on 192.168.56.102 )====================================
+
+
+[+] Server 192.168.56.102 allows sessions using username '', password ''
+
+
+ =================================( Getting domain SID for 192.168.56.102 )=================================
+
+Domain Name: LABORATORIO
+Domain Sid: (NULL SID)
+
+[+] Can't determine if host is part of domain or part of a workgroup
+
+
+ ====================================( OS information on 192.168.56.102 )====================================
+
+
+[E] Can't get OS info with smbclient
+
+
+[+] Got OS info for 192.168.56.102 from srvinfo: 
+	SERVIDOR       Wk Sv PrQ Unx NT SNT Servidor de arquivos
+	platform_id     :	500
+	os version      :	6.1
+	server type     :	0x809a03
+
+
+ ========================================( Users on 192.168.56.102 )========================================
+
+index: 0x1 RID: 0x3e8 acb: 0x00000010 Account: maria	Name: 	Desc: 
+index: 0x2 RID: 0x3e9 acb: 0x00000010 Account: joao	Name: 	Desc: 
+
+user:[maria] rid:[0x3e8]
+user:[joao] rid:[0x3e9]
+
+ ==================================( Share Enumeration on 192.168.56.102 )==================================
+
+
+	Sharename       Type      Comment
+	---------       ----      -------
+	publico         Disk      Arquivos da turma
+	rh              Disk      
+	IPC$            IPC       IPC Service (Servidor de arquivos)
+Reconnecting with SMB1 for workgroup listing.
+
+	Server               Comment
+	---------            -------
+
+	Workgroup            Master
+	---------            -------
+	LABORATORIO          
+
+[+] Attempting to map shares on 192.168.56.102
+
+//192.168.56.102/publico	Mapping: OK Listing: OK Writing: N/A
+//192.168.56.102/rh	Mapping: DENIED Listing: N/A Writing: N/A
+
+[E] Can't understand response:
+
+NT_STATUS_CONNECTION_REFUSED listing \*
+//192.168.56.102/IPC$	Mapping: N/A Listing: N/A Writing: N/A
+
+ =============================( Password Policy Information for 192.168.56.102 )=============================
+enum4linux complete on Fri Dec 25 17:20:11 2026

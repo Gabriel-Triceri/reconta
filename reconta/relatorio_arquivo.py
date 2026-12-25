@@ -414,16 +414,23 @@ def _anexos(d, inv, mapa):
     )
     if rede:
         anexo("Máquinas encontradas")
+        tipos = inv_.tipos(inv)
         linhas = [
             (
                 ip,
+                tipos[ip][0] if ip in tipos else "não sei",
                 x["nome"] or "não informado",
                 x["fabricante"] or "não informado",
                 ", ".join(p for p, (e, _) in maquinas.get(ip, {}).items() if e == "open") or "nenhuma vista",
             )
             for ip, x in rede.items()
         ]
-        d.tabela(["Endereço", "Nome", "Fabricante da placa", "Portas abertas"], linhas, (22, 22, 28, 28))
+        d.tabela(
+            ["Endereço", "Tipo provável", "Nome", "Fabricante", "Portas abertas"],
+            linhas,
+            (19, 22, 18, 21, 20),
+        )
+        d.paragrafo("O tipo é uma suposição, feita pelas portas, programas e fabricante.", True)
     if maquinas:
         anexo("Portas e serviços")
     for maquina, portas in maquinas.items():

@@ -1,0 +1,2 @@
+$ smbclient -N -L //192.168.56.250
+do_connect: Connection to 192.168.56.250 failed (Error NT_STATUS_HOST_UNREACHABLE)

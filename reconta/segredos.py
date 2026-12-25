@@ -19,12 +19,18 @@ CHAVES = [  # (o que é, padrão que casa com o segredo inteiro)
 COM_ROTULO = re.compile(  # senha=abc, password: abc, key: abc, https://usuario:abc@site
     r"(?i)((?:senha|password|passwd|pwd|secret|token|api[_-]?key)[\"']?\s*[:=]\s*[\"']?"
     r"|^\s*key:\s+(?=\S{12})|://[^\s/:@]+:(?=[^\s/@]+@))"
-    r"(?!\[|<|\$|SUA_|none\b|null\b|true\b|false\b)([^\s\"'&;,@]{4,})",
+    r"(?!\[|<|\$|SUA_|none\b|null\b|true\b|false\b|Traceback\b|fallback_getpass\b)([^\s\"'&;,@]{4,})",
     re.M,
 )
 
 CABECALHO = re.compile(  # Set-Cookie: id=abc; Cookie: id=abc; Authorization: Bearer abc
     r"(?im)^((?:[<>] )?(?:(?:set-)?cookie:\s*[^=;\s]+=|authorization:\s*\w+\s+))([^;\s\[]{4,})"
+)
+
+OPCAO = re.compile(  # smbclient -U ana%senha, enum4linux -p senha, snmpwalk -c comunidade
+    r"(\bsmb\w+ [^\n]*?(?:-U|--user)[ =]?['\"]?[^\s%'\"]+%|\bsmb\w+ [^\n]*?--password[ =]"
+    r"|\benum4linux(?:-ng)? [^\n]*?-p |\bsnmp\w+ [^\n]*?-(?:c ?(?!public\b|private\b)|[AX] ))"
+    r"([^\s'\"\[]+)"
 )
 
 
@@ -38,6 +44,9 @@ def esconder(texto):
     texto, n = CABECALHO.subn(rf"\1{ESCONDIDO}", texto)
     if n:
         achados.append("um cookie ou uma credencial")
+    texto, n = OPCAO.subn(rf"\1{ESCONDIDO}", texto)
+    if n:
+        achados.append("uma senha do comando")
     texto, n = COM_ROTULO.subn(rf"\1{ESCONDIDO}", texto)
     if n:
         achados.append("uma senha ou chave")

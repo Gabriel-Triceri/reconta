@@ -1,0 +1,5 @@
+$ nbtscan 192.168.56.250
+Doing NBT name scan for addresses from 192.168.56.250
+
+IP address       NetBIOS Name     Server    User             MAC address      
+------------------------------------------------------------------------------

@@ -16,6 +16,7 @@ import resultados
 import ritmo
 import scan_salvo
 import sugestoes
+import tipo_maquina
 import trilha
 from comum import FERRAMENTAS, SEM_CORES, bloco, maior, mensagens_prontas, nome_oficial
 from correcao import corrigir_comando
@@ -138,6 +139,29 @@ def _limitado(cmd, linhas):
     return [bloco("aviso", "O site pediu para ir mais devagar", texto)], cmd and ritmo.mais_devagar(cmd)
 
 
+def _tipos(nome, linhas, alvo):
+    """Tipo provável das máquinas de um resultado de rede, sempre com o motivo."""
+    if FERRAMENTAS[nome].get("alvo", "rede") != "rede":
+        return []
+    achadas = tipo_maquina.evidencias("\n".join(linhas), _so_maquina(alvo) or "alvo")
+    tipos = [(m, t) for m, e in achadas.items() if (t := tipo_maquina.supor(e))]
+    if not tipos:
+        return []
+    if len(achadas) == 1:
+        tipo, motivos = tipos[0][1]
+        texto = f"Pistas: {'; '.join(motivos)}.\n{tipo_maquina.RESSALVA}"
+        return [bloco("dica", tipo if tipo.startswith("Pode") else f"Parece: {tipo}", texto)]
+    pares = [(m, f"{tipo}: {'; '.join(motivos)}") for m, (tipo, motivos) in tipos]
+    texto = "\n".join(f"{m}: {t}" for m, t in pares)
+    dados = {"aba": "Tipos", "pares": pares, "total": len(pares), "nota": tipo_maquina.RESSALVA}
+    return [bloco("mensagem", "Tipo provável de cada máquina", texto, **dados)]
+
+
+def _so_maquina(alvo):
+    """O alvo, se for uma máquina só: 192.168.56.0/24 não é."""
+    return None if not alvo or re.search(r"/\d+$|,|\d-\d", alvo) else alvo.strip("/").split("/")[0]
+
+
 def _so_ip(publicos, internos):
     """Bloco para quando a pessoa seleciona só um IP ou uma lista deles."""
     if not publicos:
@@ -195,7 +219,9 @@ def explicar(texto, redes=None):
         if RUIDO.search(linha):
             continue
         m = LINHA_CMD.match(linha)
-        if m and not (linha.endswith("?") or re.match(r"(?:e|é|faz|serve|scan report)\b", m.group(3) or "")):
+        if m and not (
+            linha.endswith("?") or re.match(r"(?:e|é|faz|serve|scan report|complete on)\b", m.group(3) or "")
+        ):
             trechos.append([m.group(1), []])
         elif linha and not re.match(r"^[┌└]", linha):
             trechos[-1][1].append(linha)
@@ -256,6 +282,8 @@ def explicar(texto, redes=None):
                 r["desconhecidas"] += desc
             elif not versoes:
                 r["blocos"] += responder_duvida("\n".join(linhas))
+            if nome and blocos:
+                r["blocos"] += _tipos(nome, linhas, a["alvo"])
             if nome:
                 r["proximos"] += [
                     p for p in sugestoes.proximos(nome, linhas, a["alvo"]) if p not in r["proximos"]

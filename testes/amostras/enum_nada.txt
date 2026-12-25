@@ -1,0 +1,32 @@
+$ enum4linux-ng 192.168.56.250
+ENUM4LINUX - next generation (v1.3.10)
+
+ ==========================
+|    Target Information    |
+ ==========================
+[*] Target ........... 192.168.56.250
+[*] Username ......... ''
+[*] Random Username .. 'aabibvim'
+[*] Password ......... ''
+[*] Timeout .......... 10 second(s)
+
+ =====================================
+|    Listener Scan on 192.168.56.250    |
+ =====================================
+[*] Checking LDAP
+[-] Could not connect to LDAP on 389/tcp: no route to host
+[*] Checking LDAPS
+[-] Could not connect to LDAPS on 636/tcp: no route to host
+[*] Checking SMB
+[-] Could not connect to SMB on 445/tcp: no route to host
+[*] Checking SMB over NetBIOS
+[-] Could not connect to SMB over NetBIOS on 139/tcp: no route to host
+
+ ===========================================================
+|    NetBIOS Names and Workgroup/Domain for 192.168.56.250    |
+ ===========================================================
+[-] Could not get NetBIOS names information via 'nmblookup': timed out
+
+[!] Aborting remainder of tests since neither SMB nor LDAP are accessible
+
+Completed after 22.28 seconds

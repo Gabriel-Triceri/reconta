@@ -20,6 +20,10 @@
         {"nome": "Quais programas e versões", "texto": "Para consultar falhas conhecidas.", "opcoes": [
           {"programa": "nmap", "comando": "nmap {vel}-sV {alvo}"}
         ]},
+        {"nome": "Nomes das máquinas Windows", "texto": "Mostra quem compartilha pastas.", "opcoes": [
+          {"programa": "nbtscan", "comando": "nbtscan {alvo}"},
+          {"programa": "nmap", "comando": "sudo nmap {vel}-sU -p 137 --script nbstat {alvo}", "diferenca": "É mais lento e precisa de sudo."}
+        ]},
         {"nome": "Compartilhamentos do Windows", "texto": "Pastas da rede e assinatura SMB.", "opcoes": [
           {"programa": "nmap", "comando": "nmap {vel}-p 139,445 --script smb-enum-shares,smb2-security-mode {alvo}"}
         ]}
@@ -39,6 +43,17 @@
         ]},
         {"nome": "Programas e versões", "texto": "Para consultar falhas conhecidas.", "opcoes": [
           {"programa": "nmap", "comando": "nmap {vel}-sV {alvo}"}
+        ]},
+        {"nome": "O que ela compartilha", "texto": "Pastas e impressoras do Windows ou Samba.", "opcoes": [
+          {"programa": "smbclient", "comando": "smbclient -N -L //{alvo}"},
+          {"programa": "nmap", "comando": "nmap {vel}-p 139,445 --script smb-enum-shares {alvo}", "diferenca": "Mostra menos em sistemas novos."}
+        ]},
+        {"nome": "Usuários e regras de senha", "texto": "O que o Windows ou Samba conta sem login.", "opcoes": [
+          {"programa": "enum4linux-ng", "comando": "enum4linux-ng -A {alvo}"},
+          {"programa": "enum4linux", "comando": "enum4linux -a {alvo}", "diferenca": "É a versão antiga e testa usuários por número."}
+        ]},
+        {"nome": "Dados do aparelho por SNMP", "texto": "Comum em impressora, roteador e servidor.", "opcoes": [
+          {"programa": "snmpwalk", "comando": "snmpwalk -v2c -c public {alvo} 1.3.6.1.2.1.1"}
         ]},
         {"nome": "Detalhes de cada serviço", "texto": "Versões e os scripts padrão do nmap.", "opcoes": [
           {"programa": "nmap", "comando": "nmap {vel}-sC -sV {alvo}"}

@@ -8,6 +8,7 @@ import leitor_httpx
 import leitor_nomes
 import leitor_rede
 import leitor_site
+import leitor_smb
 import leitor_web
 from comum import FERRAMENTAS, HOST, RES, SEM_CORES, mensagens_prontas
 
@@ -23,9 +24,23 @@ LEITORES = {
     "sslscan": leitor_web.sslscan,
     "arp-scan": leitor_rede.arp_scan,
     "amass": leitor_nomes.amass,
+    "nbtscan": leitor_smb.nbtscan,
+    "enum4linux": leitor_smb.enum4linux,
+    "enum4linux-ng": leitor_smb.enum4linux,
 }
 SO_NOMES = ("subfinder", "amass")  # a lista de nomes das duas é igual
 MARCAS = {  # textos que só aparecem no resultado de cada ferramenta
+    "enum4linux-ng": r"^ENUM4LINUX - next generation",
+    "enum4linux": r"^Starting enum4linux v",
+    "nbtscan": r"^Doing NBT name scan|^NetBIOS Name Table for Host",
+    "smbclient": (
+        r"^Sharename\s+Type\s+Comment|^(?:session setup|tree connect) failed: NT_STATUS"
+        r"|^do_connect: Connection to \S+ failed"
+    ),
+    "snmpwalk": (
+        r"^(?:iso\.3|\.1\.3|[\w-]+-MIB::)\S* = |^Timeout: No Response from|^snmpwalk: "
+        r"|: Unknown Object Identifier"
+    ),
     "curl": r"^(?:< )?HTTP/\d(?:\.\d)? \d{3}\b|^curl: \(\d+\) ",
     "amass": (
         r"OWASP Amass Project|^No names were discovered|Amass engine|^Session Scope|^\d+ names discovered"
@@ -122,6 +137,8 @@ def explicar_resultado(nome, linhas, usadas=None, alvo=None):
         return leitor_dns.dig(linhas, "+short" in (usadas or {}))
     if nome == "httpx":
         return leitor_httpx.httpx(linhas, usadas)
+    if nome in ("smbclient", "snmpwalk"):
+        return getattr(leitor_smb, nome)(linhas, usadas)
     if nome == "curl":
         return leitor_site.curl(linhas, alvo)
     if nome in ("rustscan", "masscan"):  # sem portas abertas, só restam as mensagens

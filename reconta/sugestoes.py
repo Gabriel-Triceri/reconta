@@ -55,6 +55,8 @@ def proximos(nome, linhas, alvo=None):
                     )
                     if https:
                         poe("Ver o certificado e os protocolos HTTPS", f"sslscan {ip}:{porta}", "ativo")
+            if any(porta == "445" for porta, _, _ in abertas) and not seis:
+                poe("Ver o que ela compartilha", f"smbclient -N -L //{ip}", "ativo")
             misterio = [a[0] for a in abertas if not a[2].strip() and re.search(r"\?$|^unknown$", a[1])]
             if tentou and misterio:
                 poe(
@@ -144,6 +146,14 @@ def proximos(nome, linhas, alvo=None):
             poe("Ver as tecnologias do site", f"whatweb {nomes[0]}", "leve")
         if ips and _interno(ips[0]) is False:
             poe("Ver o registro completo deste IP", f"whois {ips[0]}", "passivo")
+    elif nome == "nbtscan":
+        servidores = re.findall(r"^([\d.]+)\s+\S+\s+<server>", t, re.M)
+        for ip in servidores[:2]:
+            poe(f"Ver o que {ip} compartilha", f"smbclient -N -L //{ip}", "ativo")
+    elif nome == "smbclient" and "Sharename" in t and alvo:
+        ip = alvo.strip("/").split("/")[0]
+        if SEGURO.fullmatch(ip):
+            poe("Ver nomes, usuários e regras de senha", f"enum4linux-ng -A {ip}", "ativo")
     elif nome == "whatweb":
         m = re.search(r"^ERROR Opening: (https?://\S+) -", t, re.M)
         if m and SEGURO.fullmatch(m.group(1)):

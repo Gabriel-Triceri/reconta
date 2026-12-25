@@ -16,7 +16,7 @@ EXEMPLOS = {
     "dominio": "www.example.com",
 }
 PERMITIDO = re.compile(
-    r"(nmap|sudo arp-scan|rustscan -a|httpx-toolkit -u|whatweb|sslscan|wafw00f|whois|dnsrecon -d|dig|host"
+    r"((?:sudo )?nmap|nbtscan|smbclient -N -L|enum4linux(?:-ng -A| -a)|snmpwalk -v2c -c public|sudo arp-scan|rustscan -a|httpx-toolkit -u|whatweb|sslscan|wafw00f|whois|dnsrecon -d|dig|host"
     r"|subfinder -d|theHarvester -d|curl -sI?L) "
 )
 

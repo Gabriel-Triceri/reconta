@@ -819,7 +819,670 @@
       "proteger": "Tire dos cabeçalhos os nomes e versões, ligue as proteções do navegador e revise o código das páginas antes de publicar."
     }
   },
+  "nbtscan": {
+    "descricao": "Descobre os nomes das máquinas Windows da rede.",
+    "ajuda": [
+      "nbtscan",
+      "-h"
+    ],
+    "pacote": "nbtscan",
+    "base": "1.7",
+    "nivel": "ativo",
+    "alvo": "rede",
+    "colado": true,
+    "exemplo": "nbtscan 192.168.56.0/24",
+    "opcoes": {
+      "-v": {
+        "texto": "Mostra todos os nomes de cada máquina."
+      },
+      "-h": {
+        "texto": "Mostra o que cada nome faz. Só funciona junto com -v."
+      },
+      "-r": {
+        "texto": "Usa a porta 137 do seu lado. Precisa de sudo."
+      },
+      "-q": {
+        "texto": "Esconde o cabeçalho e os erros."
+      },
+      "-t": {
+        "texto": "Define quanto esperar por resposta, em milésimos de segundo.",
+        "valor": "tempo"
+      },
+      "-b": {
+        "texto": "Limita a velocidade de envio.",
+        "valor": "velocidade"
+      },
+      "-m": {
+        "texto": "Define quantas vezes repetir a pergunta.",
+        "valor": "vezes"
+      },
+      "-s": {
+        "texto": "Separa as colunas com este símbolo.",
+        "valor": "símbolo"
+      },
+      "-e": {
+        "texto": "Mostra no formato do arquivo /etc/hosts."
+      },
+      "-l": {
+        "texto": "Mostra no formato lmhosts."
+      },
+      "-d": {
+        "texto": "Mostra os pacotes completos."
+      },
+      "-f": {
+        "texto": "Lê os alvos de um arquivo.",
+        "valor": "arquivo",
+        "alvo": true
+      }
+    },
+    "defesa": {
+      "aparece": "Envia uma pergunta para a porta 137 de cada endereço. É fácil de perceber na rede.",
+      "proteger": "Desligue o NetBIOS onde ele não for necessário e bloqueie a porta 137 entre redes."
+    }
+  },
+  "smbclient": {
+    "descricao": "Mostra as pastas e impressoras que uma máquina compartilha.",
+    "ajuda": [
+      "smbclient",
+      "--help"
+    ],
+    "pacote": "smbclient",
+    "base": "4.25",
+    "nivel": "ativo",
+    "alvo": "rede",
+    "colado": true,
+    "junta": true,
+    "fora_da_ajuda": ["-?"],
+    "compartilhamento": true,
+    "exemplo": "smbclient -N -L //192.168.56.101",
+    "opcoes": {
+      "-L": {
+        "texto": "Só lista o que a máquina compartilha.",
+        "valor": "máquina",
+        "alvo": true,
+        "apelidos": [
+          "--list"
+        ]
+      },
+      "-N": {
+        "texto": "Tenta sem senha.",
+        "apelidos": [
+          "--no-pass"
+        ]
+      },
+      "-U": {
+        "texto": "Entra com este usuário.",
+        "valor": "usuário",
+        "aviso": "Use só usuário seu ou fornecido para o teste. A senha fica no histórico do terminal.",
+        "apelidos": [
+          "--user"
+        ]
+      },
+      "--password": {
+        "texto": "Define a senha.",
+        "valor": "senha",
+        "aviso": "Use só usuário seu ou fornecido para o teste. A senha fica no histórico do terminal."
+      },
+      "-p": {
+        "texto": "Escolhe a porta.",
+        "valor": "porta",
+        "apelidos": [
+          "--port"
+        ]
+      },
+      "-m": {
+        "texto": "Define a versão mais nova do protocolo que aceita.",
+        "valor": "protocolo",
+        "apelidos": [
+          "--max-protocol"
+        ]
+      },
+      "-W": {
+        "texto": "Define o grupo ou domínio.",
+        "valor": "grupo",
+        "apelidos": [
+          "--workgroup"
+        ]
+      },
+      "-I": {
+        "texto": "Conecta neste IP, em vez de procurar o nome.",
+        "valor": "IP",
+        "apelidos": [
+          "--ip-address"
+        ]
+      },
+      "-g": {
+        "texto": "Mostra em formato fácil de filtrar.",
+        "apelidos": [
+          "--grepable"
+        ]
+      },
+      "-t": {
+        "texto": "Define quanto esperar, em segundos.",
+        "valor": "segundos",
+        "apelidos": [
+          "--timeout"
+        ]
+      },
+      "-q": {
+        "texto": "Mostra menos mensagens.",
+        "apelidos": [
+          "--quiet"
+        ]
+      },
+      "-c": {
+        "texto": "Roda comandos dentro da pasta.",
+        "valor": "comandos",
+        "aviso": "Já é entrar na pasta, e não só listar. Comandos como put e del alteram arquivos.",
+        "apelidos": [
+          "--command"
+        ]
+      },
+      "-A": {
+        "texto": "Lê usuário e senha de um arquivo.",
+        "valor": "arquivo",
+        "apelidos": [
+          "--authentication-file"
+        ]
+      },
+      "-k": {
+        "texto": "Usa o login do Kerberos.",
+        "apelidos": [
+          "--kerberos"
+        ]
+      },
+      "-d": {
+        "texto": "Mostra detalhes internos.",
+        "valor": "nível",
+        "apelidos": [
+          "--debuglevel"
+        ]
+      },
+      "--option": {
+        "texto": "Muda uma configuração do Samba só nesta vez.",
+        "valor": "nome=valor"
+      },
+      "-V": {
+        "texto": "Mostra a versão.",
+        "ajuda": true,
+        "apelidos": [
+          "--version"
+        ]
+      },
+      "-?": {
+        "texto": "Mostra a ajuda.",
+        "ajuda": true,
+        "apelidos": [
+          "--help"
+        ]
+      }
+    },
+    "defesa": {
+      "aparece": "A conexão e a tentativa sem senha ficam nos registros do Windows ou do Samba.",
+      "proteger": "Desligue o acesso anônimo e de convidado, e dê cada pasta só a quem precisa."
+    }
+  },
+  "enum4linux": {
+    "descricao": "Pergunta a uma máquina Windows ou Samba o que ela conta: nomes, pastas, usuários e regras de senha.",
+    "ajuda": [
+      "enum4linux",
+      "-h"
+    ],
+    "pacote": "enum4linux",
+    "base": "0.9",
+    "nivel": "ativo",
+    "alvo": "rede",
+    "exemplo": "enum4linux -a 192.168.56.101",
+    "opcoes": {
+      "-a": {
+        "texto": "Faz todas as perguntas simples."
+      },
+      "-U": {
+        "texto": "Pede a lista de usuários."
+      },
+      "-S": {
+        "texto": "Pede a lista de pastas."
+      },
+      "-P": {
+        "texto": "Pede as regras de senha."
+      },
+      "-G": {
+        "texto": "Pede os grupos e quem está neles."
+      },
+      "-M": {
+        "texto": "Pede a lista de máquinas."
+      },
+      "-o": {
+        "texto": "Pergunta qual é o sistema."
+      },
+      "-i": {
+        "texto": "Pergunta sobre impressoras."
+      },
+      "-n": {
+        "texto": "Pergunta os nomes NetBIOS."
+      },
+      "-l": {
+        "texto": "Pergunta ao LDAP. Só em controlador de domínio."
+      },
+      "-d": {
+        "texto": "Mostra mais detalhes de usuários e pastas."
+      },
+      "-v": {
+        "texto": "Mostra os comandos que ele roda por baixo."
+      },
+      "-r": {
+        "texto": "Descobre usuários testando número por número.",
+        "aviso": "Faz centenas de perguntas à máquina e aparece fácil nos registros. Só em alvo seu ou com autorização."
+      },
+      "-R": {
+        "texto": "Define a faixa de números a testar.",
+        "valor": "faixa",
+        "aviso": "Faz centenas de perguntas à máquina e aparece fácil nos registros. Só em alvo seu ou com autorização."
+      },
+      "-K": {
+        "texto": "Continua testando até tantos números sem resposta.",
+        "valor": "quantidade",
+        "aviso": "Faz centenas de perguntas à máquina e aparece fácil nos registros. Só em alvo seu ou com autorização."
+      },
+      "-k": {
+        "texto": "Diz um usuário que você sabe que existe.",
+        "valor": "usuário"
+      },
+      "-w": {
+        "texto": "Define o grupo ou domínio.",
+        "valor": "grupo"
+      },
+      "-u": {
+        "texto": "Entra com este usuário.",
+        "valor": "usuário"
+      },
+      "-p": {
+        "texto": "Define a senha.",
+        "valor": "senha",
+        "aviso": "Use só usuário seu ou fornecido para o teste. A senha fica no histórico do terminal."
+      },
+      "-s": {
+        "texto": "Tenta adivinhar nomes de pastas com uma lista.",
+        "valor": "arquivo",
+        "aviso": "Isto é adivinhação, e não reconhecimento. Só com autorização que cite isso."
+      },
+      "-A": {
+        "texto": "Modo agressivo: tenta gravar nas pastas.",
+        "aviso": "Tenta gravar arquivos na máquina. Já passa do reconhecimento."
+      },
+      "-h": {
+        "texto": "Mostra a ajuda.",
+        "ajuda": true
+      }
+    },
+    "defesa": {
+      "aparece": "Faz várias conexões seguidas sem senha, que ficam nos registros da máquina.",
+      "proteger": "Bloqueie a sessão anônima, desligue o SMB 1 e libere as portas 139 e 445 só para quem precisa."
+    }
+  },
+  "enum4linux-ng": {
+    "descricao": "Versão nova do enum4linux. Pergunta a uma máquina Windows ou Samba o que ela conta.",
+    "ajuda": [
+      "enum4linux-ng",
+      "-h"
+    ],
+    "pacote": "enum4linux-ng",
+    "base": "1.3",
+    "nivel": "ativo",
+    "alvo": "rede",
+    "exemplo": "enum4linux-ng -A 192.168.56.101",
+    "opcoes": {
+      "-A": {
+        "texto": "Faz todas as perguntas simples."
+      },
+      "-As": {
+        "texto": "Faz as perguntas simples, sem os nomes NetBIOS."
+      },
+      "-U": {
+        "texto": "Pede a lista de usuários."
+      },
+      "-G": {
+        "texto": "Pede a lista de grupos."
+      },
+      "-Gm": {
+        "texto": "Pede os grupos e quem está neles."
+      },
+      "-S": {
+        "texto": "Pede a lista de pastas."
+      },
+      "-C": {
+        "texto": "Pede a lista de serviços."
+      },
+      "-P": {
+        "texto": "Pede as regras de senha."
+      },
+      "-O": {
+        "texto": "Pergunta qual é o sistema."
+      },
+      "-L": {
+        "texto": "Pergunta ao LDAP. Só em controlador de domínio."
+      },
+      "-I": {
+        "texto": "Pergunta sobre impressoras."
+      },
+      "-N": {
+        "texto": "Pergunta os nomes NetBIOS."
+      },
+      "-d": {
+        "texto": "Mostra mais detalhes de usuários e grupos."
+      },
+      "-v": {
+        "texto": "Mostra os comandos que ele roda por baixo."
+      },
+      "-R": {
+        "texto": "Descobre usuários testando número por número.",
+        "aviso": "Faz centenas de perguntas à máquina e aparece fácil nos registros. Só em alvo seu ou com autorização."
+      },
+      "-r": {
+        "texto": "Define a faixa de números a testar.",
+        "valor": "faixa",
+        "aviso": "Faz centenas de perguntas à máquina e aparece fácil nos registros. Só em alvo seu ou com autorização."
+      },
+      "-k": {
+        "texto": "Diz um usuário que você sabe que existe.",
+        "valor": "usuário"
+      },
+      "-w": {
+        "texto": "Define o grupo ou domínio.",
+        "valor": "grupo"
+      },
+      "-u": {
+        "texto": "Entra com este usuário.",
+        "valor": "usuário"
+      },
+      "-p": {
+        "texto": "Define a senha.",
+        "valor": "senha",
+        "aviso": "Use só usuário seu ou fornecido para o teste. A senha fica no histórico do terminal."
+      },
+      "-K": {
+        "texto": "Usa um bilhete do Kerberos.",
+        "valor": "arquivo"
+      },
+      "-H": {
+        "texto": "Entra com o código da senha, em vez da senha.",
+        "valor": "código",
+        "aviso": "Usar o código de uma senha capturada é invasão, e não reconhecimento."
+      },
+      "--local-auth": {
+        "texto": "Usa uma conta da própria máquina."
+      },
+      "-s": {
+        "texto": "Tenta adivinhar nomes de pastas com uma lista.",
+        "valor": "arquivo",
+        "aviso": "Isto é adivinhação, e não reconhecimento. Só com autorização que cite isso."
+      },
+      "-t": {
+        "texto": "Define quanto esperar, em segundos.",
+        "valor": "segundos"
+      },
+      "--keep": {
+        "texto": "Não apaga a configuração temporária."
+      },
+      "-oJ": {
+        "texto": "Salva em um arquivo JSON.",
+        "valor": "arquivo"
+      },
+      "-oY": {
+        "texto": "Salva em um arquivo YAML.",
+        "valor": "arquivo"
+      },
+      "-oA": {
+        "texto": "Salva em JSON e YAML.",
+        "valor": "arquivo"
+      },
+      "-h": {
+        "texto": "Mostra a ajuda.",
+        "ajuda": true,
+        "apelidos": [
+          "--help"
+        ]
+      }
+    },
+    "defesa": {
+      "aparece": "Faz várias conexões seguidas sem senha, que ficam nos registros da máquina.",
+      "proteger": "Bloqueie a sessão anônima, desligue o SMB 1 e libere as portas 139 e 445 só para quem precisa."
+    }
+  },
+  "snmpwalk": {
+    "descricao": "Pede ao SNMP, que serve para acompanhar aparelhos de rede, tudo o que ele conta.",
+    "ajuda": [
+      "snmpwalk",
+      "-h"
+    ],
+    "pacote": "snmp",
+    "base": "5.9",
+    "nivel": "ativo",
+    "alvo": "rede",
+    "colado": true,
+    "segundo": "A parte dos dados que você quer. 1.3.6.1.2.1.1 é a do sistema: nome, lugar e versão.",
+    "exemplo": "snmpwalk -v2c -c public 192.168.56.101 1.3.6.1.2.1.1",
+    "exige": {
+      "opcoes": [
+        "-v",
+        "-c",
+        "-u"
+      ],
+      "titulo": "Falta a versão e a comunidade",
+      "texto": "O SNMP precisa saber como perguntar. Exemplo: snmpwalk -v2c -c public 192.168.56.101"
+    },
+    "opcoes": {
+      "-v": {
+        "texto": "Escolhe a versão do SNMP.",
+        "valor": "versão",
+        "valores": {
+          "1": "A 1 é antiga e sem criptografia.",
+          "2c": "A 2c é comum e sem criptografia.",
+          "3": "A 3 aceita senha e criptografia."
+        }
+      },
+      "-c": {
+        "texto": "Define a comunidade, que funciona como uma senha. A que vem de fábrica costuma ser public. Testar várias é adivinhar senha.",
+        "valor": "comunidade"
+      },
+      "-u": {
+        "texto": "Define o usuário, na versão 3.",
+        "valor": "usuário"
+      },
+      "-l": {
+        "texto": "Define o nível de segurança, na versão 3.",
+        "valor": "nível"
+      },
+      "-a": {
+        "texto": "Define o tipo da senha, na versão 3.",
+        "valor": "tipo"
+      },
+      "-A": {
+        "texto": "Define a senha, na versão 3.",
+        "valor": "senha"
+      },
+      "-x": {
+        "texto": "Define a criptografia, na versão 3.",
+        "valor": "tipo"
+      },
+      "-X": {
+        "texto": "Define a senha da criptografia, na versão 3.",
+        "valor": "senha"
+      },
+      "-r": {
+        "texto": "Define quantas vezes tentar.",
+        "valor": "vezes"
+      },
+      "-t": {
+        "texto": "Define quanto esperar, em segundos.",
+        "valor": "segundos"
+      },
+      "-O": {
+        "texto": "Muda como o resultado aparece.",
+        "valor": "formato"
+      },
+      "-m": {
+        "texto": "Escolhe os dicionários que dão nome aos números.",
+        "valor": "lista"
+      },
+      "-M": {
+        "texto": "Diz onde ficam os dicionários.",
+        "valor": "pasta"
+      },
+      "-C": {
+        "texto": "Ajusta o comportamento da busca.",
+        "valor": "letras"
+      },
+      "-V": {
+        "texto": "Mostra a versão.",
+        "ajuda": true,
+        "apelidos": [
+          "--version"
+        ]
+      },
+      "-h": {
+        "texto": "Mostra a ajuda.",
+        "ajuda": true,
+        "apelidos": [
+          "--help"
+        ]
+      }
+    },
+    "defesa": {
+      "aparece": "Pergunta pela porta 161 UDP. Muitos aparelhos não registram isso, por isso vale vigiar na rede.",
+      "proteger": "Desligue o SNMP onde não usar, troque a comunidade padrão e prefira a versão 3, com senha."
+    }
+  },
   "_resultados": {
+    "rede_interna": {
+      "lista_sem_senha": [
+        "Mostra as pastas sem senha",
+        "Qualquer pessoa na rede pode ver a lista de compartilhamentos.\nComo corrigir: desligue o acesso anônimo no Windows ou no Samba.",
+        "media"
+      ],
+      "anonimo": [
+        "Aceita entrar sem usuário e senha",
+        "A sessão anônima deixa perguntar nomes, pastas e usuários.\nComo corrigir: bloqueie a sessão anônima. No Samba, use restrict anonymous = 2.",
+        "media"
+      ],
+      "pasta_aberta": [
+        "Pasta aberta sem senha",
+        "Dá para ver o conteúdo de: {nomes}.\nAtenção: abra só com autorização. Os arquivos podem ter dados pessoais.\nComo corrigir: tire o acesso de convidado e dê a pasta só a quem precisa.",
+        "alta"
+      ],
+      "usuarios": [
+        "Entrega a lista de usuários",
+        "A máquina mostrou {n} nome(s) de usuário sem pedir senha.\nAtenção: são dados pessoais. Não use a lista para tentar senhas.\nComo corrigir: bloqueie a sessão anônima.",
+        "media"
+      ],
+      "smb1": [
+        "SMB 1 ligado",
+        "É a versão antiga, usada pelo ataque WannaCry em 2017.\nComo corrigir: desligue o SMB 1 e use a versão 2 ou 3.",
+        "media"
+      ],
+      "assinatura": [
+        "Assinatura SMB não é obrigatória",
+        "Alguém no meio do caminho pode alterar a conversa.\nComo corrigir: exija a assinatura SMB.",
+        "media"
+      ],
+      "politica": [
+        "Regra de senha fraca",
+        "A máquina aceita senha curta ou não bloqueia depois de vários erros.\nComo corrigir: exija senha mais longa e bloqueie após algumas tentativas erradas.",
+        "baixa"
+      ],
+      "snmp_padrao": [
+        "SNMP com a senha de fábrica",
+        "A comunidade {nome} é a que vem no aparelho. Qualquer pessoa na rede pode ler estes dados.\nComo corrigir: troque a comunidade, ou use a versão 3, com senha.",
+        "media"
+      ],
+      "snmp_aberto": [
+        "SNMP sem criptografia",
+        "Nas versões 1 e 2c, os dados e a comunidade passam abertos na rede.\nComo corrigir: use a versão 3, com senha e criptografia.",
+        "baixa"
+      ],
+      "sem_resposta": [
+        "A máquina não respondeu",
+        "As portas do Windows, 139 e 445, não aceitaram conexão. Ela pode estar desligada, não ser Windows ou ter firewall.\nPróximo passo: veja as portas abertas com o nmap."
+      ],
+      "fechado": [
+        "Não aceita entrar sem senha",
+        "É o comportamento seguro. Sem um usuário, não dá para perguntar mais nada."
+      ],
+      "fim": "Tudo aqui foi a própria máquina que respondeu. O enum4linux só junta perguntas que já existem no Windows e no Samba.",
+      "snmp_mudo": [
+        "O SNMP não respondeu",
+        "Pode estar desligado, com firewall ou usar outra comunidade. O SNMP não avisa qual foi o motivo.\nPróximo passo: confira se a porta existe com sudo nmap -sU -p 161 no mesmo alvo."
+      ],
+      "snmp_nome": [
+        "Ele não conhece esse nome",
+        "Faltam os dicionários que traduzem os nomes. Use o número: 1.3.6.1.2.1.1 no lugar de system."
+      ],
+      "snmp_falta": [
+        "Faltou permissão ou versão",
+        "Diga a versão e a comunidade, como em -v2c -c public. Na versão 3, use -u com o usuário."
+      ],
+      "snmp_fim": "O próprio aparelho entregou estes dados. Podem aparecer programas, placas e contatos: trate como informação interna."
+    },
+    "nt_status": {
+      "NT_STATUS_ACCESS_DENIED": [
+        "Acesso negado",
+        "A máquina respondeu, mas não deixa ver isto sem permissão. É o comportamento seguro."
+      ],
+      "NT_STATUS_LOGON_FAILURE": [
+        "Usuário ou senha não aceitos",
+        "Confira o que escreveu. Não fique tentando senhas: isso pode bloquear a conta e já não é reconhecimento."
+      ],
+      "NT_STATUS_HOST_UNREACHABLE": [
+        "A máquina não foi encontrada",
+        "Confira o IP e se ela está ligada, com nmap -sn."
+      ],
+      "NT_STATUS_CONNECTION_REFUSED": [
+        "A máquina recusou a conexão",
+        "Ela está ligada, mas não compartilha pastas nesta porta."
+      ],
+      "NT_STATUS_IO_TIMEOUT": [
+        "A máquina não respondeu a tempo",
+        "Pode ter um firewall no caminho."
+      ],
+      "NT_STATUS_RESOURCE_NAME_NOT_FOUND": [
+        "O nome não foi encontrado",
+        "Use o IP no lugar do nome."
+      ],
+      "NT_STATUS_BAD_NETWORK_NAME": [
+        "Esta pasta não existe",
+        "Veja os nomes certos com smbclient -N -L."
+      ],
+      "NT_STATUS_ACCOUNT_LOCKED_OUT": [
+        "A conta está bloqueada",
+        "Houve muitas tentativas erradas. Pare e avise o dono da conta."
+      ],
+      "NT_STATUS_INVALID_NETWORK_RESPONSE": [
+        "A resposta não foi entendida",
+        "A máquina pode usar outra versão do protocolo."
+      ]
+    },
+    "netbios": {
+      "00": "nome da máquina",
+      "03": "serviço de mensagens",
+      "20": "compartilha arquivos",
+      "1b": "controlador principal do domínio",
+      "1c": "controlador de domínio",
+      "1d": "organiza a lista da rede",
+      "1e": "participa da escolha de quem organiza a rede"
+    },
+    "pastas": {
+      "IPC$": "canal interno do Windows, normal",
+      "ADMIN$": "pasta do sistema, só para administradores",
+      "C$": "disco inteiro, só para administradores",
+      "NETLOGON": "arquivos de login, de controlador de domínio",
+      "SYSVOL": "regras do domínio, de controlador de domínio",
+      "PRINT$": "programas das impressoras"
+    },
+    "tipos_pasta": {
+      "Disk": "pasta",
+      "IPC": "canal interno",
+      "Printer": "impressora"
+    },
     "mensagens": {
       "rustscan": [
         {"com_portas": true, "padrao": "Error Exit code", "titulo": "O nmap do final não terminou", "texto": "O rustscan achou as portas, mas o nmap que ele chama no fim parou com erro.\nPróximo passo: rode você mesmo o nmap sugerido."},

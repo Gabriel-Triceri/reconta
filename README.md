@@ -1,4 +1,4 @@
-# Reconta, versão 0.17
+# Reconta, versão 0.18
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
 
@@ -13,6 +13,7 @@ Ele informa e ensina. Não ataca, não explora falhas e não roda o comando que 
 | Domínio e nomes | `whois`, `subfinder`, `theHarvester`, `amass` |
 | DNS | `dig`, `host`, `nslookup`, `dnsrecon` |
 | Rede | `nmap`, `arp-scan`, `rustscan`, `masscan` |
+| Rede Windows e SNMP | `nbtscan`, `smbclient`, `enum4linux`, `enum4linux-ng`, `snmpwalk` |
 | Sites | `curl`, `whatweb`, `wafw00f`, `sslscan`, `httpx` (no Kali, `httpx-toolkit`) |
 
 ## Instalar ou atualizar
@@ -78,6 +79,8 @@ O que ele mostra:
   - anexos com linha do tempo, máquinas da rede, portas, o que falta testar e os resultados completos
 - **Cabeçalhos do site:** com o resultado do `curl -I`, mostra versões, proteções que faltam e para que serve cada cookie, sem mostrar o valor dele
 - **Código-fonte:** aponta senha em comentário, login sem HTTPS, versões, caminhos esquecidos e scripts de outros sites, com a linha de cada um. São sinais, e não provas
+- **Rede interna:** mostra os nomes, as pastas compartilhadas e o que cada máquina conta sem senha, e como fechar isso. Dos usuários, mostra só a quantidade
+- **Tipo provável da máquina:** servidor, computador Windows, impressora, roteador ou câmera, sempre com o motivo
 - **Limite de acesso:** quando o site responde 429, explica e sugere ir mais devagar
 - **Seleção incompleta:** diz qual linha faltou selecionar
 - **Copiar resumo:** alvo, portas, versões, falhas e correções, para colar no relatório da aula
@@ -152,6 +155,7 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 | `segredos.py`, `atualizacao.py` | Esconde senhas e confere se há versão nova |
 | `terminal.py` | Explica o que não é da ferramenta: `\|`, `&&`, `>`, `grep` |
 | `comparar.py`, `relatorio.py` | O que mudou entre dois resultados e o resumo para copiar |
+| `tipo_maquina.py` | Supõe se a máquina é servidor, impressora ou roteador, com o motivo |
 | `pagina.py` | Lê o código-fonte de uma página salva |
 | `montador.py` | Monta comandos a partir do alvo, do objetivo e da velocidade |
 | `investigacao.py`, `relatorio_arquivo.py`, `relatorio_pdf.py` | Itens, severidades e provas de uma investigação, o conteúdo do relatório e o desenho do PDF |

@@ -1,0 +1,6 @@
+$ nbtscan 192.168.56.102
+Doing NBT name scan for addresses from 192.168.56.102
+
+IP address       NetBIOS Name     Server    User             MAC address      
+------------------------------------------------------------------------------
+192.168.56.102       SERVIDOR         <server>  SERVIDOR         00:00:00:00:00:00
