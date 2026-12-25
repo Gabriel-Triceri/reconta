@@ -3,7 +3,7 @@
 import json
 import urllib.request
 
-AGENTE = "reconta/0.8"
+AGENTE = "reconta/0.9"
 
 
 def baixar(url, espera=45):

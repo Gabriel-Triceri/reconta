@@ -6,7 +6,7 @@ import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import GLib  # noqa: E402
+from gi.repository import GLib, Gtk  # noqa: E402
 
 import falhas  # noqa: E402
 from estilo import botao, pilha, rotulo  # noqa: E402
@@ -15,18 +15,22 @@ from estilo import botao, pilha, rotulo  # noqa: E402
 class PainelFalhas:
     """Métodos de falhas conhecidas usados pela classe Balao."""
 
-    def convite(self, v, onde):
-        """Explica o que será enviado e espera a pessoa pedir a consulta."""
-        area = self.por(pilha(8), onde)
+    def lista_versoes(self, versoes, onde):
+        """Explica o que será enviado e espera a pessoa pedir a consulta de cada programa."""
         self.por(
             rotulo(
-                f'A consulta envia ao NVD só "{v["nome"]} {v["versao"]}" e depois busca a chance de'
+                "A consulta envia ao NVD só o nome e a versão do programa, e depois busca a chance de"
                 " exploração no EPSS.",
                 "suave",
             ),
-            area,
+            onde,
         )
-        self.por(botao("Consultar na internet", lambda b: self.consultar(b, area, v), "forte"), area)
+        for v in versoes:
+            area = self.caixa(f"{v['nome']} {v['versao']}", onde=onde)
+            area = self.por(pilha(8), area)
+            b = botao("Consultar na internet", lambda b, a=area, v=v: self.consultar(b, a, v), "forte")
+            b.set_halign(Gtk.Align.START)
+            self.por(b, area)
 
     def consultar(self, b, area, v):
         """Consulta em segundo plano e mostra a resposta ou o erro."""
@@ -45,7 +49,7 @@ class PainelFalhas:
 
         def pronto(res, erro):
             if vez == self.vez:
-                for w in area.get_children()[2:]:
+                for w in area.get_children()[1:]:
                     area.remove(w)
                 if erro:
                     b.set_sensitive(True)

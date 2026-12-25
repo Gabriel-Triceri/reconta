@@ -77,4 +77,5 @@ class Memoria:
                 linhas += [prefixo + frase for frase in diferencas(historico[0][2], historico[1][2])]
         if not comparou:
             return None
-        return bloco("mudanca", "O que mudou", "\n".join(linhas) or "Nada mudou desde o resultado anterior.")
+        texto = "\n".join(linhas) or "Nada mudou desde o resultado anterior."
+        return bloco("mudanca", "O que mudou", texto, total=len(linhas))

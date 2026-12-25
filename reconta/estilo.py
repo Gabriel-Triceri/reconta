@@ -76,6 +76,23 @@ window.pop { background: transparent; }
 .pop button.abre { padding: 7px 2px; }
 .pop button.link:hover label { color: @tinta; }
 .pop .icone label { font-size: 17px; }
+.pop button.quadro { border-radius: 9px; padding: 6px 1px; }
+.pop button.quadro.aviso { background: @aviso; }
+.pop button.quadro.ok { background: @ok; }
+.pop .numero { font-size: 17px; font-weight: bold; }
+.pop .legenda { font-size: 12px; }
+.pop .abas { border-bottom: 1px solid @linha; padding: 0 6px; }
+.pop button.aba {
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 4px 1px;
+}
+.pop button.aba label { color: @suave; font-size: 12px; }
+.pop button.aba:hover label { color: @tinta; }
+.pop button.aba.atual { border-bottom-color: @botao; }
+.pop button.aba.atual label { color: @botao; font-weight: bold; }
 .pop button:disabled label { color: @suave; }
 .pop textview, .pop textview text, .pop entry { background: @campo; color: @tinta; caret-color: @tinta; }
 .pop textview { font-family: monospace; font-size: 13px; }

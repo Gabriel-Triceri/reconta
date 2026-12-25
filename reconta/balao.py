@@ -1,5 +1,6 @@
 """O balão de resposta do Reconta: pequeno por padrão, cresce só quando a pessoa pede."""
 
+import re
 import threading
 
 import gi
@@ -20,6 +21,7 @@ from motor import MAX_LETRAS, explicar  # noqa: E402
 from painel_config import PainelConfig  # noqa: E402
 from painel_falhas import PainelFalhas  # noqa: E402
 from painel_ia import PainelIA  # noqa: E402
+from painel_secoes import PainelSecoes, Secao  # noqa: E402
 from painel_trilha import PainelTrilha  # noqa: E402
 
 NOMES = {None: "Pronto para ajudar", "passivo": "Passivo", "leve": "Contato leve", "ativo": "Ativo"}
@@ -27,7 +29,7 @@ AVISOS = {"ativo": "Só em alvo seu ou com autorização por escrito."}
 LARG, MARGEM = 348, 15
 
 
-class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
+class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelSecoes, Gtk.Window):
     """Janela de resposta, presa ao ícone flutuante."""
 
     def __init__(self, icone):
@@ -51,11 +53,11 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
         fora.pack_start(self.topo, False, False, 0)
         self.sinal = Gtk.Box(spacing=8)
         self.topo.pack_start(self.sinal, True, True, 0)
-        self.topo.pack_end(botao("Fechar", lambda *_: self.hide(), "link"), False, False, 0)
-        engrenagem = botao("⚙", lambda *_: self.configuracoes(), "link", "icone")
-        engrenagem.set_tooltip_text("Configurações")
-        engrenagem.get_accessible().set_name("Configurações")
-        self.topo.pack_end(engrenagem, False, False, 0)
+        for sinal, nome, acao in (("✕", "Fechar", self.hide), ("⚙", "Configurações", self.configuracoes)):
+            b = botao(sinal, lambda _, acao=acao: acao(), "link", "icone")
+            b.set_tooltip_text(nome)
+            b.get_accessible().set_name(nome)
+            self.topo.pack_end(b, False, False, 0)
         self.topo.pack_end(
             botao("Escrever", lambda *_: self.mostrar_campo(not self.escrita.get_visible()), "link"),
             False,
@@ -63,6 +65,8 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
             0,
         )
 
+        self.barra = classes(Gtk.Box(no_show_all=True), "abas")
+        fora.pack_start(self.barra, False, False, 0)
         self.rolagem = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, margin_bottom=12)
         self.corpo = pilha(10, margin_start=MARGEM, margin_end=MARGEM)
         self.rolagem.add(self.corpo)
@@ -88,6 +92,8 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
         self.corpo.pack_start(self.escrita, False, False, 0)
         self.saida = pilha(10)
         self.corpo.pack_start(self.saida, False, False, 0)
+        self.detalhe = pilha(0, no_show_all=True)
+        self.corpo.pack_start(self.detalhe, False, False, 0)
         fora.show_all()
         self.boas_vindas()
 
@@ -96,7 +102,8 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
 
         def f():
             _, alt = self.corpo.get_preferred_height_for_width(LARG - 2)
-            alvo = max(40, min(alt, self.icone.altura_livre() - 74))
+            barra = self.barra.get_preferred_height()[1] + 10 if self.barra.get_visible() else 0
+            alvo = max(40, min(alt, self.icone.altura_livre() - 74 - barra))
             if self.rolagem.get_size_request() != (LARG - 2, alvo):
                 self.rolagem.set_size_request(LARG - 2, alvo)
             return False
@@ -154,14 +161,13 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
         self.vez += 1  # respostas atrasadas passam a ser ignoradas
         for f in self.saida.get_children():
             self.saida.remove(f)
+        self.limpar_secoes()
         for f in self.sinal.get_children():
             self.sinal.remove(f)
         self.sinal.pack_start(bola(nivel), False, False, 0)
         self.sinal.pack_start(rotulo(NOMES[nivel], "nivel"), True, True, 0)
         self.sinal.show_all()
         self.icone.mudar(nivel)
-        self.rolagem.get_vadjustment().set_value(0)
-        self.mudou()
 
     def por(self, w, onde=None):
         """Acrescenta uma peça à resposta e ajusta a altura."""
@@ -285,124 +291,150 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
         threading.Thread(target=trabalho, daemon=True).start()
 
     def mostrar(self, texto, r):
-        """Monta a resposta: o principal primeiro, e o resto em linhas que abrem."""
+        """Monta a primeira tela: o principal primeiro, e o resto no placar, que abre em abas."""
         self.limpar(r["nivel"])
-
-        def tipo(*t):
-            return [b for b in r["blocos"] if b["tipo"] in t]
-
-        ok = tipo("ok")
-        resumo = (
-            r["resumo"]
-            or (ok[0]["titulo"] if ok else "")
-            or ("" if r["nivel"] is None else "Conferi este comando")
-        )
-        if resumo:
-            self.por(rotulo(resumo.rstrip("."), "resumo"))
-        if r["nivel"] in AVISOS:
-            self.por(rotulo(AVISOS[r["nivel"]], "suave"))
+        tipos = {}
+        for b in r["blocos"]:
+            tipos.setdefault(b["tipo"], []).append(b)
         self.extras = []  # frases que não estão em r, mas entram no resumo para copiar
         mudanca = self.memoria.registrar(texto, r["alvo"]) if r["portas"] else None
         if mudanca:
             self.extras += [f"Mudança: {frase}" for frase in mudanca["texto"].split("\n")]
-            self.caixa(mudanca["titulo"], mudanca["texto"], "ok")
-        for b in tipo("erro", "aviso", "vazio"):
-            self.caixa(b["titulo"], b["texto"], b["tipo"] if b["tipo"] != "vazio" else None)
-        if r["corrigido"]:
-            self.comando(
-                self.caixa("Comando corrigido", r["corrigido"]["mudancas"], "ok"), r["corrigido"]["comando"]
-            )
-        if r["leve"]:
-            self.comando(self.caixa("Versão mais leve", r["leve"]["mudancas"], "ok"), r["leve"]["comando"])
+
+        resumo = self.manchete(r, tipos)
+        if r["nivel"] in AVISOS and not r["resultado"]:
+            self.por(rotulo(AVISOS[r["nivel"]], "suave"))
+        if r["portas"]:  # em um resultado, os números vêm antes dos avisos
+            self.explicacao(r, tipos, mudanca, resumo)
+        for tipo in ("erro", "aviso", "vazio"):
+            for b in tipos.get(tipo, []):
+                self.caixa(b["titulo"], b["texto"], tipo if tipo != "vazio" else None)
+        for titulo, dados in (("Comando corrigido", r["corrigido"]), ("Versão mais leve", r["leve"])):
+            if dados:
+                self.comando(self.caixa(titulo, dados["mudancas"], "ok"), dados["comando"])
         for b in r["blocos"]:  # sugestões de comando: dúvidas e instalação
             if b.get("comando"):
                 self.comando(self.caixa(b["titulo"], b["texto"]), b["comando"])
+        if not r["portas"]:
+            self.explicacao(r, tipos, mudanca, resumo)
         if r["proximos"]:
             self.passo(r["proximos"][0])
-        g = self.por(pilha(0))  # linhas que abrem, coladas umas nas outras
-        alertas = tipo("alerta")
-        if alertas:
-            self.abre(
-                "Merece atenção", lambda d: self.lista_alertas(alertas, d), str(len(alertas)), g, aberto=True
-            )
         outras = r["proximos"][1:]
         if outras:
-            self.abre("Outras sugestões", lambda d: [self.passo(p, d) for p in outras], str(len(outras)), g)
-
-        if r["trilha"]:
-            self.linha_trilha(r["trilha"], g)
-
-        portas = [b for b in tipo("porta") if "/" in b["titulo"]]
-        partes = tipo("parte")
-        textos = (
-            tipo("mensagem")
-            + [b for b in tipo("info") if not b.get("comando")]
-            + [b for b in tipo("porta") if "/" not in b["titulo"]]
-        )
-        so_textos = not portas and (not partes or r["nivel"] is None)
-        if portas:
-            self.abre(
-                "Entender cada porta",
-                lambda d: (
-                    self.lista_portas(r["blocos"], d),
-                    [self.caixa(b["titulo"], b["texto"], onde=d) for b in textos],
-                ),
-                str(len(portas)),
-                g,
-            )
-        if partes:
-            self.abre(
-                "Entender cada parte",
-                lambda d: [self.caixa(b["titulo"], b["texto"], onde=d, mono=True) for b in partes],
-                str(len(partes)),
-                g,
-                aberto=r["nivel"] is None,
-            )
-        if textos and not portas:
-            if so_textos and len(textos) <= 3:
-                for b in textos:  # o título não repete o resumo
-                    if b["titulo"] == resumo.rstrip("."):
-                        self.por(rotulo(b["texto"]))
-                    else:
-                        self.caixa(b["titulo"], b["texto"])
-                self.saida.reorder_child(g, -1)
-            else:
-                self.abre(
-                    "Mais detalhes",
-                    lambda d: [self.caixa(b["titulo"], b["texto"], onde=d) for b in textos],
-                    str(len(textos)),
-                    g,
-                )
-        scripts = tipo("script")
-        if scripts:
-            self.abre(
-                "O que os scripts acharam",
-                lambda d: [self.caixa(b["titulo"], b["texto"], onde=d) for b in scripts],
-                str(len(scripts)),
-                g,
-            )
-        for v in r["versoes"]:
-            self.abre("Falhas conhecidas", lambda d, v=v: self.convite(v, d), f"{v['nome']} {v['versao']}", g)
-        if r["desconhecidas"]:
-            n = len(r["desconhecidas"])
-            self.abre(
-                "Linhas que ainda não conheço",
-                lambda d: self.por(
-                    rotulo(
-                        "\n".join(conteudo[:90] for conteudo in r["desconhecidas"][:8])
-                        + ("\n…" if n > 8 else ""),
-                        "mono",
-                    ),
-                    d,
-                ),
-                str(n),
-                g,
-            )
-        if r["defesa"]:
-            self.abre("Como se defender", lambda d: self.por(rotulo(r["defesa"]["texto"]), d), onde=g)
+            self.abre("Outras sugestões", lambda d: [self.passo(p, d) for p in outras], str(len(outras)))
         if ler_cfg().get("curiosidades", True) and (r["versoes"] or r["dominio"]):
             self.mostrar_curiosidades(r["versoes"], r["dominio"])
         self.rodape(texto, r)
+
+    def explicacao(self, r, tipos, mudanca, resumo):
+        """Mostra os textos curtos e o placar com o restante."""
+        textos = self.textos_soltos(r, tipos, resumo)
+        self.placar(self.montar_secoes(r, tipos, mudanca, textos))
+
+    def manchete(self, r, tipos):
+        """Escreve a frase principal, com o número de alertas, e a devolve sem os alertas."""
+        frase = r["resumo"] or (tipos["ok"][0]["titulo"] if "ok" in tipos else "")
+        if not frase and r["nivel"]:
+            frase = "Conferi este comando"
+        frase, n = frase.rstrip("."), len(tipos.get("alerta", []))
+        if frase:
+            # com alertas, a lista de portas fica só na aba, para a frase caber em uma linha
+            mostrada = re.sub(r" \([^)]*\)", "", frase) if n else frase
+            alertas = f", {n} alerta{'s' if n > 1 else ''}" if n else ""
+            self.por(rotulo(mostrada + alertas, "resumo"))
+        return frase
+
+    def textos_soltos(self, r, tipos, resumo):
+        """Mostra explicações curtas já na primeira tela. Devolve as que precisam ir para uma aba."""
+        if "parte" in tipos and r["nivel"] is None:  # só uma opção ou palavra: a explicação é a resposta
+            self.lista_caixas(tipos.pop("parte"), self.saida, mono=True)
+        portas = tipos.get("porta", [])
+        textos = (
+            tipos.get("mensagem", [])
+            + [b for b in tipos.get("info", []) if not b.get("comando")]
+            + [b for b in portas if "/" not in b["titulo"]]
+        )
+        tipos["porta"] = [b for b in portas if "/" in b["titulo"]]
+        if tipos["porta"] or "parte" in tipos or len(textos) > 3:
+            return textos
+        for b in textos:
+            if b["titulo"] == resumo:  # o título não repete a frase principal
+                self.por(rotulo(b["texto"]))
+            else:
+                self.caixa(b["titulo"], b["texto"])
+        return []
+
+    def montar_secoes(self, r, tipos, mudanca, textos):
+        """Decide quais assuntos viram quadros e abas, e o que entra em cada um."""
+        portas, partes, alertas = tipos["porta"], tipos.get("parte", []), tipos.get("alerta", [])
+        scripts, secoes = tipos.get("script", []), []
+
+        def complementos(d):
+            """O que acompanha o assunto principal, em linhas que abrem."""
+            grupo = self.por(pilha(0), d)
+            if scripts:
+                n = str(len(scripts))
+                self.abre("O que os scripts acharam", lambda x: self.lista_caixas(scripts, x), n, grupo)
+            if textos and (portas or partes):
+                self.abre("Mais detalhes", lambda x: self.lista_caixas(textos, x), str(len(textos)), grupo)
+            if r["desconhecidas"]:
+                n = str(len(r["desconhecidas"]))
+                self.abre("Linhas que ainda não conheço", lambda x: self.lista_desconhecidas(r, x), n, grupo)
+            if r["defesa"]:
+                self.abre("Como se defender", lambda x: self.por(rotulo(r["defesa"]["texto"]), x), onde=grupo)
+
+        if portas:
+            secoes.append(
+                Secao(
+                    "Portas",
+                    str(len(portas)),
+                    lambda d: (self.lista_portas(r["blocos"], self.por(pilha(0), d)), complementos(d)),
+                )
+            )
+        elif partes:
+            secoes.append(
+                Secao(
+                    "Partes",
+                    str(len(partes)),
+                    lambda d: (self.lista_caixas(partes, d, mono=True), complementos(d)),
+                )
+            )
+        elif textos or scripts or r["desconhecidas"] or r["defesa"]:
+            secoes.append(
+                Secao(
+                    "Detalhes",
+                    str(len(textos)) if textos else "ver",
+                    lambda d: (self.lista_caixas(textos, d), complementos(d)),
+                )
+            )
+        if alertas:
+            secoes.append(
+                Secao("Atenção", str(len(alertas)), lambda d: self.lista_alertas(alertas, d), "aviso")
+            )
+        if mudanca:
+            n = mudanca["total"]
+            secoes.append(
+                Secao("Mudou", str(n), lambda d: self.por(rotulo(mudanca["texto"]), d), "ok" if n else "")
+            )
+        if r["versoes"]:
+            secoes.append(Secao("Falhas", "ver", lambda d: self.lista_versoes(r["versoes"], d)))
+        if r["trilha"]:
+            t = r["trilha"]
+            etapa = f"{t['atual'] + 1}/{len(t['etapas'])}"
+            secoes.append(Secao("Trilha", etapa, lambda d: self.mostrar_trilha(t, d)))
+        return secoes
+
+    def lista_caixas(self, blocos, onde, mono=False):
+        """Uma caixa com título e texto para cada bloco."""
+        for b in blocos:
+            self.caixa(b["titulo"], b["texto"], onde=onde, mono=mono)
+
+    def lista_desconhecidas(self, r, onde):
+        """As primeiras linhas que o Reconta não reconheceu."""
+        linhas = [linha[:90] for linha in r["desconhecidas"][:8]]
+        if len(r["desconhecidas"]) > 8:
+            linhas.append("…")
+        self.por(rotulo("\n".join(linhas), "mono"), onde)
 
     def mostrar_curiosidades(self, versoes, dominio):
         """Pesquisa em segundo plano e mostra cada curiosidade assim que ela chega."""
@@ -432,7 +464,11 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
         self.por(c, onde)
 
     def lista_alertas(self, alertas, onde):
-        """Uma linha que abre para cada resultado de script que merece atenção."""
+        """Até 3 alertas já abertos. Se houver mais, uma linha que abre para cada um."""
+        if len(alertas) <= 3:
+            for b in alertas:
+                self.caixa(b["titulo"], b["texto"], "aviso", onde)
+            return
         lista = classes(self.por(pilha(0), onde), "caixa", "aviso")
         for b in alertas:
             self.abre(b["titulo"], lambda d, b=b: self.por(rotulo(b["texto"]), d), onde=lista)
@@ -479,6 +515,9 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, Gtk.Window):
                 False,
                 0,
             )
+        if len(linha.get_children()) == 2:  # três botões não cabem na largura do balão
+            self.por(linha)
+            linha = Gtk.Box()
         linha.pack_start(botao("Isso não ajudou", guardar, "link"), False, False, 0)
         self.por(linha)
 

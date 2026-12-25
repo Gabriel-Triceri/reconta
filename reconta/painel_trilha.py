@@ -11,11 +11,6 @@ from estilo import pilha, rotulo  # noqa: E402
 class PainelTrilha:
     """Métodos da trilha usados pela classe Balao."""
 
-    def linha_trilha(self, t, onde):
-        """Linha que abre e mostra a etapa atual, a próxima e a lista completa."""
-        total = len(t["etapas"])
-        self.abre("Trilha", lambda d: self.mostrar_trilha(t, d), f"etapa {t['atual'] + 1} de {total}", onde)
-
     def trilha_inteira(self):
         """Trilha completa, para quem não sabe por onde começar."""
         self.limpar()

@@ -1,4 +1,4 @@
-# Reconta, versão 0.8
+# Reconta, versão 0.9
 
 Um assistente que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**.
 
@@ -35,6 +35,8 @@ Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é
 
 **Configurações:** clique na engrenagem ⚙ no topo do balão. Lá ficam a chave da IA, o balão escuro, as curiosidades automáticas, o atalho e o início junto com o Kali.
 
+**Placar e abas:** a primeira tela mostra a frase principal, os números e o próximo comando. Clique em um número, como **3 portas** ou **2 atenção**, para abrir o assunto em uma aba. **Resumo** volta para a primeira tela.
+
 O que ele mostra:
 
 - **Resumo** em uma linha, no topo
@@ -44,9 +46,9 @@ O que ele mostra:
 - **Nível de contato:** verde (passivo), amarelo (leve) ou vermelho (ativo)
 - **O que fazer agora:** próximo comando com o alvo preenchido, para copiar
 - **Visão de defesa:** como aquilo aparece para o alvo e como se proteger
-- **Merece atenção:** o que os scripts do nmap (`-sC`) acharam de importante, como FTP sem senha, e como corrigir
+- **Atenção:** o que os scripts do nmap (`-sC`) acharam de importante, como FTP sem senha, e como corrigir
 - **Falhas conhecidas** de Apache, nginx, IIS, Tomcat, PHP, WordPress, OpenSSH, vsftpd, ProFTPD, Samba, MySQL e MariaDB
-- **O que mudou:** compara dois resultados do nmap do mesmo alvo, enquanto o programa está aberto
+- **Mudou:** compara dois resultados do nmap do mesmo alvo, enquanto o programa está aberto
 - **Copiar resumo:** alvo, portas, versões, falhas e correções, para colar no relatório da aula
 - **Curiosidade:** pesquisa sozinho se a versão ainda recebe correções e quem registrou o domínio
 - **Isso não ajudou:** anota o que faltou, só no seu computador
