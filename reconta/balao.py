@@ -26,6 +26,7 @@ from painel_config import PainelConfig  # noqa: E402
 from painel_dominio import PainelDominio  # noqa: E402
 from painel_falhas import PainelFalhas  # noqa: E402
 from painel_ia import PainelIA  # noqa: E402
+from painel_investigacao import PainelInvestigacao  # noqa: E402
 from painel_ip import PainelIp  # noqa: E402
 from painel_secoes import PainelSecoes, Secao  # noqa: E402
 from painel_trilha import PainelTrilha  # noqa: E402
@@ -42,6 +43,7 @@ class Balao(
     PainelTrilha,
     PainelIp,
     PainelDominio,
+    PainelInvestigacao,
     PainelSecoes,
     Gtk.Window,
 ):
@@ -82,6 +84,11 @@ class Balao(
             0,
         )
 
+        self.investigacao = None
+        self.faixa = classes(Gtk.Box(spacing=8, no_show_all=True), "faixa")
+        self.faixa.set_margin_start(MARGEM)
+        self.faixa.set_margin_end(MARGEM)
+        fora.pack_start(self.faixa, False, False, 0)
         self.nome_ficha = rotulo("", "resumo")  # domínio investigado, acima das abas
         self.nome_ficha.set_no_show_all(True)
         self.nome_ficha.set_margin_start(MARGEM)
@@ -126,7 +133,7 @@ class Balao(
             _, alt = self.corpo.get_preferred_height_for_width(LARG - 2)
             barra = sum(
                 w.get_preferred_height_for_width(LARG - 2)[1] + 10
-                for w in (self.nome_ficha, self.barra)
+                for w in (self.faixa, self.nome_ficha, self.barra)
                 if w.get_visible()
             )
             alvo = max(40, min(alt, self.icone.altura_livre() - 74 - barra))
@@ -190,6 +197,7 @@ class Balao(
             self.saida.remove(f)
         self.limpar_secoes()
         self.nome_ficha.hide()
+        self.mostrar_faixa()
         for f in self.sinal.get_children():
             self.sinal.remove(f)
         self.sinal.pack_start(bola(nivel), False, False, 0)
@@ -287,6 +295,8 @@ class Balao(
                 "suave",
             )
         )
+        nome = "Ver a investigação" if self.investigacao else "Começar investigação"
+        self.por(botao(nome, lambda *_: self.comecar_investigacao()))
         self.por(botao("Abrir scan salvo do nmap", lambda *_: self.abrir_arquivo()))
         self.por(botao("Ver a trilha do reconhecimento", lambda *_: self.trilha_inteira()))
         self.avisar_versao()
@@ -411,6 +421,9 @@ class Balao(
             self.abre("Outras sugestões", lambda d: [self.passo(p, d) for p in outras], str(len(outras)))
         if ler_cfg().get("curiosidades", True) and (r["versoes"] or r["dominio"]):
             self.mostrar_curiosidades(r["versoes"], r["dominio"])
+        if self.investigacao:
+            item = self.investigacao.acrescentar(texto, r, self.extras, bool(escondidos))
+            self.guardar_no_relatorio(item)
         self.rodape(texto, r)
         self.avisar_versao()
 

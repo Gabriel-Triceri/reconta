@@ -116,6 +116,8 @@ class PainelDominio:
         if comando := dominio.comando_sites(nome, r):
             self.passo(("Ver quais sites respondem", comando, "leve"), d)
         if dominio.completo(r):
+            if self.investigacao:
+                self.guardar_no_relatorio(self.investigacao.acrescentar_ficha(nome, r), d)
             self._rodape_ficha(nome, d)
 
     def _quadros(self, r, d):

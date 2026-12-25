@@ -81,6 +81,12 @@ def suporte(versao):
     return texto
 
 
+def suporte_ja_consultado(versao):
+    """O mesmo texto de suporte, sem usar a internet, ou None se ainda não foi consultado."""
+    produto = next((p.get("suporte") for p in BASE["produtos"] if p["nome"] == versao["nome"]), None)
+    return suporte(versao) if f"{SUPORTE}/{produto}/" in _memoria else None
+
+
 def principal(dominio):
     """Domínio que foi registrado: loja.exemplo.com.br vira exemplo.com.br."""
     partes = dominio.lower().rstrip(".").split(".")

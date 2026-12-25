@@ -53,6 +53,7 @@ window.pop { background: transparent; }
 .pop .nome { font-weight: bold; }
 .pop .mono { font-family: monospace; font-size: 13px; }
 .pop .caixa { background: @caixa; border-radius: 8px; padding: 10px 12px; }
+.pop .faixa { background: @ia; border-radius: 8px; padding: 4px 6px 4px 12px; }
 .pop .erro { background: @erro; }
 .pop .aviso { background: @aviso; }
 .pop .ok { background: @ok; }

@@ -248,11 +248,24 @@ class Icone(Gtk.Window):
         self.popup.present()
         self.encostar_balao()
 
+    def pedir_saida(self):
+        """Fecha o programa. Com um relatório ainda não salvo, pergunta antes."""
+        inv = self.popup.investigacao
+        if inv and inv.itens and not inv.salvo:
+            self.popup.encerrar(self.sair)
+            self.abrir()
+        else:
+            self.sair()
+
     def menu(self, e):
         """Menu do botão direito."""
         m = Gtk.Menu()
         ajustes = Gtk.MenuItem(label="Configurações")
         ajustes.connect("activate", lambda *_: (self.popup.configuracoes(), self.abrir()))
+        investigar = Gtk.MenuItem(
+            label="Ver a investigação" if self.popup.investigacao else "Começar investigação"
+        )
+        investigar.connect("activate", lambda *_: (self.popup.comecar_investigacao(), self.abrir()))
         arquivo = Gtk.MenuItem(label="Abrir scan salvo do nmap…")
         arquivo.connect("activate", lambda *_: (self.abrir(), self.popup.abrir_arquivo()))
         limpar = Gtk.MenuItem(label="Limpar texto e explicação")
@@ -272,8 +285,8 @@ class Icone(Gtk.Window):
             ),
         )
         sair = Gtk.MenuItem(label="Sair")
-        sair.connect("activate", lambda *_: self.sair())
-        for i in (arquivo, ajustes, limpar, lista, esconder, Gtk.SeparatorMenuItem(), sair):
+        sair.connect("activate", lambda *_: self.pedir_saida())
+        for i in (investigar, arquivo, ajustes, limpar, lista, esconder, Gtk.SeparatorMenuItem(), sair):
             m.append(i)
         m.show_all()
         m.attach_to_widget(self)

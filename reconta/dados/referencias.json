@@ -1,0 +1,36 @@
+{
+  "_sobre": "Referências oficiais de cada achado. padrao é procurado no título e no texto. WSTG só entra se o número for o mesmo na versão estável e na mais nova do guia.",
+  "nomes": {
+    "CWE-125": "leitura fora do limite da memória",
+    "CWE-306": "falta de login em função importante",
+    "CWE-327": "criptografia fraca ou quebrada",
+    "CWE-406": "servidor que amplia tráfego",
+    "CWE-441": "servidor usado como intermediário",
+    "CWE-527": "repositório de código exposto",
+    "CWE-548": "lista de arquivos exposta",
+    "CWE-614": "cookie sem secure",
+    "CWE-924": "mensagem sem proteção contra alteração",
+    "CWE-1004": "cookie sem httponly",
+    "CWE-1104": "programa sem suporte",
+    "CWE-1395": "programa com falha conhecida",
+    "WSTG-CRYP-01": "HTTPS fraco",
+    "WSTG-INFO-03": "arquivos que revelam informação",
+    "WSTG-SESS-02": "proteção dos cookies"
+  },
+  "regras": [
+    {"padrao": "^Pasta \\.(git|svn) exposta", "codigos": ["CWE-527"]},
+    {"padrao": "httponly flag not set", "codigos": ["CWE-1004", "WSTG-SESS-02"]},
+    {"padrao": "secure flag not set", "codigos": ["CWE-614", "WSTG-SESS-02"]},
+    {"padrao": "^Lista de arquivos aberta", "codigos": ["CWE-548"]},
+    {"padrao": "^(Protocolos e cifras HTTPS|SSLv2 ligado|Protocolos antigos ligados|Cifras fracas)", "codigos": ["CWE-327", "WSTG-CRYP-01"]},
+    {"padrao": "^SSH versão 1", "codigos": ["CWE-327"]},
+    {"padrao": "^(FTP aberto sem senha|Segurança da área remota|Tela do Linux aberta|Banco MongoDB sem senha|Dados do Redis)", "codigos": ["CWE-306"]},
+    {"padrao": "^DNS responde a qualquer pessoa", "codigos": ["CWE-406"]},
+    {"padrao": "^(Pode ser um proxy aberto|Teste de desvio pelo FTP)", "codigos": ["CWE-441"]},
+    {"padrao": "^Segurança do compartilhamento", "codigos": ["CWE-924"]},
+    {"padrao": "^Afetado pela Heartbleed", "codigos": ["CWE-125"]},
+    {"padrao": "^Pastas que o site pede", "codigos": ["WSTG-INFO-03"]},
+    {"padrao": "sem suporte$", "codigos": ["CWE-1104"]},
+    {"padrao": "com falhas conhecidas$", "codigos": ["CWE-1395"]}
+  ]
+}

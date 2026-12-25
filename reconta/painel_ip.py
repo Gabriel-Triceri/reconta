@@ -129,7 +129,7 @@ class PainelIp:
             area,
         )
         if linha := ip_publico.frase(ip, resposta):
-            self.extras = [x for x in self.extras if not x.startswith(f"IP {ip}:")] + [linha]
+            self.extras[:] = [x for x in self.extras if not x.startswith(f"IP {ip}:")] + [linha]
 
     def _dado(self, nome, valor, onde):
         """Linha com o nome à esquerda e o valor à direita."""
