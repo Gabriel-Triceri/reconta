@@ -42,7 +42,7 @@ class Configuracoes(unittest.TestCase):
             troca = mock.patch.multiple(alvo, **trocas)
             troca.start()
             self.addCleanup(troca.stop)
-        self.balao = Balao(mock.Mock())
+        self.balao = Balao(mock.Mock(**{"altura_livre.return_value": 800}))
         self.addCleanup(self.balao.destroy)
         self.balao.configuracoes()
 

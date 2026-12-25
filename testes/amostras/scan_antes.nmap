@@ -1,0 +1,32 @@
+# Nmap 7.993 scan initiated Fri Dec 25 19:17:38 2026 as: /usr/lib/nmap/nmap -sV -oA /o/antes 172.30.0.1-60
+Nmap scan report for 172.30.0.1
+Host is up (0.0000030s latency).
+All 1000 scanned ports on 172.30.0.1 are in ignored states.
+Not shown: 1000 closed tcp ports (reset)
+MAC Address: D6:BD:01:17:F0:A7 (Unknown)
+
+Nmap scan report for l1.labr22 (172.30.0.11)
+Host is up (0.0000040s latency).
+Not shown: 998 closed tcp ports (reset)
+PORT   STATE SERVICE VERSION
+22/tcp open  ssh     OpenSSH 9.6p1 Debian 3 (protocol 2.0)
+80/tcp open  http    Apache httpd 2.4.49 ((Unix))
+MAC Address: FE:59:4E:49:64:5A (Unknown)
+
+Nmap scan report for l2.labr22 (172.30.0.12)
+Host is up (0.0000050s latency).
+Not shown: 998 closed tcp ports (reset)
+PORT   STATE SERVICE VERSION
+21/tcp open  ftp     vsftpd 3.0.3
+22/tcp open  ssh     OpenSSH 9.6p1 Debian 3 (protocol 2.0)
+MAC Address: 2E:4D:B9:79:C5:F3 (Unknown)
+
+Nmap scan report for l3.labr22 (172.30.0.13)
+Host is up (0.0000040s latency).
+Not shown: 999 closed tcp ports (reset)
+PORT   STATE SERVICE VERSION
+80/tcp open  http    Apache httpd 2.4.49 ((Unix))
+MAC Address: 46:21:BF:4D:0B:A1 (Unknown)
+
+Service detection performed. Please report any incorrect results at https://nmap.org/submit/ .
+# Nmap done at Fri Dec 25 19:17:45 2026 -- 60 IP addresses (4 hosts up) scanned in 7.83 seconds

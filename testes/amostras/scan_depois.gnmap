@@ -1,0 +1,10 @@
+# Nmap 7.993 scan initiated Fri Dec 25 19:17:51 2026 as: /usr/lib/nmap/nmap -sV -oA /o/depois 172.30.0.1-60
+Host: 172.30.0.1 ()	Status: Up
+Host: 172.30.0.1 ()	Ports: 	Ignored State: closed (1000)
+Host: 172.30.0.11 (l1.labr22)	Status: Up
+Host: 172.30.0.11 (l1.labr22)	Ports: 22/open/tcp//ssh//OpenSSH 9.6p1 Debian 3 (protocol 2.0)/, 80/open/tcp//http//Apache httpd 2.4.62 ((Unix))/, 3306/open/tcp//mysql?///	Ignored State: closed (997)
+Host: 172.30.0.12 (l2.labr22)	Status: Up
+Host: 172.30.0.12 (l2.labr22)	Ports: 22/open/tcp//ssh//OpenSSH 9.6p1 Debian 3 (protocol 2.0)/	Ignored State: closed (999)
+Host: 172.30.0.40 (l4.labr22)	Status: Up
+Host: 172.30.0.40 (l4.labr22)	Ports: 445/open/tcp//microsoft-ds?///	Ignored State: closed (999)
+# Nmap done at Fri Dec 25 19:17:59 2026 -- 60 IP addresses (4 hosts up) scanned in 8.01 seconds

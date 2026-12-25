@@ -10,9 +10,11 @@ import sys
 import textwrap
 from pathlib import Path
 
+import dois_scans
 import motor
 import reteste
 import scan_salvo
+import segredos
 from rede import VERSAO
 
 AJUDA = f"""Reconta {VERSAO}: explica comandos e resultados de reconhecimento. Não roda o comando.
@@ -26,6 +28,7 @@ Como usar:
 Opções, sempre antes do texto:
   --tudo       mostra também a explicação de cada porta e como se defender
   --conferir   mostra o que rodar para conferir um relatório salvo: reconta --conferir relatorio.html
+  --comparar   mostra o que mudou entre dois scans salvos: reconta --comparar antes.xml depois.xml
   --janela     abre o Reconta na área de trabalho
   --sem-cor    não usa cores
   --versao     mostra a versão
@@ -38,6 +41,8 @@ NIVEIS = {
 }
 CONTROLE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 MAX_PORTAS = 40
+MAX_MUDANCAS = 40
+CLASSES = {"aviso": "aviso", "ok": "ok", None: "titulo"}  # cor das explicações da comparação
 
 
 class Tela:
@@ -167,6 +172,66 @@ def explicar(texto, tudo=False, cor=False, largura=80):
     return "\n".join(tela.linhas).strip("\n")
 
 
+def _abrir_dois(argumentos):
+    """Os dois scans de --comparar. A mensagem de erro diz qual dos arquivos falhou."""
+    if len(argumentos) != 2:
+        raise scan_salvo.FalhaArquivo("Escolha dois arquivos: reconta --comparar antes.xml depois.xml")
+    scans = []
+    for caminho in argumentos:
+        try:
+            scans.append(dois_scans.abrir(caminho))
+        except scan_salvo.FalhaArquivo as e:
+            raise scan_salvo.FalhaArquivo(f"{segredos.limpar(Path(caminho).name)}: {e}") from e
+    return scans
+
+
+def mostrar_comparacao(comparacao, tudo=False, cor=False, largura=80):
+    """O que mudou entre dois scans, pronto para imprimir."""
+    tela = Tela(cor, largura)
+    tela.por(dois_scans.titulo(comparacao), "titulo")
+    for nome, scan in (("Antes: ", comparacao.antes), ("Depois:", comparacao.depois)):
+        tela.por(f"{nome} {scan.arquivo}, {dois_scans.quando(scan)}", "suave")
+    if comparacao.avisos:
+        tela.secao("COMPARE COM CUIDADO", "aviso")
+        for aviso in comparacao.avisos:
+            tela.por(aviso, None, 2)
+        if comparacao.refazer:
+            tela.por("Para comparar direito, rode igual ao primeiro:", None, 2)
+            tela.comando(comparacao.refazer)
+    certas = [m for m in comparacao.mudancas if m.tipo != dois_scans.INCERTA]
+    incertas = [m for m in comparacao.mudancas if m.tipo == dois_scans.INCERTA]
+    for titulo, lista in (("O QUE MUDOU", certas), ("NÃO DEU PARA CONFIRMAR", incertas)):
+        if lista:
+            tela.secao(titulo)
+            _mudancas(lista, tela, tudo)
+    if certas and not tudo:
+        tela.por("Para ver o que cada mudança pode significar, use --tudo.", "suave")
+    return "\n".join(tela.linhas)
+
+
+def _mudancas(lista, tela, tudo):
+    """As mudanças de cada máquina. Com --tudo, mostra também o que elas podem significar."""
+    mostradas = lista if tudo else lista[:MAX_MUDANCAS]
+    grupos = {}
+    for m in mostradas:
+        grupos.setdefault(m.maquina, []).append(m)
+    for maquina, mudancas in grupos.items():
+        tela.por(maquina, "titulo", 2)
+        for m in mudancas:
+            tela.por(f"{dois_scans.nome_do_tipo(m)}: {m.texto}", None, 4)
+            if valores := dois_scans.valores(m):
+                tela.por(valores, "suave", 6)
+        if tudo:
+            for titulo, texto, classe in dois_scans.explicar(mudancas):
+                tela.por(titulo, CLASSES[classe], 4)
+                tela.por(texto, None, 6)
+            if passo := dois_scans.proximo(mudancas):
+                tela.por(passo[0], None, 4)
+                tela.comando(passo[1])
+    if len(lista) > len(mostradas):
+        tela.por(f"… e mais {len(lista) - len(mostradas)}. Use --tudo para ver todas.", "suave", 2)
+
+
 def _relatorio(anterior):
     """O que rodar para conferir um relatório salvo."""
     linhas = [f"{anterior.nome}, relatório de {anterior.data}. Para conferir de novo, rode:"]
@@ -205,7 +270,8 @@ def main(argumentos):
     """Lê as opções, que vêm antes do texto, e imprime a explicação. Devolve o código de saída."""
     opcoes = set()
     while argumentos and argumentos[0] in (
-        "--tudo", "--janela", "--conferir", "--sem-cor", "--versao", "--ajuda", "-h", "--help", "--version"
+        "--tudo", "--janela", "--conferir", "--comparar",
+        "--sem-cor", "--versao", "--ajuda", "-h", "--help", "--version"
     ):  # fmt: skip
         opcoes.add(argumentos.pop(0))
     if "--versao" in opcoes or "--version" in opcoes:
@@ -214,12 +280,18 @@ def main(argumentos):
     if "--janela" in opcoes:
         janela = Path(__file__).with_name("reconta.py")
         os.execv(sys.executable, [sys.executable, str(janela)])
-    if opcoes & {"--ajuda", "-h", "--help"} or (not argumentos and sys.stdin.isatty()):
+    if opcoes & {"--ajuda", "-h", "--help"} or (
+        not argumentos and "--comparar" not in opcoes and sys.stdin.isatty()
+    ):
         print(AJUDA)
         return 0
     try:
         if "--conferir" in opcoes:
             print(_relatorio(reteste.ler(argumentos[0] if argumentos else "")))
+            return 0
+        if "--comparar" in opcoes:
+            comparacao = dois_scans.comparar(*_abrir_dois(argumentos))
+            print(mostrar_comparacao(comparacao, "--tudo" in opcoes, *_tela(opcoes)))
             return 0
         texto = _texto_recebido(argumentos)
     except scan_salvo.FalhaArquivo as e:
@@ -228,10 +300,14 @@ def main(argumentos):
     if not texto.strip():
         print("Não recebi nenhum texto. Veja: reconta --ajuda", file=sys.stderr)
         return 1
-    cor = sys.stdout.isatty() and "--sem-cor" not in opcoes and not os.environ.get("NO_COLOR")
-    largura = max(40, min(shutil.get_terminal_size().columns, 100))
-    print(explicar(texto, "--tudo" in opcoes, cor, largura))
+    print(explicar(texto, "--tudo" in opcoes, *_tela(opcoes)))
     return 0
+
+
+def _tela(opcoes):
+    """(usar cores, largura) do terminal da pessoa."""
+    cor = sys.stdout.isatty() and "--sem-cor" not in opcoes and not os.environ.get("NO_COLOR")
+    return cor, max(40, min(shutil.get_terminal_size().columns, 100))
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ import unicodedata
 from typing import NamedTuple
 
 import comparar
+import dois_scans
 import investigacao as inv_
 import reteste
 import segredos
@@ -39,6 +40,7 @@ PRAZOS = (  # (prazo, níveis)
 )
 MAX_ACOES = 5  # recomendações citadas em cada prazo do resumo
 MAX_ANEXO = 80  # linhas de cada resultado no anexo
+MAX_MUDANCAS = 300  # linhas da tabela de cada comparação de scans
 MAX_CELULA = 700  # letras em uma célula de tabela
 AZUL = "#12344d"
 CSS = f"""
@@ -295,6 +297,9 @@ def _alvos(inv):
     """{alvo: ferramentas usadas nele, sem repetir}."""
     alvos = {}
     for item in inv.itens:
+        if item.comparacao:
+            alvos.setdefault("máquinas dos scans comparados", {})["comparação de scans salvos"] = True
+            continue
         if item.r is None:
             alvos.setdefault(item.dominio, {})["fontes públicas, sem contato com o site"] = True
             continue
@@ -323,6 +328,8 @@ def _executivo(d, inv, achados):
         texto += f", entre outros {len(graves) - 4}." if len(graves) > 4 else "."
     elif n:
         texto += " Nenhum tem severidade crítica ou alta."
+    if not texto and inv.itens and all(item.comparacao for item in inv.itens):
+        texto = "Só foram comparados scans salvos. Nenhum resultado foi analisado em detalhe."
     d.paragrafo(
         texto or "Nada chamou a atenção nos resultados analisados. Isso não prova que o alvo é seguro."
     )
@@ -331,6 +338,17 @@ def _executivo(d, inv, achados):
             f"Comparação com o relatório de {inv.anterior.data}: {reteste.frase(inv)}, de um total de"
             f" {len(inv.anterior.pontos)}."
         )
+    for item in inv.itens:
+        if item.comparacao:
+            c, ressalva = item.comparacao, ""
+            if any(m.tipo == dois_scans.INCERTA for m in c.mudancas):
+                ressalva = " Parte não deu para confirmar."
+            elif c.avisos:
+                ressalva = " Os dois scans não foram iguais, e isso limita a conclusão."
+            d.paragrafo(
+                f"Comparação de {c.antes.arquivo} com {c.depois.arquivo}: {item.detalhe}.{ressalva} Os"
+                " detalhes estão no anexo Comparação de scans."
+            )
     if achados:
         _numeros_e_acoes(d, achados)
     if bons := inv_.positivos(inv):
@@ -423,6 +441,31 @@ def _detalhes(d, inv, achados):
         d.achado(f"REC-{i:02}: {a.titulo}", a.nivel, campos)
 
 
+def _dois_scans(d, comparacao):
+    """O que mudou entre dois scans salvos."""
+    antes, depois = comparacao.antes, comparacao.depois
+    d.titulo(dois_scans.titulo(comparacao), 2)
+    d.tabela(
+        ["Scan", "Arquivo", "Data", "Comando"],
+        [
+            (nome, s.arquivo, dois_scans.quando(s), s.comando or "não está no arquivo")
+            for nome, s in (("Antes", antes), ("Depois", depois))
+        ],
+        (12, 26, 22, 40),
+    )
+    if comparacao.avisos:
+        d.paragrafo("Compare com cuidado:\n" + "\n".join(comparacao.avisos))
+    mudancas = comparacao.mudancas
+    if mudancas:
+        linhas = [
+            (m.maquina, f"{dois_scans.nome_do_tipo(m)}: {m.texto}", m.antes, m.depois)
+            for m in mudancas[:MAX_MUDANCAS]
+        ]
+        d.tabela(["Máquina", "Mudança", "Antes", "Depois"], linhas, (21, 35, 22, 22))
+    if len(mudancas) > MAX_MUDANCAS:
+        d.paragrafo(f"Mostrei {MAX_MUDANCAS} de {len(mudancas)} mudanças.", True)
+
+
 def _anexos(d, inv, mapa):
     maquinas, rede = inv_.maquinas(inv), inv_.rede(inv)
     letras = iter("ABCDEFG")
@@ -474,9 +517,16 @@ def _anexos(d, inv, mapa):
         [(e["nome"], s, comando if s == "falta" else "") for e, s, comando in inv_.etapas(inv)],
         (32, 20, 48),
     )
+    if comparacoes := [item.comparacao for item in inv.itens if item.comparacao]:
+        anexo("Comparação de scans")
+        for comparacao in comparacoes:
+            _dois_scans(d, comparacao)
     anexo("Resultados completos", True)
     for i, item in enumerate(inv.itens, 1):
         d.titulo(f"Resultado {i}: {item.titulo}", 2)
+        if item.comparacao:
+            d.paragrafo("Está no anexo Comparação de scans.")
+            continue
         if item.extras:
             d.paragrafo("\n".join(item.extras))
         texto = item.texto.split("\n")

@@ -6,19 +6,25 @@ Assim, o resto do Reconta não precisa saber de onde veio o resultado. Não usa 
 import datetime
 import re
 import shlex
+import stat
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import comando_nmap
 import leitor_portas
 import pagina
 import segredos
 
-MAX_ARQUIVO = 30_000_000  # bytes
+MAX_ARQUIVO = 30_000_000  # letras
 MESES = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 XML = re.compile(r"<nmaprun\b|<host\b[^<>]{0,500}>\s{0,99}<status\b")
 CABECALHO = re.compile(r"^# Nmap (\S+) scan initiated \w+ (\w+) +(\d+) (\d\d:\d\d):\d\d (\d{4})\b.*$", re.M)
 FIM = re.compile(r"^# Nmap done at .*? -- (.+)$", re.M)
 LINHA_G = re.compile(r"^Host: (\S+) \((\S*)\)\t(.+)$", re.M)
+QUANDO = r"\w+ (\w+) +([0-9]{1,2}) ([0-9]{2}:[0-9]{2}:[0-9]{2}) ([0-9]{4})"
+# data, hora e comando, como o -oN e o -oG gravam
+ORIGEM = re.compile(rf"^# Nmap \S+ scan initiated {QUANDO}(?: as: (.*))?$", re.M)
+TESTADAS_G = re.compile(r"^# Ports scanned: (TCP\(.*)$", re.M)  # só aparece com -v
 PORTA_G = re.compile(r"(\d+)/([^/]+)/(\w+)/[^/]*/([^/]*)/[^/]*/([^/]*)/")
 
 
@@ -28,11 +34,20 @@ class FalhaArquivo(Exception):
 
 def abrir(caminho):
     """Texto de um scan salvo, já convertido. Lança FalhaArquivo com o motivo se não der."""
+    texto = ler(caminho)
+    return texto[: pagina.MAX_PAGINA + 1] if pagina.parece(texto) else converter(texto)
+
+
+def ler(caminho):
+    """Texto do arquivo como está gravado. Lança FalhaArquivo se ele for grande demais ou de outro tipo."""
     caminho = Path(caminho)
     try:
-        if caminho.stat().st_size > MAX_ARQUIVO:
+        if not stat.S_ISREG(caminho.stat().st_mode):  # uma pasta ou um cano, que poderia nunca acabar
+            raise FalhaArquivo("Isto não é um arquivo comum. Escolha um scan salvo.")
+        with open(caminho, encoding="utf-8", errors="replace") as f:
+            texto = f.read(MAX_ARQUIVO + 1)
+        if len(texto) > MAX_ARQUIVO:
             raise FalhaArquivo("O arquivo é grande demais. Salve o scan de menos máquinas por vez.")
-        texto = caminho.read_text("utf-8", errors="replace")
     except OSError as e:
         raise FalhaArquivo(
             "Não consegui abrir o arquivo. Se ele foi criado com sudo, rode: sudo chown $USER -- "
@@ -41,13 +56,54 @@ def abrir(caminho):
             else "Não encontrei esse arquivo."
         ) from e
     if pagina.parece(texto) and "\0" not in texto:
-        return texto[: pagina.MAX_PAGINA + 1]
+        return texto
     if "\0" in texto or not (XML.search(texto) or "Nmap" in texto or leitor_portas.detectar(texto)):
         raise FalhaArquivo(
             "Não reconheci este arquivo. Escolha um scan do nmap (.nmap, .xml ou .gnmap)"
             " ou uma página (.html)."
         )
-    return converter(texto)
+    return texto
+
+
+def origem(texto):
+    """(data, comando, portas testadas) de um texto que converter ainda não mudou.
+
+    A data é None e o comando é "" se o arquivo não disser. As portas são {protocolo: "1-100,443"}, ou None.
+    """
+    if XML.search(texto):
+        return _origem_do_xml(texto)
+    lista = TESTADAS_G.search(texto)
+    lista = re.findall(r"(TCP|UDP|SCTP)\(\d*;([^()]*)\)", lista[1]) if lista else []
+    testadas = {proto.lower(): portas for proto, portas in lista if portas} or None
+    if not (m := ORIGEM.search(texto)):
+        return None, "", testadas
+    return _data(*m.groups()[:4]), (m[5] or "").strip(), testadas
+
+
+def _data(mes, dia, hora, ano):
+    """Data escrita como Dec 25 19:17:38 2026, ou None se ela não existir."""
+    try:
+        return datetime.datetime.fromisoformat(f"{ano}-{MESES.index(mes) + 1:02}-{int(dia):02} {hora}")
+    except ValueError:
+        return None
+
+
+def _origem_do_xml(texto):
+    """O mesmo que origem, lendo só o começo do XML, antes da primeira máquina."""
+    data, comando, testadas = None, "", {}
+    for momento, e in _eventos(_xml_limpo(texto) or ""):
+        if momento == "start" and e.tag == "nmaprun":
+            # a hora escrita é a do computador que rodou o scan, como no -oN e no -oG
+            escrita = re.fullmatch(QUANDO, e.get("startstr", ""))
+            segundos = _numero(e.get("start"))
+            data = _data(*escrita.groups()) if escrita else None
+            data = data or (datetime.datetime.fromtimestamp(segundos) if segundos else None)
+            comando = e.get("args", "").strip()
+        elif momento == "start" and e.tag == "scaninfo":
+            testadas[e.get("protocol", "")] = e.get("services", "")
+        elif momento == "start" and e.tag == "host":
+            break
+    return data, comando, testadas or None
 
 
 def converter(texto):
@@ -125,16 +181,16 @@ def _do_g(texto):
 
 def _do_xml(texto):
     """Converte o XML. Se ele estiver cortado no meio, aproveita as máquinas que já terminaram."""
-    texto = _sem_trechos(_sem_trechos(texto, "<?", "?>"), "<!--", "-->")
-    texto = re.sub(r"<!DOCTYPE[^<>\[]{0,500}>", "", texto, count=1)
-    if "<!" in texto.replace("<![CDATA[", ""):
-        return None  # o nmap não define entidades: não abrir um XML preparado para travar o programa
+    texto = _xml_limpo(texto)
+    if texto is None:
+        return None
     saida, fim, inicio, com_versao, aberta = [], [], [], False, None
     for momento, e in _eventos(texto):
         if momento == "start" and e.tag == "nmaprun":
             quando = datetime.datetime.fromtimestamp(_numero(e.get("start")))
             inicio = [_inicio(e.get("version", "?"), f"{quando:%Y-%m-%d %H:%M}")]
-            com_versao = bool(re.search(r"\s-(?:\w*sV|A)\b", e.get("args", "")))
+            comando = comando_nmap.ler(e.get("args", ""))
+            com_versao = "V" in comando.letras or "-A" in comando.opcoes
         elif momento == "start" and e.tag == "host":
             aberta = e
         elif momento == "end" and e.tag == "host":
@@ -149,6 +205,19 @@ def _do_xml(texto):
     if not saida and not inicio:
         return None
     return "\n".join([*inicio, *saida, *fim])
+
+
+def sem_comentarios(texto):
+    """O texto sem os comentários e as instruções do XML."""
+    return _sem_trechos(_sem_trechos(texto, "<?", "?>"), "<!--", "-->")
+
+
+def _xml_limpo(texto):
+    """O XML sem comentários nem DOCTYPE, ou None se ele tiver algo que o nmap não escreve."""
+    texto = re.sub(r"<!DOCTYPE[^<>\[]{0,500}>", "", sem_comentarios(texto), count=1)
+    if "<!" in texto.replace("<![CDATA[", ""):
+        return None  # o nmap não define entidades: não abrir um XML preparado para travar o programa
+    return texto
 
 
 def _sem_trechos(texto, comeco, fim):
@@ -201,7 +270,7 @@ def _maquina(host, com_versao):
     nome = host.find("hostnames/hostname")
     titulo = f"{nome.get('name')} ({ip})" if nome is not None else ip
     linhas = [f"Nmap scan report for {titulo}", "Host is up."]
-    portas = [_porta(p) for p in host.iterfind("ports/port")]
+    portas = [_porta(p, com_versao) for p in host.iterfind("ports/port")]
     extras = []
     for x in host.iterfind("ports/extraports"):
         motivo = x.find("extrareasons")
@@ -226,18 +295,21 @@ def _maquina(host, com_versao):
     return [*linhas, ""]
 
 
-def _porta(p):
+def _porta(p, com_versao):
     """Dados de uma porta, no formato que _tabela recebe."""
     s = p.find("service")
     dados = s.attrib if s is not None else {}
     nome = ("ssl/" if dados.get("tunnel") == "ssl" else "") + dados.get("name", "unknown")
-    if dados.get("servicefp"):  # o serviço respondeu, mas o nmap não o reconheceu
+    estado = p.find("state")
+    palpite = (
+        com_versao and dados.get("method") == "table" and estado is not None and estado.get("state") == "open"
+    )
+    if dados.get("servicefp") or palpite:  # o nmap não reconheceu o serviço e supôs pelo número da porta
         nome += "?"
     programa = " ".join(dados[k] for k in ("product", "version") if dados.get(k))
     if dados.get("extrainfo"):
         programa += f" ({dados['extrainfo']})"
     scripts = [linha for x in p.findall("script") for linha in _script(x)]
-    estado = p.find("state")
     return (
         f"{p.get('portid')}/{p.get('protocol')}",
         estado.get("state") if estado is not None else "unknown",

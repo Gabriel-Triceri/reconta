@@ -1,0 +1,10 @@
+# Nmap 7.993 scan initiated Fri Dec 25 19:17:38 2026 as: /usr/lib/nmap/nmap -sV -oA /o/antes 172.30.0.1-60
+Host: 172.30.0.1 ()	Status: Up
+Host: 172.30.0.1 ()	Ports: 	Ignored State: closed (1000)
+Host: 172.30.0.11 (l1.labr22)	Status: Up
+Host: 172.30.0.11 (l1.labr22)	Ports: 22/open/tcp//ssh//OpenSSH 9.6p1 Debian 3 (protocol 2.0)/, 80/open/tcp//http//Apache httpd 2.4.49 ((Unix))/	Ignored State: closed (998)
+Host: 172.30.0.12 (l2.labr22)	Status: Up
+Host: 172.30.0.12 (l2.labr22)	Ports: 21/open/tcp//ftp//vsftpd 3.0.3/, 22/open/tcp//ssh//OpenSSH 9.6p1 Debian 3 (protocol 2.0)/	Ignored State: closed (998)
+Host: 172.30.0.13 (l3.labr22)	Status: Up
+Host: 172.30.0.13 (l3.labr22)	Ports: 80/open/tcp//http//Apache httpd 2.4.49 ((Unix))/	Ignored State: closed (999)
+# Nmap done at Fri Dec 25 19:17:45 2026 -- 60 IP addresses (4 hosts up) scanned in 7.83 seconds

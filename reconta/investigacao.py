@@ -9,6 +9,7 @@ import datetime
 import re
 
 import curiosidades
+import dois_scans
 import dominio
 import falhas
 import leitor_smb
@@ -37,7 +38,10 @@ MAX_LINHA = 200
 
 @dataclasses.dataclass(eq=False)  # dois itens iguais ainda são dois itens
 class Item:
-    """Uma explicação guardada. r é a resposta de motor.explicar, ou None na ficha de um domínio."""
+    """Uma explicação guardada. r é a resposta de motor.explicar.
+
+    Na ficha de um domínio e na comparação de dois scans, r é None.
+    """
 
     hora: datetime.datetime
     titulo: str
@@ -49,10 +53,13 @@ class Item:
     ficha: dict | None = None
     escondeu: bool = False
     nota: str = ""
+    comparacao: dois_scans.Comparacao | None = None  # vem com uma ficha vazia
 
     @property
     def comando(self):
         """O comando que gerou o resultado, se a pessoa o selecionou."""
+        if self.comparacao:
+            return f"comparação de {self.comparacao.antes.arquivo} com {self.comparacao.depois.arquivo}"
         if self.ficha is not None:
             return f"ficha de {self.dominio}, no Reconta"
         if "texto_curto" in self.r:
@@ -85,6 +92,11 @@ class Achado:
 def maquina_do_alvo(alvo):
     """Só o endereço: https://site.com:8080/a vira site.com."""
     return re.sub(r"^(?:\w+:)?//", "", alvo or "").split("/")[0].split(":")[0] or SEM_ALVO
+
+
+def _par(comparacao):
+    """O que identifica os dois arquivos de uma comparação."""
+    return [(s.arquivo, s.data, s.comando) for s in (comparacao.antes, comparacao.depois)]
 
 
 class Investigacao:
@@ -145,6 +157,24 @@ class Investigacao:
             Item(
                 agora, f"Domínio {nome}", "Ficha com fontes públicas", texto, dominio=nome, ficha=dict(ficha)
             )
+        )
+
+    def acrescentar_comparacao(self, comparacao):
+        """Guarda a comparação de dois scans e devolve o item, ou None se ela já está guardada igual.
+
+        O mesmo par de arquivos com outro resultado troca a comparação antiga, sem perder a nota.
+        """
+        texto, detalhe = dois_scans.resumo(comparacao), dois_scans.titulo(comparacao)
+        for item in self.itens:
+            if item.comparacao and _par(item.comparacao) == _par(comparacao):
+                if item.texto == texto:
+                    return None
+                item.comparacao, item.texto, item.detalhe = comparacao, texto, detalhe
+                self.mudou()
+                return item
+        agora = datetime.datetime.now()
+        return self._guardar(
+            Item(agora, "Comparação de dois scans", detalhe, texto, ficha={}, comparacao=comparacao)
         )
 
     def tirar(self, item):
@@ -411,6 +441,8 @@ def etapas(inv):
     """[(etapa, situação, comando)]. situação é "feita", "falta" ou "sem domínio"."""
     feitas, comandos, tem_dominio = set(), {}, False
     for item in inv.itens:
+        if item.comparacao:
+            continue  # um scan antigo não diz o que foi feito nesta investigação
         if item.r is None:
             tem_dominio = True
             respondeu = {f for f in dominio.FONTES if isinstance(item.ficha.get(f), dict)}

@@ -25,6 +25,8 @@ TEMAS = {
         ia="#e6e2f7",
         botao="#14506f",
         letra="#ffffff",
+        letra_aviso="#6b4a00",
+        letra_ok="#17573a",
         campo="#ffffff",
     ),
     "escuro": dict(
@@ -40,6 +42,8 @@ TEMAS = {
         ia="#332e57",
         botao="#7cc4ff",
         letra="#0d151c",
+        letra_aviso="#ffd97a",
+        letra_ok="#9be3bd",
         campo="#0f1820",
     ),
 }
@@ -86,6 +90,19 @@ window.pop { background: transparent; }
 .pop button.quadro.ok { background: @ok; }
 .pop .numero { font-size: 17px; font-weight: bold; }
 .pop .legenda { font-size: 12px; }
+.pop .contador { background: @caixa; border-radius: 9px; padding: 6px 1px; }
+.pop .etiqueta {
+  background: @caixa;
+  border-radius: 5px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: bold;
+}
+.pop .etiqueta.aviso { background: @aviso; color: @letra_aviso; }
+.pop .etiqueta.ok { background: @ok; color: @letra_ok; }
+.pop .etiqueta.versao { color: @botao; }
+.pop .etiqueta.neutra { color: @suave; }
+.pop button.mudanca { padding: 0; }
 .pop .abas { border-bottom: 1px solid @linha; padding: 0 6px; }
 .pop button.aba {
   background: transparent;

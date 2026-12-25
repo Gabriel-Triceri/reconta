@@ -1,0 +1,32 @@
+# Nmap 7.993 scan initiated Fri Dec 25 19:17:51 2026 as: /usr/lib/nmap/nmap -sV -oA /o/depois 172.30.0.1-60
+Nmap scan report for 172.30.0.1
+Host is up (0.0000030s latency).
+All 1000 scanned ports on 172.30.0.1 are in ignored states.
+Not shown: 1000 closed tcp ports (reset)
+MAC Address: D6:BD:01:17:F0:A7 (Unknown)
+
+Nmap scan report for l1.labr22 (172.30.0.11)
+Host is up (0.0000040s latency).
+Not shown: 997 closed tcp ports (reset)
+PORT     STATE SERVICE VERSION
+22/tcp   open  ssh     OpenSSH 9.6p1 Debian 3 (protocol 2.0)
+80/tcp   open  http    Apache httpd 2.4.62 ((Unix))
+3306/tcp open  mysql?
+MAC Address: 06:A4:30:CD:BF:3E (Unknown)
+
+Nmap scan report for l2.labr22 (172.30.0.12)
+Host is up (0.0000040s latency).
+Not shown: 999 closed tcp ports (reset)
+PORT   STATE SERVICE VERSION
+22/tcp open  ssh     OpenSSH 9.6p1 Debian 3 (protocol 2.0)
+MAC Address: 3E:AE:0D:F0:F6:E9 (Unknown)
+
+Nmap scan report for l4.labr22 (172.30.0.40)
+Host is up (0.0000040s latency).
+Not shown: 999 closed tcp ports (reset)
+PORT    STATE SERVICE       VERSION
+445/tcp open  microsoft-ds?
+MAC Address: B2:3E:4C:3C:2F:42 (Unknown)
+
+Service detection performed. Please report any incorrect results at https://nmap.org/submit/ .
+# Nmap done at Fri Dec 25 19:17:59 2026 -- 60 IP addresses (4 hosts up) scanned in 8.01 seconds

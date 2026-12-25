@@ -23,6 +23,7 @@ from comum import FERRAMENTAS  # noqa: E402
 from config import ler_cfg  # noqa: E402
 from estilo import bola, botao, classes, pilha, rotulo  # noqa: E402
 from motor import MAX_LETRAS, explicar, preparar  # noqa: E402
+from painel_comparar import PainelComparar  # noqa: E402
 from painel_config import PainelConfig  # noqa: E402
 from painel_dominio import PainelDominio  # noqa: E402
 from painel_falhas import PainelFalhas  # noqa: E402
@@ -47,6 +48,7 @@ class Balao(
     PainelDominio,
     PainelInvestigacao,
     PainelMontador,
+    PainelComparar,
     PainelSecoes,
     Gtk.Window,
 ):
@@ -58,6 +60,7 @@ class Balao(
         self.trocavel = False  # diz se uma nova seleção pode substituir esta tela
         self.versao_nova = None
         self.memoria, self.extras = comparar.Memoria(), []
+        self.scans = [None, None]  # os dois escolhidos em Comparar dois scans
         self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
         self.set_keep_above(True)
         self.set_app_paintable(True)
@@ -302,6 +305,7 @@ class Balao(
         nome = "Ver a investigação" if self.investigacao else "Começar investigação"
         self.por(botao(nome, lambda *_: self.comecar_investigacao()))
         self.por(botao("Abrir scan ou página salva", lambda *_: self.abrir_arquivo()))
+        self.por(botao("Comparar dois scans", lambda *_: self.comparar_scans()))
         self.por(botao("Ver a trilha do reconhecimento", lambda *_: self.trilha_inteira()))
         self.avisar_versao()
         self.mostrar_campo(True)
