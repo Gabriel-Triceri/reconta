@@ -1,4 +1,4 @@
-# Reconta, versão 0.20
+# Reconta, versão 0.21
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
 
@@ -47,7 +47,7 @@ Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é
 
 **Acompanhar a seleção:** ligue nas configurações. Com o balão aberto, selecionar outro texto já troca a explicação.
 
-**Configurações:** clique na engrenagem ⚙ no topo do balão. Lá ficam a escolha da IA e a chave dela, o balão escuro, as curiosidades automáticas, o acompanhamento da seleção, o aviso de versão nova, o atalho e o início junto com o Kali.
+**Configurações:** clique na engrenagem ⚙ no topo do balão. Cada linha mostra como está agora e abre a tela do assunto: inteligência artificial, aparência, internet, como abrir e sobre o Reconta.
 
 **Placar e abas:** a primeira tela mostra a frase principal, os números e o próximo comando. Clique em um número, como **3 portas** ou **2 atenção**, para abrir o assunto em uma aba. **Resumo** volta para a primeira tela.
 
@@ -136,8 +136,8 @@ Se a IA citar um trecho do manual, o Reconta confere se ele existe mesmo na ajud
 - **Senhas e chaves:** se vierem na seleção, ele as esconde antes de mostrar, guardar ou enviar. Reconhece chaves privadas, tokens, cookies, textos como `senha=…` e as senhas nas opções do `curl`, `smbclient`, `enum4linux` e `snmpwalk`. Uma senha solta, ou com um nome pouco comum, como `pass: valor`, ele não reconhece: confira antes de enviar um relatório.
 - O montador só escreve o comando. Quem roda é você. Para alvo da internet em contato ativo, ele pede antes a confirmação de que há autorização.
 - Ele roda sozinho apenas pedidos de ajuda, como `nmap --help`, e `ip addr`, para saber a rede da VM. Se você ligar o atalho, usa também `xfconf-query`.
-- **Curiosidades:** ao explicar um texto, envia sozinho o nome do programa ao endoflife.date e o domínio principal ao órgão que o registra. Não envia IPs, versões nem nomes internos, como `.local`. Para desligar: engrenagem ⚙, **Curiosidades automáticas**. Desligue se o domínio do seu trabalho for confidencial.
-- **Versão nova:** uma vez por dia, baixa um arquivo deste repositório para comparar a versão. Não envia nada seu. Para desligar: engrenagem ⚙.
+- **Curiosidades:** ao explicar um texto, envia sozinho o nome do programa ao endoflife.date e o domínio principal ao órgão que o registra. Não envia IPs, versões nem nomes internos, como `.local`. Para desligar: engrenagem ⚙, **Internet**. Desligue se o domínio do seu trabalho for confidencial.
+- **Versão nova:** uma vez por dia, baixa um arquivo deste repositório para comparar a versão. Não envia nada seu. Para desligar: engrenagem ⚙, **Internet**.
 - **Falhas:** só quando você pede, envia ao NVD o nome e a versão da tecnologia, e ao EPSS os números das falhas.
 - **IP:** só quando você clica, envia o IP público ao RIPEstat e ao Shodan InternetDB. IP interno, como `192.168…`, nunca é enviado.
 - **Investigar um domínio:** só quando você clica, envia o domínio principal ao órgão de registro, ao DNS do Google e ao Cert Spotter, ou ao crt.sh se ele falhar. Os IPs públicos achados vão ao RIPEstat. Nomes internos, como `.local`, nunca são enviados.

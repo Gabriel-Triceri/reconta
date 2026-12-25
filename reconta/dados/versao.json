@@ -1,4 +1,4 @@
 {
-  "versao": "0.20",
-  "novidades": "Escolha a IA: Groq, Gemini, OpenRouter ou Ollama, que roda no seu computador. O Reconta confere se o trecho do manual que a IA cita existe mesmo."
+  "versao": "0.21",
+  "novidades": "Configurações mais curtas: cada assunto abre na própria tela, e a chave da IA já salva não ocupa mais espaço."
 }
