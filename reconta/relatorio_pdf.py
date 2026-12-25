@@ -35,8 +35,8 @@ class Pdf:
             raise AttributeError(peca)
         return lambda *a, **k: self.pecas.append((getattr(self, f"_{peca}"), a, k))
 
-    def fim(self):
-        """O arquivo inteiro."""
+    def fim(self, dados=b""):
+        """O arquivo inteiro. dados vira um comentário, que os leitores de PDF ignoram."""
         for _ in range(2):  # na segunda vez, o sumário já sabe as páginas
             saida = io.BytesIO()
             folha = cairo.PDFSurface(saida, LARG, ALT)
@@ -48,7 +48,8 @@ class Pdf:
                 peca(*a, **k)
             self._rodape()
             folha.finish()
-        return saida.getvalue()
+        corpo, final, resto = saida.getvalue().rpartition(b"startxref")
+        return corpo + b"%" + dados + b"\n" + final + resto
 
     # ---- Desenho básico ----
 

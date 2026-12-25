@@ -1,4 +1,4 @@
-# Reconta, versão 0.18
+# Reconta, versão 0.19
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
 
@@ -77,6 +77,7 @@ O que ele mostra:
   - tabela de achados com severidade sugerida, que não é uma nota CVSS
   - cada achado com risco, evidência, recomendação e códigos CWE e WSTG, quando há um que sirva
   - anexos com linha do tempo, máquinas da rede, portas, o que falta testar e os resultados completos
+- **Conferir de novo:** abra um relatório salvo e rode os mesmos comandos. O Reconta mostra o que ainda aparece, o que não aparece mais e o que falta conferir. Ele só conclui quando o comando é igual e a máquina respondeu
 - **Cabeçalhos do site:** com o resultado do `curl -I`, mostra versões, proteções que faltam e para que serve cada cookie, sem mostrar o valor dele
 - **Código-fonte:** aponta senha em comentário, login sem HTTPS, versões, caminhos esquecidos e scripts de outros sites, com a linha de cada um. São sinais, e não provas
 - **Rede interna:** mostra os nomes, as pastas compartilhadas e o que cada máquina conta sem senha, e como fechar isso. Dos usuários, mostra só a quantidade
@@ -93,6 +94,7 @@ Para usar por SSH ou sem área de trabalho:
 
     reconta "nmap -sV 192.168.56.101"
     reconta scan.xml
+    reconta relatorio.html
     nmap 192.168.56.101 | reconta
 
 Ele não roda o comando que recebe e não usa a internet. Veja as opções com `reconta --ajuda`.
@@ -159,6 +161,7 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 | `pagina.py` | Lê o código-fonte de uma página salva |
 | `montador.py` | Monta comandos a partir do alvo, do objetivo e da velocidade |
 | `investigacao.py`, `relatorio_arquivo.py`, `relatorio_pdf.py` | Itens, severidades e provas de uma investigação, o conteúdo do relatório e o desenho do PDF |
+| `reteste.py` | Lê um relatório salvo e compara com os resultados novos |
 | `correcao.py`, `ritmo.py`, `sugestoes.py`, `trilha.py`, `duvidas.py` | Comando corrigido, aviso de comando pesado, próximo comando, trilha e dúvidas |
 | `rede.py`, `falhas.py`, `ip_publico.py`, `dominio.py`, `curiosidades.py`, `ia.py` | Consultas à internet: base comum, NVD e EPSS, dono do IP, ficha do domínio, curiosidades e IA |
 | `servicos.py`, `enderecos.py` | Serviço de cada porta e IPs que aparecem no texto |

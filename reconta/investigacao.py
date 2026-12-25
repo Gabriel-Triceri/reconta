@@ -94,6 +94,7 @@ class Investigacao:
         self.responsavel, self.versao = responsavel.strip(), 1  # a versão sobe a cada arquivo salvo
         self.inicio = datetime.datetime.now()
         self.itens = []
+        self.anterior = None  # relatório que está sendo conferido de novo, de reteste.py
         self.salvo = True  # ainda não há nada a perder
 
     def mudou(self):

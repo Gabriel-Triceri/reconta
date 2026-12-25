@@ -17,6 +17,7 @@ import enderecos  # noqa: E402
 import ia  # noqa: E402
 import pagina  # noqa: E402
 import relatorio  # noqa: E402
+import reteste  # noqa: E402
 import scan_salvo  # noqa: E402
 import segredos  # noqa: E402
 from comum import FERRAMENTAS  # noqa: E402
@@ -378,6 +379,8 @@ class Balao(
 
     def explicar_arquivo(self, caminho):
         """Explica um scan salvo, ou conta por que ele não pôde ser aberto."""
+        if reteste.tem_dados(caminho):
+            return self.abrir_relatorio(caminho)
         try:
             texto = scan_salvo.abrir(caminho)
         except scan_salvo.FalhaArquivo as e:

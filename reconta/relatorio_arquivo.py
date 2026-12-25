@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 import comparar
 import investigacao as inv_
+import reteste
 import segredos
 from comum import SEM_CORES
 from rede import VERSAO
@@ -173,9 +174,9 @@ class Html:
         """Trecho do terminal."""
         self.partes.append(f"<pre>{html.escape(limpo(t))}</pre>")
 
-    def fim(self):
-        """O arquivo inteiro."""
-        return "\n".join([*self.partes, "</body></html>", ""]).encode()
+    def fim(self, dados=b""):
+        """O arquivo inteiro. dados fica em um comentário, que não aparece para quem lê."""
+        return "\n".join([*self.partes, f"<!-- {dados.decode()} -->", "</body></html>", ""]).encode()
 
 
 class Markdown:
@@ -243,9 +244,9 @@ class Markdown:
         cerca = "`" * max(3, 1 + max((len(x) for x in re.findall(r"`+", t)), default=0))
         self.partes.append(f"{cerca}\n{t}\n{cerca}")
 
-    def fim(self):
-        """O arquivo inteiro."""
-        return ("\n\n".join(self.partes) + "\n").encode()
+    def fim(self, dados=b""):
+        """O arquivo inteiro. dados fica em um comentário, que não aparece para quem lê."""
+        return "\n\n".join([*self.partes, f"<!-- {dados.decode()} -->", ""]).encode()
 
 
 def _pdf(inv):
@@ -323,6 +324,11 @@ def _executivo(d, inv, achados):
     d.paragrafo(
         texto or "Nada chamou a atenção nos resultados analisados. Isso não prova que o alvo é seguro."
     )
+    if inv.anterior:
+        d.paragrafo(
+            f"Comparação com o relatório de {inv.anterior.data}: {reteste.frase(inv)}, de um total de"
+            f" {len(inv.anterior.pontos)}."
+        )
     if achados:
         _numeros_e_acoes(d, achados)
     if bons := inv_.positivos(inv):
@@ -360,7 +366,21 @@ def _escopo(d, inv, mapa):
     d.paragrafo("Limitações: " + " ".join(limites))
 
 
-def _resumo_dos_achados(d, achados):
+def _comparacao(d, inv):
+    """O que mudou desde o relatório anterior."""
+    d.titulo(f"Comparação com o relatório de {inv.anterior.data}", 2)
+    linhas = [(p.nome, _ativo(p), Severidade(p.nivel), situacao) for p, situacao in reteste.conferir(inv)]
+    linhas += [(a.titulo, _ativo(a), Severidade(a.nivel), "Novo") for a in reteste.novos(inv)]
+    if linhas:
+        d.tabela(["Achado", "Ativo", "Severidade", "Situação"], linhas, (37, 26, 17, 20))
+    d.paragrafo(
+        '"Não aparece mais" quer dizer que o mesmo comando rodou de novo, a máquina respondeu e o achado não'
+        " veio no resultado. Não é prova de que a correção está completa.",
+        True,
+    )
+
+
+def _resumo_dos_achados(d, inv, achados):
     d.titulo("3. Resumo dos achados", nova_pagina=True)
     if achados:
         linhas = [
@@ -370,6 +390,8 @@ def _resumo_dos_achados(d, achados):
         d.tabela(["ID", "Achado", "Ativo", "Severidade", "Recomendação"], linhas, (11, 25, 21, 15, 28))
     else:
         d.paragrafo("Nenhum achado.")
+    if inv.anterior:
+        _comparacao(d, inv)
     d.titulo("Critério de severidade", 2)
     criterios = [(Severidade(n), criterio) for n, (_, _, criterio) in SEVERIDADES.items()]
     d.tabela(["Nível", "Significado"], criterios, (18, 82))
@@ -477,11 +499,11 @@ def montar(inv, formato):
     )
     _executivo(d, inv, achados)
     _escopo(d, inv, mapa)
-    _resumo_dos_achados(d, achados)
+    _resumo_dos_achados(d, inv, achados)
     if achados:
         _detalhes(d, inv, achados)
     _anexos(d, inv, mapa)
-    return d.fim()
+    return d.fim(reteste.guardar(inv))
 
 
 def nome_sugerido(inv, formato):

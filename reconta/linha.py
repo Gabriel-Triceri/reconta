@@ -11,6 +11,7 @@ import textwrap
 from pathlib import Path
 
 import motor
+import reteste
 import scan_salvo
 import segredos
 from rede import VERSAO
@@ -19,6 +20,7 @@ AJUDA = f"""Reconta {VERSAO}: explica comandos e resultados de reconhecimento. N
 
 Como usar:
   reconta "nmap -sV 192.168.56.101"     explica um comando
+  reconta relatorio.html                mostra o que rodar para conferir um relatório de novo
   reconta scan.xml                      explica um scan salvo (.nmap, .xml ou .gnmap)
   nmap 192.168.56.101 | reconta         explica o resultado que chegar
   reconta "o que é filtered"            responde uma dúvida
@@ -166,12 +168,23 @@ def explicar(texto, tudo=False, cor=False, largura=80):
     return "\n".join(tela.linhas).strip("\n")
 
 
+def _relatorio(anterior):
+    """O que rodar para conferir um relatório salvo."""
+    linhas = [f"{anterior.nome}, relatório de {anterior.data}. Para conferir de novo, rode:"]
+    for comando, pontos in reteste.por_comando(reteste.comecar(anterior)).items():
+        linhas += ["", f"  {comando or 'o mesmo comando de antes, que não foi guardado'}"]
+        linhas += [f"    - {p.nome} ({p.maquina})" for p in pontos]
+    return "\n".join([*linhas, "", "Para comparar o resultado, use Conferir de novo na janela do Reconta."])
+
+
 def _texto_recebido(partes):
     """O que a pessoa quer entender: um arquivo, um texto ou o que veio por |."""
     if not partes:
         return sys.stdin.read()
     if len(partes) == 1:
         arquivo = Path(partes[0])
+        if arquivo.is_file() and reteste.tem_dados(arquivo):
+            return reteste.ler(arquivo)
         if arquivo.suffix in (".xml", ".nmap", ".gnmap") or arquivo.is_file():
             return scan_salvo.abrir(arquivo)
         return partes[0]
@@ -201,6 +214,9 @@ def main(argumentos):
     except scan_salvo.FalhaArquivo as e:
         print(e, file=sys.stderr)
         return 1
+    if isinstance(texto, reteste.Anterior):
+        print(_relatorio(texto))
+        return 0
     if not texto.strip():
         print("Não recebi nenhum texto. Veja: reconta --ajuda", file=sys.stderr)
         return 1

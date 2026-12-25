@@ -232,6 +232,7 @@ class Arquivo(unittest.TestCase):
         self.assertNotIn("\u202e", pagina)
         texto = arq.montar(inv, ".md").decode()
         fora = re.sub(r"^(`{3,})\n.*?\n\1$", "", texto, flags=re.S | re.M)  # sem os trechos do terminal
+        fora = fora.rpartition("<!-- reconta-dados:")[0]  # o comentário do próprio Reconta, no fim
         self.assertNotRegex(fora, r"(?<!\\)<|(?<!\\)\[a|\n# (?!Relatório)")
         self.assertNotIn("Falso", fora)
 

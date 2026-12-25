@@ -8,8 +8,10 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, Gtk  # noqa: E402
 
 import relatorio_arquivo  # noqa: E402
+import reteste  # noqa: E402
 from estilo import botao, classes, pilha, rotulo  # noqa: E402
 from investigacao import Investigacao  # noqa: E402
+from scan_salvo import FalhaArquivo  # noqa: E402
 
 FORMATOS = (
     (".pdf", "Documento (.pdf)", "Pronto para entregar ou imprimir."),
@@ -78,7 +80,39 @@ class PainelInvestigacao:
 
         self._botoes(("Começar", comecar, "forte"), ("Cancelar", self.boas_vindas, "link"))
         self.por(rotulo("Tudo fica só na memória até você salvar.", "suave"))
+        caixa = self.caixa("Já tem um relatório?", "Veja o que ainda aparece depois das correções.")
+        self._botoes(("Conferir de novo", self.escolher_relatorio, "forte"), onde=caixa)
         campos[0].grab_focus()
+
+    def escolher_relatorio(self):
+        """Pergunta qual relatório salvo conferir."""
+        janela = Gtk.FileChooserNative.new(
+            "Escolher relatório salvo", self, Gtk.FileChooserAction.OPEN, "Abrir", "Cancelar"
+        )
+        janela.set_current_folder(GLib.get_home_dir())
+        filtro = Gtk.FileFilter()
+        filtro.set_name("Relatórios do Reconta")
+        for formato, *_ in FORMATOS:
+            filtro.add_pattern(f"*{formato}")
+        janela.add_filter(filtro)
+        if janela.run() == Gtk.ResponseType.ACCEPT:
+            self.abrir_relatorio(janela.get_filename())
+        janela.destroy()
+
+    def abrir_relatorio(self, caminho):
+        """Começa a conferência, ou conta por que o relatório não pôde ser lido."""
+        if self.investigacao:
+            return self.encerrar(lambda: self.abrir_relatorio(caminho))
+        try:
+            self.investigacao = reteste.comecar(reteste.ler(caminho))
+        except FalhaArquivo as e:
+            self._tela("Não consegui conferir")
+            self.caixa("O relatório não abriu", str(e), "aviso")
+            self._botoes(
+                ("Escolher outro", self.escolher_relatorio, "forte"), ("Voltar", self.boas_vindas, "link")
+            )
+            return
+        self.ver_investigacao()
 
     def guardar_no_relatorio(self, item, onde=None):
         """Mostra que a explicação entrou, com a opção de tirar ou anotar."""
@@ -86,7 +120,10 @@ class PainelInvestigacao:
             return
         inv, area = self.investigacao, self.por(pilha(0), onde)
         self.mostrar_faixa()
-        caixa = self.caixa("Está no relatório", f"É o item {inv.itens.index(item) + 1}.", "ok", area)
+        texto = f"É o item {inv.itens.index(item) + 1}."
+        if inv.anterior:
+            texto += f"\nDo relatório anterior: {reteste.frase(inv)}."
+        caixa = self.caixa("Está no relatório", texto, "ok", area)
 
         def tirar():
             if item in inv.itens:
@@ -126,10 +163,12 @@ class PainelInvestigacao:
         """Lista dos itens, com nota e opção de tirar."""
         inv = self.investigacao
         self._tela(inv.nome)
-        if not inv.itens:
+        if inv.anterior:
+            self._conferencia(inv)
+        elif not inv.itens:
             self.por(rotulo("Selecione o resultado de um comando e clique no ícone. Ele entra aqui sozinho."))
             self.por(rotulo("Comando que ainda não foi rodado não entra.", "suave"))
-        else:
+        if inv.itens:
             situacao = "salvo" if inv.salvo else "ainda não salvo"
             n = f"{len(inv.itens)} ite{'m' if len(inv.itens) == 1 else 'ns'}"
             self.por(rotulo(f"Começou às {inv.inicio:%H:%M}. {n}, {situacao}.", "suave"))
@@ -137,6 +176,36 @@ class PainelInvestigacao:
             self._linha_item(item)
         botoes = [("Salvar relatório", self.escolher_formato, "forte")] if inv.itens else []
         self._botoes(*botoes, ("Encerrar", self.encerrar))
+
+    def _conferencia(self, inv):
+        """O que falta conferir, com o comando de cada um, e o que já foi conferido."""
+        self.por(rotulo(f"Relatório de {inv.anterior.data}: {reteste.frase(inv)}."))
+        faltam = reteste.por_comando(inv)
+        if faltam:
+            texto = "Rode cada comando, selecione tudo, inclusive a linha do comando, e clique no ícone."
+            self.por(rotulo(texto, "suave"))
+        for comando, pontos in faltam.items():
+            c = self._pontos("Falta conferir", pontos)
+            if not comando:
+                self.por(rotulo("O comando não foi guardado. Rode o mesmo de antes.", "suave"), c)
+            elif pontos[0].da_para_copiar and "[escondido]" not in comando:
+                self.comando(c, comando)
+            else:
+                self.por(rotulo(comando, "mono"), c)
+        for situacao, classe in ((reteste.AINDA, "aviso"), (reteste.SUMIU, "ok")):
+            pontos = [p for grupo in reteste.por_comando(inv, situacao).values() for p in grupo]
+            if pontos:
+                self._pontos(situacao, pontos, classe)
+        if any(s == reteste.SUMIU for _, s in reteste.conferir(inv)):
+            self.por(rotulo("Não aparecer mais não prova que a correção está completa.", "suave"))
+
+    def _pontos(self, titulo, pontos, classe=None):
+        """Caixa com os achados. Se forem todos da mesma máquina, ela só aparece no título."""
+        maquinas = {p.maquina for p in pontos}
+        if len(maquinas) == 1:
+            titulo += f" em {pontos[0].maquina}"
+        linhas = [p.nome if len(maquinas) == 1 else f"{p.nome} ({p.maquina})" for p in pontos]
+        return self.caixa(titulo, "\n".join(linhas), classe)
 
     def _linha_item(self, item):
         inv, area = self.investigacao, self.por(pilha(3))
@@ -195,6 +264,7 @@ class PainelInvestigacao:
         self._tela("Relatório salvo")
         self.por(rotulo(caminho, "mono"))
         self.por(rotulo("Só o seu usuário pode abrir o arquivo. Se continuar a investigação, salve de novo."))
+        self.por(rotulo("Depois das correções, abra este arquivo em Conferir de novo.", "suave"))
 
         def abrir():
             subprocess.Popen(["xdg-open", caminho], stderr=subprocess.DEVNULL)
