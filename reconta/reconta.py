@@ -53,6 +53,7 @@ class Icone(Gtk.Window):
         self.connect("configure-event", self.mudou_lugar)
         self.connect("destroy", lambda *_: self.sair())
         self.gravacao = 0
+        self.explicado = ""  # último texto explicado a partir da seleção
         area, cfg = self.area(), ler_cfg()
         x, y = cfg.get("x"), cfg.get("y")
         if not (
@@ -161,22 +162,29 @@ class Icone(Gtk.Window):
         return False
 
     def clicou(self):
-        """Abre ou fecha o balão."""
-        if self.popup.get_visible():
-            return self.popup.hide()
-        self.explicar_selecao()
-
-    def explicar_selecao(self):
-        """Usado pelo clique e pelo atalho de teclado."""
+        """Explica a seleção. Se o balão já mostra esse mesmo texto, ou se nada foi selecionado, fecha."""
 
         def chegou(_, texto):
-            if texto and texto.strip():
-                self.popup.explicar_texto(texto)
-            elif not self.popup.get_visible():
-                self.popup.boas_vindas()
-            self.abrir()
+            if self.popup.get_visible() and (texto or "").strip() in ("", self.explicado):
+                self.popup.hide()
+            else:
+                self.explicar(texto)
 
         Gtk.Clipboard.get(Gdk.SELECTION_PRIMARY).request_text(chegou)
+
+    def explicar_selecao(self):
+        """Usado pelo atalho de teclado: sempre explica, mesmo que o texto seja o mesmo."""
+        Gtk.Clipboard.get(Gdk.SELECTION_PRIMARY).request_text(lambda _, texto: self.explicar(texto))
+
+    def explicar(self, texto):
+        """Mostra a explicação do texto, ou as boas-vindas se ele estiver vazio."""
+        texto = (texto or "").strip()
+        if texto:
+            self.explicado = texto
+            self.popup.explicar_texto(texto)
+        elif not self.popup.get_visible():
+            self.popup.boas_vindas()
+        self.abrir()
 
     def em_cima(self):
         """O balão fica acima do ícone, a não ser que haja mais espaço embaixo."""

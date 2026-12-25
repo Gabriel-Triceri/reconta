@@ -1,4 +1,4 @@
-# Reconta, versão 0.11
+# Reconta, versão 0.11.1
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
 
@@ -34,6 +34,7 @@ Procure por **Reconta** no menu do Kali.
 
 1. Selecione um comando ou resultado no terminal.
 2. Clique no ícone.
+3. Para outro texto, selecione e clique de novo. Clicar sem trocar o texto fecha o balão.
 
 Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é só selecionar o texto e apertar o atalho. Se essa combinação já estiver em uso, ele avisa e não muda nada.
 
