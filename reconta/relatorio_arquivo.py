@@ -44,7 +44,7 @@ pre{background:#f2f6f8;border-radius:6px;padding:8px 10px;white-space:pre-wrap;
 
 
 def _limpo(texto):
-    """Sem segredos, sem cores do terminal e sem caracteres invisíveis, que poderiam esconder ou inverter o texto."""
+    """Sem segredos, cores do terminal ou caracteres invisíveis, que poderiam esconder ou inverter o texto."""
     texto = SEM_CORES.sub("", str(texto))
     texto = "".join(c for c in texto if c in "\n\t" or unicodedata.category(c) not in ("Cc", "Cf"))
     return segredos.esconder(texto)[0]
