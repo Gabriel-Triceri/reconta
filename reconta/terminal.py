@@ -14,7 +14,8 @@ OPERADORES = TERMINAL["operadores"]
 REDIRECIONA = re.compile(r"&?>{1,2}&?|<")
 # o que pode vir antes da ferramenta, em qualquer ordem: time sudo proxychains -q nmap ...
 PREFIXO = (
-    r"(?:sudo\s+(?:-[ugCpRT]\s+\S+\s+|-\S+\s+)*"
+    r"(?:[A-Za-z_]\w*=\S*\s+"  # LANG=C nmap ...
+    r"|sudo\s+(?:-[ugCpRT]\s+\S+\s+|-\S+\s+)*"
     r"|proxychains4?\s+(?:-f\s+\S+\s+|-q\s+)*"
     r"|time\s+(?:-p\s+)?"
     r"|timeout\s+(?:-[sk]\s+\S+\s+|-\S+\s+)*[\d.]+[smhd]?\s+)*"

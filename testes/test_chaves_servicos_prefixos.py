@@ -103,6 +103,12 @@ class Prefixos(unittest.TestCase):
         self.assertIn("5 minutos", texto(ver("timeout -k 5 5m dig a.com")[0], "timeout -k 5 5m"))
         self.assertIn("de 1 hora.", texto(ver("timeout 1h dig a.com")[0], "timeout 1h"))
 
+    def test_variavel_antes_do_comando(self):
+        r, t = ver("LANG=C TOKEN=[escondido] sudo nmap -sV 192.168.56.5")
+        self.assertEqual((r["ferramenta"], r["alvo"]), ("nmap", "192.168.56.5"))
+        self.assertIn("parte:sudo", t)
+        self.assertEqual(ver("a=b")[0]["ferramenta"], None)
+
     def test_corrige_sem_perder_o_prefixo(self):
         r, _ = ver("timeout 60 nmap -sv 192.168.56.5")
         self.assertEqual(r["corrigido"]["comando"], "timeout 60 nmap -sV 192.168.56.5")

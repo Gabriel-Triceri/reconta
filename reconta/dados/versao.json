@@ -1,4 +1,4 @@
 {
-  "versao": "0.12",
-  "novidades": "Abre scans salvos do nmap, funciona também no terminal, acompanha a seleção, esconde senhas e avisa quando há versão nova."
+  "versao": "0.12.1",
+  "novidades": "Entende comandos com VARIAVEL=valor na frente e abre a janela de scans na sua pasta pessoal."
 }

@@ -327,6 +327,7 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, Painel
         janela = Gtk.FileChooserNative.new(
             "Abrir scan salvo do nmap", self, Gtk.FileChooserAction.OPEN, "Abrir", "Cancelar"
         )
+        janela.set_current_folder(GLib.get_home_dir())
         for nome, padroes in (("Scans do nmap", ("*.nmap", "*.xml", "*.gnmap", "*.txt")), ("Todos", ("*",))):
             filtro = Gtk.FileFilter()
             filtro.set_name(nome)

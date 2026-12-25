@@ -1,4 +1,4 @@
-# Reconta, versão 0.12
+# Reconta, versão 0.12.1
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
 
