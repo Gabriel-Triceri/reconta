@@ -1,0 +1,39 @@
+{
+  "groq": {
+    "nome": "Groq",
+    "url": "https://api.groq.com/openai/v1/chat/completions",
+    "modelo": "openai/gpt-oss-120b",
+    "opcoes": {"max_completion_tokens": 1500, "reasoning_effort": "low"},
+    "chave": "gsk_[A-Za-z0-9]{20,200}",
+    "comeco": "gsk_",
+    "pagina": "https://console.groq.com/keys",
+    "sobre": "Rápida e com plano gratuito."
+  },
+  "gemini": {
+    "nome": "Gemini",
+    "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    "modelo": "gemini-3.8-flash",
+    "opcoes": {"max_tokens": 4000, "reasoning_effort": "low"},
+    "chave": "(?:AQ\\.|AIza)[A-Za-z0-9_.-]{20,400}",
+    "comeco": "AQ. ou AIza",
+    "pagina": "https://aistudio.google.com/apikey",
+    "sobre": "Do Google, com plano gratuito para maiores de 18 anos.\nAtenção: no plano gratuito, o Google usa o que você envia para melhorar os produtos dele."
+  },
+  "openrouter": {
+    "nome": "OpenRouter",
+    "url": "https://openrouter.ai/api/v1/chat/completions",
+    "modelo": "openrouter/free",
+    "opcoes": {"max_tokens": 4000},
+    "chave": "sk-or-[A-Za-z0-9_-]{20,200}",
+    "comeco": "sk-or-",
+    "pagina": "https://openrouter.ai/settings/keys",
+    "sobre": "Usa modelos gratuitos de várias empresas, com 50 perguntas por dia.\nAtenção: a empresa que responde muda a cada pergunta, e cada uma tem a própria regra sobre os dados."
+  },
+  "ollama": {
+    "nome": "Ollama",
+    "url": "http://127.0.0.1:11434/v1/chat/completions",
+    "modelos": "http://127.0.0.1:11434/api/tags",
+    "opcoes": {"max_tokens": 2000},
+    "sobre": "Roda no seu computador, sem chave e sem enviar nada para a internet. Precisa de bastante memória, e pode ser lento em uma VM."
+  }
+}

@@ -1,4 +1,4 @@
 {
-  "versao": "0.19.2",
-  "novidades": "Mais segurança, depois de uma auditoria: esconde mais senhas, não trava com textos preparados e não aceita comandos vindos do alvo."
+  "versao": "0.20",
+  "novidades": "Escolha a IA: Groq, Gemini, OpenRouter ou Ollama, que roda no seu computador. O Reconta confere se o trecho do manual que a IA cita existe mesmo."
 }

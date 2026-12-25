@@ -106,13 +106,12 @@ MAC Address: 08:00:27:AB:CD:EF (Oracle)
             with mock.patch.multiple(
                 ia,
                 PASTA_CFG=Path(d) / "c",
-                ARQ_CHAVE=Path(d) / "c/k",
                 PASTA_DADOS=Path(d) / "d",
                 ARQ_FEEDBACK=Path(d) / "d/f",
             ):
                 self.assertRaises(ia.FalhaIA, ia.gravar_chave, "senha123")
                 ia.gravar_chave(" gsk_" + "a" * 40 + "\n")
-                self.assertEqual(os.stat(ia.ARQ_CHAVE).st_mode & 0o777, 0o600)
+                self.assertEqual(os.stat(Path(d) / "c/chave_groq").st_mode & 0o777, 0o600)
                 self.assertEqual(ia.ler_chave(), "gsk_" + "a" * 40)
                 ia.nao_ajudou(self.TEXTO, "nmap")
                 self.assertNotIn("cliente", ia.ARQ_FEEDBACK.read_text())

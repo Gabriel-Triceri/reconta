@@ -18,8 +18,10 @@ class PainelIA:
 
     def preparar_ia(self, texto, r):
         """Mostra o texto já com os dados trocados e só envia se a pessoa confirmar."""
-        if not ia.ler_chave():
-            return self.pedir_chave(lambda: self.preparar_ia(texto, r))
+        if not ia.pronta():
+            return self.escolher_ia(lambda: self.preparar_ia(texto, r))
+        dados = ia.PROVEDORES[ia.escolhido()]
+        local = "chave" not in dados
         escondido, mapa = ia.esconder(texto[: ia.MAX_TEXTO])
         ajuda = ""
         if r["ferramenta"]:
@@ -34,7 +36,7 @@ class PainelIA:
                 )
             )
         c = self.caixa(
-            "É isto que vai para a IA",
+            "É isto que a IA vai ler",
             "Troquei IPs, domínios e e-mails por nomes falsos. Nomes curtos, como DC01, podem ficar."
             " Confira e apague o que não quiser enviar.",
             "ia",
@@ -67,7 +69,7 @@ class PainelIA:
                 try:
                     res = (
                         True,
-                        ia.revelar(ia.perguntar(ia.montar(final, ajuda), ia.ler_chave() or ""), mapa),
+                        ia.revelar(ia.perguntar(ia.montar(final, ajuda)), mapa),
                     )
                 except ia.FalhaIA as e:
                     res = (False, str(e))
@@ -79,10 +81,7 @@ class PainelIA:
                 if vez == self.vez:
                     if certo:
                         self.saida.remove(c)
-                        self.por(
-                            rotulo("Feita por IA: pode ter erro. Confira no manual antes de usar.", "suave"),
-                            self.caixa("Resposta da IA", resposta, "ia"),
-                        )
+                        self._resposta(resposta, ajuda, dados["nome"])
                     else:
                         aviso.set_text(resposta)
                         b.set_sensitive(True)
@@ -94,8 +93,20 @@ class PainelIA:
             threading.Thread(target=trabalho, daemon=True).start()
 
         linha = Gtk.Box(spacing=8)
-        linha.pack_start(botao("Enviar ao Groq", enviar, "forte"), False, False, 0)
+        linha.pack_start(
+            botao("Perguntar" if local else f"Enviar ao {dados['nome']}", enviar, "forte"), False, False, 0
+        )
         linha.pack_start(botao("Cancelar", lambda *_: (self.saida.remove(c), self.mudou())), False, False, 0)
         self.por(linha, c)
         self.por(aviso, c)
         self.rolar_fim()
+
+    def _resposta(self, resposta, ajuda, nome):
+        """Mostra a resposta e diz se o trecho do manual que a IA citou existe mesmo."""
+        texto, citacao, existe = ia.conferir_citacao(resposta, ajuda)
+        c = self.caixa("Resposta da IA", texto, "ia")
+        if existe:
+            self.por(rotulo(f"Conferi: este trecho está no manual do seu Kali: {citacao}"), c)
+        elif citacao:
+            self.por(rotulo("Atenção: a IA citou um trecho que não achei no manual. Desconfie."), c)
+        self.por(rotulo(f"Feita por IA ({nome}): pode ter erro. Confira antes de usar.", "suave"), c)

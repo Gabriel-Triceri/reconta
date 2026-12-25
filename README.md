@@ -1,4 +1,4 @@
-# Reconta, versão 0.19.2
+# Reconta, versão 0.20
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
 
@@ -47,7 +47,7 @@ Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é
 
 **Acompanhar a seleção:** ligue nas configurações. Com o balão aberto, selecionar outro texto já troca a explicação.
 
-**Configurações:** clique na engrenagem ⚙ no topo do balão. Lá ficam a chave da IA, o balão escuro, as curiosidades automáticas, o acompanhamento da seleção, o aviso de versão nova, o atalho e o início junto com o Kali.
+**Configurações:** clique na engrenagem ⚙ no topo do balão. Lá ficam a escolha da IA e a chave dela, o balão escuro, as curiosidades automáticas, o acompanhamento da seleção, o aviso de versão nova, o atalho e o início junto com o Kali.
 
 **Placar e abas:** a primeira tela mostra a frase principal, os números e o próximo comando. Clique em um número, como **3 portas** ou **2 atenção**, para abrir o assunto em uma aba. **Resumo** volta para a primeira tela.
 
@@ -119,12 +119,21 @@ Se uma opção não tem explicação em português, ele mostra o texto original 
 
 ## IA opcional
 
-Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gratuito do Groq, com a **sua** chave, criada em console.groq.com/keys. Cadastre na engrenagem ⚙, em **Chave da IA**. Cada pessoa deve usar a própria chave.
+Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Escolha qual IA usar na engrenagem ⚙, em **Inteligência artificial**. Cada pessoa deve usar a própria chave.
+
+| IA | Precisa de chave | O que acontece com o texto |
+|---|---|---|
+| Groq | Sim, gratuita | Vai para o Groq |
+| Gemini | Sim, gratuita, só para maiores de 18 anos | Vai para o Google, que usa o plano gratuito para melhorar os produtos dele |
+| OpenRouter | Sim, gratuita, com 50 perguntas por dia | Vai para uma empresa diferente a cada pergunta, cada uma com a própria regra |
+| Ollama | Não | Não sai do seu computador. Os modelos de nuvem do Ollama são ignorados |
+
+Se a IA citar um trecho do manual, o Reconta confere se ele existe mesmo na ajuda instalada no seu Kali e avisa quando não existe.
 
 ## Privacidade
 
 - Ele só lê o texto selecionado quando você clica. Não vigia a tela. Com **Acompanhar a seleção** ligado, lê também cada texto novo que você selecionar, mas só com o balão aberto.
-- **Senhas e chaves:** se vierem na seleção, ele as esconde antes de mostrar, guardar ou enviar. Reconhece chaves privadas, tokens, cookies, textos como `senha=…` e as senhas nas opções do `curl`, `smbclient`, `enum4linux` e `snmpwalk`. Uma senha solta, sem nada que a identifique, ele não reconhece.
+- **Senhas e chaves:** se vierem na seleção, ele as esconde antes de mostrar, guardar ou enviar. Reconhece chaves privadas, tokens, cookies, textos como `senha=…` e as senhas nas opções do `curl`, `smbclient`, `enum4linux` e `snmpwalk`. Uma senha solta, ou com um nome pouco comum, como `pass: valor`, ele não reconhece: confira antes de enviar um relatório.
 - O montador só escreve o comando. Quem roda é você. Para alvo da internet em contato ativo, ele pede antes a confirmação de que há autorização.
 - Ele roda sozinho apenas pedidos de ajuda, como `nmap --help`, e `ip addr`, para saber a rede da VM. Se você ligar o atalho, usa também `xfconf-query`.
 - **Curiosidades:** ao explicar um texto, envia sozinho o nome do programa ao endoflife.date e o domínio principal ao órgão que o registra. Não envia IPs, versões nem nomes internos, como `.local`. Para desligar: engrenagem ⚙, **Curiosidades automáticas**. Desligue se o domínio do seu trabalho for confidencial.
@@ -134,7 +143,7 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 - **Investigar um domínio:** só quando você clica, envia o domínio principal ao órgão de registro, ao DNS do Google e ao Cert Spotter, ou ao crt.sh se ele falhar. Os IPs públicos achados vão ao RIPEstat. Nomes internos, como `.local`, nunca são enviados.
 - **Relatório:** a investigação fica só na memória. O arquivo é criado apenas quando você salva, e só o seu usuário pode abrir. As senhas e chaves que o Reconta reconhece não entram. Confira nomes de pessoas antes de enviar.
 - **IA:** mostra o texto antes de enviar e troca IPs, domínios, e-mails, endereços físicos e usuários da rede Windows por nomes falsos. Nomes curtos de máquina, como `DC01`, podem ficar. Confira sempre: nomes de pessoas ou empresas escritos no meio do texto não são trocados.
-- A chave fica em `~/.config/reconta/chave_groq`, que só o seu usuário lê. Ela não é criptografada.
+- A chave de cada IA fica em `~/.config/reconta`, em um arquivo que só o seu usuário lê. Ela não é criptografada.
 - As anotações ficam em `~/.local/share/reconta-dados`, também com os dados trocados.
 
 ## Limites

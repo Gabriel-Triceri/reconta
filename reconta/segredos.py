@@ -14,7 +14,7 @@ CHAVES = [  # (o que é, padrão que casa com o segredo inteiro)
     (
         "uma chave de acesso",
         r"\b(?:gsk_\w{20,}|sk-[\w-]{20,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|xox[abprs]-[\w-]{10,}"
-        r"|AKIA[0-9A-Z]{16}\b|AIza[\w-]{35}|(?<![\w-])eyJ[\w-]{10,4000}\.eyJ[\w-]{10,8000}\.[\w-]+)",
+        r"|AKIA[0-9A-Z]{16}\b|AIza[\w-]{35}|AQ\.[\w-]{30,}|(?<![\w-])eyJ[\w-]{10,4000}\.eyJ[\w-]{10,8000}\.[\w-]+)",
     ),
     ("uma senha protegida (hash)", r"(?<=:)\$(?:1|5|6|y|2[aby])\$[^\s:]+"),
 ]

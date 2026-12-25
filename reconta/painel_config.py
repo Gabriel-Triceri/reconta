@@ -12,8 +12,6 @@ import inicio  # noqa: E402
 from config import gravar_cfg, ler_cfg  # noqa: E402
 from estilo import aplicar_tema, botao, rotulo, tema  # noqa: E402
 
-PAGINA_DA_CHAVE = "https://console.groq.com/keys"
-
 
 class PainelConfig:
     """Métodos de configuração usados pela classe Balao."""
@@ -23,7 +21,7 @@ class PainelConfig:
         self.limpar()
         self.mostrar_campo(False)
         self.por(rotulo("Configurações", "resumo"))
-        self.pedir_chave()
+        self.escolher_ia()
         self._opcao(
             "Balão escuro",
             tema() == "escuro",
@@ -83,31 +81,50 @@ class PainelConfig:
 
         interruptor.connect("notify::active", trocou)
 
-    def pedir_chave(self, depois=None):
-        """Formulário da chave do Groq. Chama depois() quando ela é salva."""
-        c = self.caixa("Chave da IA (Groq)", classe="ia")
+    def escolher_ia(self, depois=None, texto=""):
+        """Qual IA usar e a chave dela. Chama depois() quando ela estiver pronta."""
+        c, atual = self.caixa("Inteligência artificial", classe="ia"), ia.escolhido()
+        dados = ia.PROVEDORES[atual]
+
+        def refazer(novo_texto=""):
+            """Mostra a caixa de novo, no mesmo lugar, com o resultado."""
+            lugar = self.saida.get_children().index(c)
+            self.saida.remove(c)
+            self.saida.reorder_child(self.escolher_ia(depois, novo_texto), lugar)
+
+        nomes = Gtk.Grid(column_spacing=6, row_spacing=6, column_homogeneous=True)
+        for i, (nome, outro) in enumerate(ia.PROVEDORES.items()):
+            b = botao(outro["nome"], lambda _, n=nome: (ia.escolher(n), refazer()))
+            b.set_hexpand(True)
+            if nome == atual:
+                b.get_style_context().add_class("marcado")
+            nomes.attach(b, i % 2, i // 2, 1, 1)
+        self.por(nomes, c)
+        self.por(rotulo(dados["sobre"]), c)
+        if "chave" in dados:
+            self._chave(c, dados, refazer, depois)
+        if depois and ia.pronta():
+            self.por(botao("Usar esta", lambda *_: (self.saida.remove(c), depois()), "forte"), c)
+        if texto:
+            self.por(rotulo(texto, "suave"), c)
+        if depois:
+            self.rolar_fim()
+        return c
+
+    def _chave(self, c, dados, refazer, depois):
+        """Campo para colar a chave, e os botões para salvar e apagar."""
         salva = ia.ler_chave()
         if salva:
             self.por(rotulo(f"Chave salva, terminada em {salva[-4:]}."), c)
-        else:
-            self.por(rotulo("Opcional e gratuita. Com ela, a IA explica o que eu ainda não sei."), c)
-        self.por(botao("Criar chave no site do Groq", self._abrir_pagina), c)
+        self.por(botao(f"Criar chave no site do {dados['nome']}", lambda b: self._abrir_pagina(b, dados)), c)
         campo = Gtk.Entry(
             visibility=False,
-            placeholder_text="Cole aqui a sua chave: gsk_…",
+            placeholder_text="Cole aqui a sua chave",
             input_purpose=Gtk.InputPurpose.PASSWORD,
             width_chars=8,
         )
         campo.get_accessible().set_name("Chave da IA")
         aviso = rotulo("Fica só neste computador. Não divida a sua chave com ninguém.", "suave")
-
-        def refazer(texto):
-            """Mostra o formulário de novo, no mesmo lugar, com o resultado."""
-            lugar = self.saida.get_children().index(c)
-            self.saida.remove(c)
-            nova, novo_aviso = self.pedir_chave()
-            self.saida.reorder_child(nova, lugar)
-            novo_aviso.set_text(texto)
 
         def salvar(*_):
             try:
@@ -132,12 +149,9 @@ class PainelConfig:
             linha.pack_start(botao("Apagar chave", apagar), False, False, 0)
         for w in (campo, linha, aviso):
             self.por(w, c)
-        if depois:
-            self.rolar_fim()
-        return c, aviso
 
-    def _abrir_pagina(self, b):
+    def _abrir_pagina(self, b, dados):
         try:
-            Gtk.show_uri_on_window(self, PAGINA_DA_CHAVE, Gdk.CURRENT_TIME)
+            Gtk.show_uri_on_window(self, dados["pagina"], Gdk.CURRENT_TIME)
         except GLib.Error:  # sem navegador configurado
-            b.set_label("Abra: console.groq.com/keys")
+            b.set_label(dados["pagina"].removeprefix("https://"))
