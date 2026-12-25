@@ -1,4 +1,4 @@
-# Reconta, versão 0.11.1
+# Reconta, versão 0.12
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
 
@@ -38,7 +38,11 @@ Procure por **Reconta** no menu do Kali.
 
 Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é só selecionar o texto e apertar o atalho. Se essa combinação já estiver em uso, ele avisa e não muda nada.
 
-**Configurações:** clique na engrenagem ⚙ no topo do balão. Lá ficam a chave da IA, o balão escuro, as curiosidades automáticas, o atalho e o início junto com o Kali.
+**Scan salvo:** clique com o botão direito no ícone e escolha **Abrir scan salvo do nmap**. Serve para `.nmap` (`-oN`), `.xml` (`-oX`) e `.gnmap` (`-oG`). Prefira o `.xml`: o `.gnmap` não guarda as respostas dos scripts.
+
+**Acompanhar a seleção:** ligue nas configurações. Com o balão aberto, selecionar outro texto já troca a explicação.
+
+**Configurações:** clique na engrenagem ⚙ no topo do balão. Lá ficam a chave da IA, o balão escuro, as curiosidades automáticas, o acompanhamento da seleção, o aviso de versão nova, o atalho e o início junto com o Kali.
 
 **Placar e abas:** a primeira tela mostra a frase principal, os números e o próximo comando. Clique em um número, como **3 portas** ou **2 atenção**, para abrir o assunto em uma aba. **Resumo** volta para a primeira tela.
 
@@ -62,9 +66,20 @@ O que ele mostra:
 - **Falhas conhecidas** de Apache, nginx, IIS, Tomcat, PHP, WordPress, OpenSSH, vsftpd, ProFTPD, Samba, MySQL e MariaDB
 - **Mudou:** compara dois resultados do nmap do mesmo alvo, enquanto o programa está aberto
 - **De quem é este IP:** empresa que cuida da rede, portas já vistas na internet e aviso de CDN, sem tocar no alvo. Só para IP público, e só quando você clica
+- **Seleção incompleta:** diz qual linha faltou selecionar
 - **Copiar resumo:** alvo, portas, versões, falhas e correções, para colar no relatório da aula
 - **Curiosidade:** pesquisa sozinho se a versão ainda recebe correções e quem registrou o domínio
 - **Isso não ajudou:** anota o que faltou, só no seu computador
+
+## No terminal
+
+Para usar por SSH ou sem área de trabalho:
+
+    reconta "nmap -sV 192.168.56.101"
+    reconta scan.xml
+    nmap 192.168.56.101 | reconta
+
+Ele não roda o comando que recebe e não usa a internet. Veja as opções com `reconta --ajuda`.
 
 ## De onde vêm as informações
 
@@ -88,9 +103,11 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 
 ## Privacidade
 
-- Ele só lê o texto selecionado quando você clica. Não vigia a tela.
+- Ele só lê o texto selecionado quando você clica. Não vigia a tela. Com **Acompanhar a seleção** ligado, lê também cada texto novo que você selecionar, mas só com o balão aberto.
+- **Senhas e chaves:** se vierem na seleção, ele as esconde antes de mostrar, guardar ou enviar. Reconhece chaves privadas, tokens e textos como `senha=…`. Uma senha solta, sem nada que a identifique, ele não reconhece.
 - Ele roda sozinho apenas pedidos de ajuda, como `nmap --help`, e `ip addr`, para saber a rede da VM. Se você ligar o atalho, usa também `xfconf-query`.
 - **Curiosidades:** ao explicar um texto, envia sozinho o nome do programa ao endoflife.date e o domínio principal ao órgão que o registra. Não envia IPs, versões nem nomes internos, como `.local`. Para desligar: engrenagem ⚙, **Curiosidades automáticas**. Desligue se o domínio do seu trabalho for confidencial.
+- **Versão nova:** uma vez por dia, baixa um arquivo deste repositório para comparar a versão. Não envia nada seu. Para desligar: engrenagem ⚙.
 - **Falhas:** só quando você pede, envia ao NVD o nome e a versão da tecnologia, e ao EPSS os números das falhas.
 - **IP:** só quando você clica, envia o IP público ao RIPEstat e ao Shodan InternetDB. IP interno, como `192.168…`, nunca é enviado.
 - **IA:** mostra o texto antes de enviar e troca IPs, domínios, e-mails e endereços físicos por nomes falsos. Confira sempre: nomes de pessoas ou empresas escritos no meio do texto não são trocados.
@@ -112,6 +129,9 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 | `motor.py` | Ponto de entrada da análise: recebe o texto e junta as respostas |
 | `nmap.py`, `comandos.py` | Explicam comandos: do nmap e das outras ferramentas |
 | `resultados.py`, `leitor_*.py` | Reconhecem e explicam resultados e scripts do nmap |
+| `linha.py` | O comando `reconta` no terminal |
+| `scan_salvo.py` | Lê arquivos `-oN`, `-oX` e `-oG` |
+| `segredos.py`, `atualizacao.py` | Esconde senhas e confere se há versão nova |
 | `terminal.py` | Explica o que não é da ferramenta: `\|`, `&&`, `>`, `grep` |
 | `comparar.py`, `relatorio.py` | O que mudou entre dois resultados e o resumo para copiar |
 | `correcao.py`, `ritmo.py`, `sugestoes.py`, `trilha.py`, `duvidas.py` | Comando corrigido, aviso de comando pesado, próximo comando, trilha e dúvidas |

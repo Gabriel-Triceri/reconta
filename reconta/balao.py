@@ -10,11 +10,14 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 import atalho  # noqa: E402
+import atualizacao  # noqa: E402
 import comparar  # noqa: E402
 import curiosidades  # noqa: E402
 import enderecos  # noqa: E402
 import ia  # noqa: E402
 import relatorio  # noqa: E402
+import scan_salvo  # noqa: E402
+import segredos  # noqa: E402
 from comum import FERRAMENTAS  # noqa: E402
 from config import ler_cfg  # noqa: E402
 from estilo import bola, botao, classes, pilha, rotulo  # noqa: E402
@@ -37,6 +40,8 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, Painel
     def __init__(self, icone):
         super().__init__(title="Reconta", decorated=False, skip_taskbar_hint=True, resizable=False)
         self.icone, self.vez = icone, 0
+        self.trocavel = False  # diz se uma nova seleção pode substituir esta tela
+        self.versao_nova = None
         self.memoria, self.extras = comparar.Memoria(), []
         self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
         self.set_keep_above(True)
@@ -161,6 +166,7 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, Painel
     def limpar(self, nivel=None):
         """Apaga a resposta atual e mostra o nível de contato no topo."""
         self.vez += 1  # respostas atrasadas passam a ser ignoradas
+        self.trocavel = False
         for f in self.saida.get_children():
             self.saida.remove(f)
         self.limpar_secoes()
@@ -261,8 +267,11 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, Painel
                 "suave",
             )
         )
+        self.por(botao("Abrir scan salvo do nmap", lambda *_: self.abrir_arquivo()))
         self.por(botao("Ver a trilha do reconhecimento", lambda *_: self.trilha_inteira()))
+        self.avisar_versao()
         self.mostrar_campo(True)
+        self.trocavel = True
 
     def analisar(self):
         """Analisa o texto da caixa em segundo plano, para a tela não travar."""
@@ -271,32 +280,83 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, Painel
         if not texto.strip():
             return self.boas_vindas()
         self.limpar()
-        vez = self.vez
         self.por(rotulo("Analisando…", "suave"))  # a primeira leitura do manual pode levar alguns segundos
+
+        def pronto(texto, r, escondidos):
+            if isinstance(r, str):
+                self.limpar()
+                self.caixa("Algo deu errado aqui", f"Este é um defeito do Reconta. Detalhe: {r}", "erro")
+            elif not r["blocos"] and not r["versoes"]:
+                self.boas_vindas()
+            else:
+                self.mostrar(texto, r, escondidos)
+
+        self._em_segundo_plano(texto, pronto)
+
+    def acompanhar(self, texto, trocou):
+        """Troca a resposta pela de uma nova seleção, mas só se o texto for conhecido. Aí chama trocou()."""
+
+        def pronto(texto, r, escondidos):
+            if not isinstance(r, str) and r["blocos"] and not any(b["tipo"] == "vazio" for b in r["blocos"]):
+                self.escrever(texto)
+                self.mostrar(texto, r, escondidos)
+                self.mostrar_campo(False)
+                trocou()
+
+        self._em_segundo_plano(texto[: MAX_LETRAS + 1], pronto)
+
+    def _em_segundo_plano(self, texto, pronto):
+        """Esconde os segredos, explica o texto e chama pronto(texto, resposta, o que foi escondido).
+
+        Se a explicação falhar, a resposta é o texto do erro. Se a tela mudar antes, nada é chamado.
+        """
+        vez = self.vez
+        texto, escondidos = segredos.esconder(texto)
 
         def trabalho():
             try:
                 r = explicar(texto)
             except Exception as e:  # nunca deixar o balão preso em "Analisando"
                 r = f"{type(e).__name__}: {e}"
-            GLib.idle_add(pronto, r)
-
-        def pronto(r):
-            if vez == self.vez:
-                if isinstance(r, str):
-                    self.limpar()
-                    self.caixa("Algo deu errado aqui", f"Este é um defeito do Reconta. Detalhe: {r}", "erro")
-                elif not r["blocos"] and not r["versoes"]:
-                    self.boas_vindas()
-                else:
-                    self.mostrar(texto, r)
-            return False
+            GLib.idle_add(lambda: vez == self.vez and pronto(texto, r, escondidos) and False)
 
         threading.Thread(target=trabalho, daemon=True).start()
 
-    def mostrar(self, texto, r):
+    def abrir_arquivo(self):
+        """Pergunta qual scan salvo abrir e o explica."""
+        janela = Gtk.FileChooserNative.new(
+            "Abrir scan salvo do nmap", self, Gtk.FileChooserAction.OPEN, "Abrir", "Cancelar"
+        )
+        for nome, padroes in (("Scans do nmap", ("*.nmap", "*.xml", "*.gnmap", "*.txt")), ("Todos", ("*",))):
+            filtro = Gtk.FileFilter()
+            filtro.set_name(nome)
+            for padrao in padroes:
+                filtro.add_pattern(padrao)
+            janela.add_filter(filtro)
+        if janela.run() == Gtk.ResponseType.ACCEPT:
+            self.explicar_arquivo(janela.get_filename())
+        janela.destroy()
+
+    def explicar_arquivo(self, caminho):
+        """Explica um scan salvo, ou conta por que ele não pôde ser aberto."""
+        try:
+            texto = scan_salvo.abrir(caminho)
+        except scan_salvo.FalhaArquivo as e:
+            self.limpar()
+            self.mostrar_campo(False)
+            self.caixa("Não consegui abrir", str(e), "aviso")
+            self.por(botao("Escolher outro arquivo", lambda *_: self.abrir_arquivo()))
+            return
+        self.explicar_texto(texto)
+
+    def mostrar(self, texto, r, escondidos=()):
         """Monta a primeira tela: o principal primeiro, e o resto no placar, que abre em abas."""
         self.limpar(r["nivel"])
+        self.trocavel = True
+        if escondidos:
+            self.escrever(texto)  # a caixa também fica sem o segredo
+            aviso = "Não mostro, não guardo e não envio. Cuidado ao selecionar."
+            self.caixa(f"Escondi {' e '.join(escondidos)}", aviso, "aviso")
         tipos = {}
         for b in r["blocos"]:
             tipos.setdefault(b["tipo"], []).append(b)
@@ -310,9 +370,9 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, Painel
             self.por(rotulo(AVISOS[r["nivel"]], "suave"))
         if r["portas"]:  # em um resultado, os números vêm antes dos avisos
             self.explicacao(r, tipos, mudanca, resumo)
-        for tipo in ("erro", "aviso", "vazio"):
+        for tipo in ("erro", "aviso", "dica", "vazio"):
             for b in tipos.get(tipo, []):
-                self.caixa(b["titulo"], b["texto"], tipo if tipo != "vazio" else None)
+                self.caixa(b["titulo"], b["texto"], tipo if tipo in ("erro", "aviso") else None)
         for titulo, dados in (("Comando corrigido", r["corrigido"]), ("Versão mais leve", r["leve"])):
             if dados:
                 self.comando(self.caixa(titulo, dados["mudancas"], "ok"), dados["comando"])
@@ -329,6 +389,7 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, Painel
         if ler_cfg().get("curiosidades", True) and (r["versoes"] or r["dominio"]):
             self.mostrar_curiosidades(r["versoes"], r["dominio"])
         self.rodape(texto, r)
+        self.avisar_versao()
 
     def explicacao(self, r, tipos, mudanca, resumo):
         """Mostra os textos curtos e o placar com o restante."""
@@ -500,6 +561,19 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelIp, Painel
                     onde=onde,
                     colunas=[(num, 48), (b["estado"], 78), (b.get("servico") or "", 0)],
                 )
+
+    def avisar_versao(self):
+        """Linha que abre com as novidades e o comando para atualizar, se houver versão nova."""
+        nova = self.versao_nova
+        if not nova:
+            return
+
+        def detalhes(d):
+            texto = "Feche o Reconta (botão direito, Sair), cole no terminal e abra de novo."
+            c = self.caixa(nova["novidades"] or "Há uma versão mais nova.", texto, "ok", d)
+            self.comando(c, atualizacao.comando())
+
+        self.abre(f"Versão {nova['versao']} disponível", detalhes)
 
     def rodape(self, texto, r):
         """Botões de IA e de "Isso não ajudou"."""

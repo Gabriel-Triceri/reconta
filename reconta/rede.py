@@ -3,7 +3,10 @@
 import json
 import urllib.request
 
-AGENTE = "reconta/0.11.1"
+from comum import carregar
+
+VERSAO = carregar("versao.json")["versao"]
+AGENTE = f"reconta/{VERSAO}"
 
 
 def baixar(url, espera=45):

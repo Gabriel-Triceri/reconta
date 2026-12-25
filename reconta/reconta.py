@@ -1,13 +1,15 @@
 #!/usr/bin/python3
 """Ícone flutuante que explica comandos e resultados de ferramentas de reconhecimento.
 
-Só lê o texto selecionado quando você clica. Não executa o comando selecionado nem vigia a tela.
+Só lê o texto selecionado quando você clica ou, se você ligar essa opção, enquanto o balão está aberto.
+Não executa o comando selecionado nem vigia a tela.
 """
 
 import math
 import os
 import subprocess
 import sys
+import threading
 
 import gi
 
@@ -15,12 +17,14 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
+import atualizacao  # noqa: E402
 import ia  # noqa: E402
 from balao import LARG, Balao  # noqa: E402
 from config import gravar_cfg, ler_cfg  # noqa: E402
 from estilo import CORES, aplicar_tema  # noqa: E402
 
 TAM = 64
+PAUSA = 400  # milissegundos sem mexer na seleção, para não ler no meio do arrasto
 
 
 class Icone(Gtk.Window):
@@ -66,6 +70,9 @@ class Icone(Gtk.Window):
         self.lugar = (x, y)
         self.move(x, y)
         self.popup = Balao(self)
+        self.espera = 0
+        Gtk.Clipboard.get(Gdk.SELECTION_PRIMARY).connect("owner-change", self.selecao_mudou)
+        threading.Thread(target=self.procurar_versao, daemon=True).start()
 
     def area(self):
         """Área útil da tela, sem os painéis."""
@@ -186,6 +193,39 @@ class Icone(Gtk.Window):
             self.popup.boas_vindas()
         self.abrir()
 
+    def selecao_mudou(self, area, _):
+        """Com "Acompanhar a seleção" ligado, explica o texto novo, mas só com o balão aberto.
+
+        Fora disso, só fica sabendo que a seleção mudou: não lê o texto.
+        """
+        if self.espera:
+            GLib.source_remove(self.espera)
+            self.espera = 0
+        minha = area.get_owner() is not None  # texto selecionado dentro do próprio Reconta
+        if minha or not self.pode_acompanhar():
+            return
+
+        def chegou(_, texto):
+            texto = (texto or "").strip()
+            if texto and texto != self.explicado and self.pode_acompanhar():
+                self.popup.acompanhar(texto, lambda: setattr(self, "explicado", texto))
+
+        def parou():
+            self.espera = 0
+            area.request_text(chegou)
+            return False
+
+        self.espera = GLib.timeout_add(PAUSA, parou)
+
+    def pode_acompanhar(self):
+        """A pessoa ligou essa opção, o balão está aberto e a tela atual pode ser trocada?"""
+        return self.popup.get_visible() and self.popup.trocavel and bool(ler_cfg().get("acompanhar"))
+
+    def procurar_versao(self):
+        """Roda em segundo plano ao abrir. O aviso aparece na próxima resposta."""
+        nova = atualizacao.procurar()
+        GLib.idle_add(lambda: setattr(self.popup, "versao_nova", nova))
+
     def em_cima(self):
         """O balão fica acima do ícone, a não ser que haja mais espaço embaixo."""
         a, y = self.area(), self.lugar[1]
@@ -213,6 +253,8 @@ class Icone(Gtk.Window):
         m = Gtk.Menu()
         ajustes = Gtk.MenuItem(label="Configurações")
         ajustes.connect("activate", lambda *_: (self.popup.configuracoes(), self.abrir()))
+        arquivo = Gtk.MenuItem(label="Abrir scan salvo do nmap…")
+        arquivo.connect("activate", lambda *_: (self.abrir(), self.popup.abrir_arquivo()))
         limpar = Gtk.MenuItem(label="Limpar texto e explicação")
         limpar.connect("activate", lambda *_: (self.popup.escrever(""), self.popup.boas_vindas()))
         lista = Gtk.MenuItem(label="Ver o que não ajudou", sensitive=ia.ARQ_FEEDBACK.exists())
@@ -231,7 +273,7 @@ class Icone(Gtk.Window):
         )
         sair = Gtk.MenuItem(label="Sair")
         sair.connect("activate", lambda *_: self.sair())
-        for i in (ajustes, limpar, lista, esconder, Gtk.SeparatorMenuItem(), sair):
+        for i in (arquivo, ajustes, limpar, lista, esconder, Gtk.SeparatorMenuItem(), sair):
             m.append(i)
         m.show_all()
         m.attach_to_widget(self)

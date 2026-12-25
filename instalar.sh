@@ -8,6 +8,7 @@ DADOS="$HOME/.local/share"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 DESTINO="$DADOS/reconta"
 APPS="$DADOS/applications"
+COMANDOS="$HOME/.local/bin"
 
 instalar_pacotes() {
   if ! /usr/bin/python3 -c 'import gi, cairo; gi.require_version("Gtk","3.0"); from gi.repository import Gtk' 2>/dev/null; then
@@ -20,6 +21,7 @@ copiar_programa() {
   mkdir -p "$DESTINO/dados" "$APPS"
   cp reconta/*.py reconta/icone.svg "$DESTINO/"
   cp reconta/dados/*.json "$DESTINO/dados/"
+  pwd > "$DESTINO/origem.txt"   # para o aviso de versão nova mostrar o comando certo
   cat > "$APPS/reconta.desktop" <<FIM
 [Desktop Entry]
 Type=Application
@@ -49,6 +51,21 @@ migrar_nome_antigo() {
   rm -f "$APPS/robozinho.desktop"
 }
 
+# Cria o comando "reconta", para usar no terminal.
+criar_comando() {
+  mkdir -p "$COMANDOS"
+  if [ -e "$COMANDOS/reconta" ] && ! grep -q "reconta/linha.py" "$COMANDOS/reconta"; then
+    echo "Já existe outro programa chamado reconta em $COMANDOS. Não mexi nele."
+    return
+  fi
+  printf '#!/bin/sh\nexec /usr/bin/python3 "%s/linha.py" "$@"\n' "$DESTINO" > "$COMANDOS/reconta"
+  chmod +x "$COMANDOS/reconta"
+  case ":$PATH:" in
+    *":$COMANDOS:"*) echo 'No terminal, use: reconta "nmap -sV 192.168.56.101"' ;;
+    *) echo "Para usar o comando reconta no terminal, saia da sessão e entre de novo, ou rode: $COMANDOS/reconta" ;;
+  esac
+}
+
 avisar_ferramentas() {
   local faltam
   faltam=$(python3 "$DESTINO/manual.py")
@@ -60,6 +77,7 @@ avisar_ferramentas() {
 instalar_pacotes
 copiar_programa
 migrar_nome_antigo
+criar_comando
 avisar_ferramentas
 echo "Pronto! Abra o menu do Kali e procure por Reconta."
 echo "Ou rode: python3 $DESTINO/reconta.py"

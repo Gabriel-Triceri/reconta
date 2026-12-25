@@ -36,6 +36,18 @@ class PainelConfig:
             "Pesquisa na internet o suporte da versão e o registro do domínio.",
         )
         self._opcao(
+            "Acompanhar a seleção",
+            ler_cfg().get("acompanhar"),
+            lambda ligar: gravar_cfg(acompanhar=ligar),
+            "Com o balão aberto, selecionar outro texto já troca a explicação. Fechado, não leio nada.",
+        )
+        self._opcao(
+            "Avisar de versão nova",
+            ler_cfg().get("avisar_versao", True),
+            lambda ligar: gravar_cfg(avisar_versao=ligar),
+            "Confere no GitHub uma vez por dia. Não envia nada seu.",
+        )
+        self._opcao(
             f"Atalho {atalho.NOME}",
             atalho.ligado(),
             lambda ligar: atalho.ligar() if ligar else atalho.desligar(),
