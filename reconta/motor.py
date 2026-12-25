@@ -9,6 +9,7 @@ import re
 import enderecos
 import nmap
 import resultados
+import scan_salvo
 import sugestoes
 import trilha
 from comum import FERRAMENTAS, SEM_CORES, bloco, maior, nome_oficial
@@ -94,6 +95,17 @@ def _nao_instalado(programa):
     )
 
 
+def _o_que_faltou(r, trechos):
+    """Diz qual linha a pessoa deixou de selecionar, quando isso impede uma resposta melhor."""
+    linhas = [linha for _, linhas in trechos for linha in linhas]
+    if r["portas"] and not r["alvo"] and not any("Nmap scan report" in linha for linha in linhas):
+        return 'Selecione também a linha "Nmap scan report". Com o IP, eu monto o próximo comando para você.'
+    if not r["portas"] and any(re.match(r"\|[ _]\S", linha) for linha in linhas):
+        if not any("Host script results" in linha for linha in linhas):
+            return "Selecione também a linha da porta, logo acima, para eu dizer de qual serviço é."
+    return ""
+
+
 def _so_ip(publicos, internos):
     """Bloco para quando a pessoa seleciona só um IP ou uma lista deles."""
     if not publicos:
@@ -113,6 +125,7 @@ def _so_ip(publicos, internos):
 def explicar(texto, redes=None):
     """Analisa o texto e devolve um dicionário com tudo o que o balão precisa mostrar."""
     texto = SEM_CORES.sub("", texto.replace("\r", "").replace("\u00a0", " ")).strip()
+    texto = scan_salvo.converter(texto)
     cortado, texto = len(texto) > MAX_LETRAS, texto[:MAX_LETRAS]
     r = {
         "nivel": None,
@@ -216,6 +229,8 @@ def explicar(texto, redes=None):
             )
         ]
         r["lacuna"] = True
+    if falta := _o_que_faltou(r, trechos):
+        r["blocos"].append(bloco("dica", "Seleção incompleta", falta))
     if r["ferramenta"] and r["nivel"]:
         r["defesa"] = sugestoes.defesa(r["ferramenta"], usadas)
         r["trilha"] = trilha.montar(
@@ -234,16 +249,3 @@ def explicar(texto, redes=None):
         or any(b.get("manual") or b.get("desconhecida") for b in r["blocos"])
     )
     return r
-
-
-if __name__ == "__main__":  # uso rápido no terminal: python3 motor.py < arquivo
-    import sys
-
-    saida = explicar(" ".join(sys.argv[1:]) or sys.stdin.read())
-    print("NÍVEL:", saida["nivel"])
-    for b in saida["blocos"]:
-        print(f"[{b['tipo']}] {b['titulo']}\n    " + b["texto"].replace("\n", "\n    "))
-    print("corrigido:", saida["corrigido"])
-    print("RESUMO:", saida["resumo"])
-    print("próximos:", saida["proximos"], "| defesa:", bool(saida["defesa"]), "| lacuna:", saida["lacuna"])
-    print("versões:", saida["versoes"], "| não conheço:", saida["desconhecidas"])
