@@ -51,7 +51,7 @@ def _duracao(marcas):
     elif marcas.get("expires"):
         try:
             quando = parsedate_to_datetime(marcas["expires"].replace("-", " "))
-            segundos = (quando - datetime.datetime.now(datetime.UTC)).total_seconds()
+            segundos = (quando - datetime.datetime.now(datetime.timezone.utc)).total_seconds()
         except (ValueError, TypeError):
             return "tem data para acabar"
     if segundos is None:
