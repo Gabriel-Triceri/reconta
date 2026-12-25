@@ -268,7 +268,7 @@ class Icone(Gtk.Window):
             label="Ver a investigação" if self.popup.investigacao else "Começar investigação"
         )
         investigar.connect("activate", lambda *_: (self.popup.comecar_investigacao(), self.abrir()))
-        arquivo = Gtk.MenuItem(label="Abrir scan salvo do nmap…")
+        arquivo = Gtk.MenuItem(label="Abrir scan ou página salva…")
         arquivo.connect("activate", lambda *_: (self.abrir(), self.popup.abrir_arquivo()))
         limpar = Gtk.MenuItem(label="Limpar texto e explicação")
         limpar.connect("activate", lambda *_: (self.popup.escrever(""), self.popup.boas_vindas()))

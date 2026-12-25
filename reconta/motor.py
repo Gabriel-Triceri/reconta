@@ -9,8 +9,11 @@ import re
 import dominio
 import enderecos
 import leitor_portas
+import leitor_site
 import nmap
+import pagina
 import resultados
+import ritmo
 import scan_salvo
 import sugestoes
 import trilha
@@ -30,6 +33,7 @@ LINHA_CMD = re.compile(
 )
 
 
+LIMITE = re.compile(r"^https?://\S+ \[429\b|^(?:< )?HTTP/\S+ 429\b")
 MAX_LETRAS = 200_000
 MAX_LINHA = 4000
 MAX_COMANDOS = 30
@@ -114,6 +118,26 @@ def _o_que_faltou(r, trechos):
     return ""
 
 
+def _pagina(texto):
+    """Resposta para o código de uma página, com os cabeçalhos se vieram junto, como no curl -i."""
+    r = pagina.explicar(texto, resposta_vazia())
+    antes = [linha.strip() for linha in texto[: texto.find("<")].split("\n")]
+    if any(leitor_site.INICIO.match(linha) for linha in antes):
+        blocos, _ = leitor_site.curl(antes, r["alvo"])
+        r["blocos"] += blocos
+        r["versoes"] += [v for v in nmap.achar_versoes("\n".join(antes)) if v not in r["versoes"]]
+    return r
+
+
+def _limitado(cmd, linhas):
+    """(avisos, comando mais lento) quando o site respondeu 429, o pedido para ir mais devagar."""
+    if not any(LIMITE.search(linha) for linha in linhas):
+        return [], None
+    texto = "O servidor limitou os seus pedidos. Os resultados podem estar incompletos."
+    texto += " Espere alguns minutos. Não tente contornar o limite: ele protege o serviço."
+    return [bloco("aviso", "O site pediu para ir mais devagar", texto)], cmd and ritmo.mais_devagar(cmd)
+
+
 def _so_ip(publicos, internos):
     """Bloco para quando a pessoa seleciona só um IP ou uma lista deles."""
     if not publicos:
@@ -130,12 +154,9 @@ def _so_ip(publicos, internos):
     )
 
 
-def explicar(texto, redes=None):
-    """Analisa o texto e devolve um dicionário com tudo o que o balão precisa mostrar."""
-    texto = SEM_CORES.sub("", texto.replace("\r", "").replace("\u00a0", " ")).strip()
-    texto = scan_salvo.converter(texto)
-    cortado, texto = len(texto) > MAX_LETRAS, texto[:MAX_LETRAS]
-    r = {
+def resposta_vazia():
+    """Tudo o que o balão pode mostrar, ainda sem nada."""
+    return {
         "nivel": None,
         "blocos": [],
         "versoes": [],
@@ -156,6 +177,16 @@ def explicar(texto, redes=None):
         "ips": [],  # IPs públicos, que a pessoa pode consultar
         "ips_internos": [],
     }
+
+
+def explicar(texto, redes=None):
+    """Analisa o texto e devolve um dicionário com tudo o que o balão precisa mostrar."""
+    texto = SEM_CORES.sub("", texto.replace("\r", "").replace("\u00a0", " ")).strip()
+    if pagina.parece(texto):
+        return _pagina(texto)
+    texto = scan_salvo.converter(texto)
+    cortado, texto = len(texto) > MAX_LETRAS, texto[:MAX_LETRAS]
+    r = resposta_vazia()
     if not texto:
         return r
     texto = re.sub(r"\\\n\s*", " ", texto)  # comando quebrado com barra
@@ -209,8 +240,11 @@ def explicar(texto, redes=None):
                 blocos, desc, versoes = nmap.explicar_resultado(linhas)
                 r["portas"] = r["portas"] or any(b["tipo"] == "porta" and "/" in b["titulo"] for b in blocos)
             else:
-                blocos, desc = resultados.explicar_resultado(nome, linhas, a["usadas"])
+                blocos, desc = resultados.explicar_resultado(nome, linhas, a["usadas"], a["alvo"])
                 versoes = nmap.achar_versoes("\n".join(linhas))
+            avisos, lento = _limitado(cmd, linhas)
+            r["blocos"] += avisos
+            r["leve"] = lento or r["leve"]
             r["versoes"] += [v for v in versoes if v not in r["versoes"]]
             if blocos:
                 nome = nome or "nmap"

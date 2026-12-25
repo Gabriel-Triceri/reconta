@@ -597,6 +597,228 @@
       "opcoes": {"-active": "Com -active, os servidores do alvo recebem conexões e registram o seu IP.", "-brute": "Com -brute, o servidor DNS do domínio recebe milhares de perguntas por nomes que não existem."}
     }
   },
+  "curl": {
+    "descricao": "Pede uma página ou um arquivo a um site.",
+    "ajuda": [
+      "curl",
+      "--help",
+      "all"
+    ],
+    "pacote": "curl",
+    "base": "8.24",
+    "nivel": "leve",
+    "alvo": "site",
+    "colado": true,
+    "junta": true,
+    "exemplo": "curl -I http://192.168.56.101",
+    "opcoes": {
+      "-I": {
+        "texto": "Pede só os cabeçalhos, sem baixar a página.",
+        "apelidos": [
+          "--head"
+        ]
+      },
+      "-i": {
+        "texto": "Mostra os cabeçalhos junto com a página.",
+        "apelidos": [
+          "--show-headers",
+          "--include"
+        ]
+      },
+      "-s": {
+        "texto": "Esconde a barra de progresso.",
+        "apelidos": [
+          "--silent"
+        ]
+      },
+      "-S": {
+        "texto": "Mostra os erros, mesmo com -s.",
+        "apelidos": [
+          "--show-error"
+        ]
+      },
+      "-L": {
+        "texto": "Segue os redirecionamentos até a página final.",
+        "apelidos": [
+          "--location"
+        ]
+      },
+      "-o": {
+        "texto": "Salva a resposta em um arquivo.",
+        "valor": "arquivo",
+        "apelidos": [
+          "--output"
+        ]
+      },
+      "-O": {
+        "texto": "Salva com o mesmo nome do arquivo no site.",
+        "apelidos": [
+          "--remote-name"
+        ]
+      },
+      "-v": {
+        "texto": "Mostra a conversa completa com o site.",
+        "apelidos": [
+          "--verbose"
+        ]
+      },
+      "-k": {
+        "texto": "Aceita certificado não confiável.",
+        "aviso": "Sem conferir o certificado, você não sabe se está falando com o site certo. Use só no laboratório.",
+        "apelidos": [
+          "--insecure"
+        ]
+      },
+      "-m": {
+        "texto": "Desiste depois deste tempo, em segundos.",
+        "valor": "segundos",
+        "apelidos": [
+          "--max-time"
+        ]
+      },
+      "--connect-timeout": {
+        "texto": "Espera no máximo este tempo pela conexão.",
+        "valor": "segundos"
+      },
+      "-A": {
+        "texto": "Muda a identificação do programa enviada ao site.",
+        "valor": "texto",
+        "apelidos": [
+          "--user-agent"
+        ]
+      },
+      "-H": {
+        "texto": "Acrescenta um cabeçalho ao pedido.",
+        "valor": "cabeçalho",
+        "apelidos": [
+          "--header"
+        ]
+      },
+      "-e": {
+        "texto": "Diz de qual página você veio.",
+        "valor": "endereço",
+        "apelidos": [
+          "--referer"
+        ]
+      },
+      "-b": {
+        "texto": "Envia cookies ao site.",
+        "valor": "cookies",
+        "apelidos": [
+          "--cookie"
+        ]
+      },
+      "-c": {
+        "texto": "Salva os cookies recebidos em um arquivo.",
+        "valor": "arquivo",
+        "apelidos": [
+          "--cookie-jar"
+        ]
+      },
+      "-w": {
+        "texto": "Mostra dados extras no fim, como o código de resposta.",
+        "valor": "formato",
+        "apelidos": [
+          "--write-out"
+        ]
+      },
+      "-D": {
+        "texto": "Salva os cabeçalhos em um arquivo.",
+        "valor": "arquivo",
+        "apelidos": [
+          "--dump-header"
+        ]
+      },
+      "-f": {
+        "texto": "Trata resposta de erro do site como falha.",
+        "apelidos": [
+          "--fail"
+        ]
+      },
+      "-x": {
+        "texto": "Passa por um proxy.",
+        "valor": "endereço",
+        "apelidos": [
+          "--proxy"
+        ]
+      },
+      "-4": {
+        "texto": "Usa só IPv4.",
+        "apelidos": [
+          "--ipv4"
+        ]
+      },
+      "-6": {
+        "texto": "Usa só IPv6.",
+        "apelidos": [
+          "--ipv6"
+        ]
+      },
+      "--compressed": {
+        "texto": "Pede a resposta compactada."
+      },
+      "--limit-rate": {
+        "texto": "Limita a velocidade.",
+        "valor": "velocidade"
+      },
+      "--resolve": {
+        "texto": "Define o IP de um nome só neste pedido.",
+        "valor": "nome:porta:IP"
+      },
+      "-X": {
+        "texto": "Troca o tipo do pedido.",
+        "valor": "tipo",
+        "aviso": "PUT, DELETE e POST podem alterar dados. Para reconhecimento, não precisa desta opção.",
+        "apelidos": [
+          "--request"
+        ]
+      },
+      "-d": {
+        "texto": "Envia dados ao site.",
+        "valor": "dados",
+        "nivel": "ativo",
+        "aviso": "Enviar dados já passa do reconhecimento. Só faça em site seu ou com autorização.",
+        "apelidos": [
+          "--data"
+        ]
+      },
+      "-T": {
+        "texto": "Envia um arquivo ao site.",
+        "valor": "arquivo",
+        "nivel": "ativo",
+        "aviso": "Enviar arquivos já passa do reconhecimento. Só faça em site seu ou com autorização.",
+        "apelidos": [
+          "--upload-file"
+        ]
+      },
+      "-u": {
+        "texto": "Entra com usuário e senha.",
+        "valor": "usuário:senha",
+        "aviso": "A senha fica no histórico do terminal.",
+        "apelidos": [
+          "--user"
+        ]
+      },
+      "-h": {
+        "texto": "Mostra a ajuda.",
+        "ajuda": true,
+        "apelidos": [
+          "--help"
+        ]
+      },
+      "-V": {
+        "texto": "Mostra a versão.",
+        "ajuda": true,
+        "apelidos": [
+          "--version"
+        ]
+      }
+    },
+    "defesa": {
+      "aparece": "Parece uma visita comum. O pedido fica no registro do site com o seu IP e a identificação curl.",
+      "proteger": "Tire dos cabeçalhos os nomes e versões, ligue as proteções do navegador e revise o código das páginas antes de publicar."
+    }
+  },
   "_resultados": {
     "mensagens": {
       "rustscan": [
@@ -634,7 +856,7 @@
     "http": {
       "200": "O site respondeu normalmente.", "301": "O endereço mudou de vez para outro.", "302": "O site mandou você para outro endereço.",
       "401": "O site pede usuário e senha.", "403": "O site existe, mas recusou o acesso.", "404": "Essa página não existe, mas o servidor está ligado.",
-      "500": "O site teve um erro interno.", "503": "O site está fora do ar ou sobrecarregado."
+      "500": "O site teve um erro interno.", "503": "O site está fora do ar ou sobrecarregado.", "429": "O site está limitando os seus pedidos."
     },
     "whatweb": {
       "Apache": "servidor web", "nginx": "servidor web", "Microsoft-IIS": "servidor web da Microsoft", "HTTPServer": "como o servidor se identificou",

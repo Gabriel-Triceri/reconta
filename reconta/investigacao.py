@@ -24,6 +24,11 @@ LEVES = re.compile(r"^(Proteção dos cookies|DMARC|SPF: falta)")
 SEM_SENHA = re.compile(
     r"sem senha|sem pedir senha|sem login|sem controle|exposta|usuário anonymous|\(VNC\)|Heartbleed", re.I
 )
+GRAUS = {
+    "alta": (ALTA, "Dá acesso ou mostra dados sem controle."),
+    "media": (MEDIA, "Enfraquece a proteção do serviço."),
+    "baixa": (BAIXA, "Enfraquece uma proteção, com impacto limitado."),
+}
 MAX_PROVA = 3  # linhas do resultado mostradas em cada achado
 MAX_LINHA = 200
 
@@ -105,6 +110,7 @@ class Investigacao:
         """
         if not (r["resultado"] and r["nivel"]):
             return None
+        texto = r.get("texto_curto") or texto  # de uma página, só o que foi achado
         for item in self.itens:
             if item.texto == texto:
                 item.r, item.extras = r, extras
@@ -115,7 +121,8 @@ class Investigacao:
         elif portas:
             titulo = f"Portas de {len(portas)} máquinas"
         else:
-            titulo = f"{r['ferramenta']}: {r['dominio'] or r['alvo'] or 'resultado'}"
+            nome = "Código da página" if "texto_curto" in r else r["ferramenta"]
+            titulo = f"{nome}: {r['dominio'] or r['alvo'] or 'resultado'}"
         agora = datetime.datetime.now()
         return self._guardar(Item(agora, titulo, r["resumo"], texto, r, extras, escondeu=escondeu))
 
@@ -197,6 +204,25 @@ def _linhas(texto, *trechos):
     return [x[:MAX_LINHA] + ("…" if len(x) > MAX_LINHA else "") for x in achadas[:MAX_PROVA]]
 
 
+def _juntar_abas(blocos):
+    """Junta em um achado só as proteções que faltam, para o relatório não parecer mais grave do que é."""
+    faltam = None
+    for maquina, b in blocos:
+        if b.get("aba") != "Faltam":
+            yield maquina, b
+            continue
+        partes = b["texto"].split("\nComo corrigir: ")
+        if not faltam:
+            titulo = "Proteções do navegador ausentes"
+            faltam = maquina, {**b, "titulo": titulo, "nomes": [], "correcoes": []}
+        faltam[1]["nomes"].append(f"{b['titulo']}: {partes[0]}")
+        faltam[1]["correcoes"].append(partes[1])
+    if faltam:
+        maquina, b = faltam
+        corrigir = "\n".join(f"Como corrigir: {c}" for c in b["correcoes"])
+        yield maquina, {**b, "texto": "\n".join(b["nomes"]) + "\n" + corrigir}
+
+
 def _separar(texto):
     """(descrição, risco, recomendação) de uma explicação pronta."""
     partes = {"": [], "Atenção: ": [], "Como corrigir: ": []}
@@ -210,7 +236,7 @@ def _separar(texto):
 
 def _dos_alertas(item):
     """Alertas dos scripts do nmap e qualquer outra explicação do alvo que traga como corrigir."""
-    for maquina, b in por_maquina(item.r):
+    for maquina, b in _juntar_abas(por_maquina(item.r)):
         if b["tipo"] != "alerta" and "Como corrigir:" not in b["texto"]:
             continue
         corpo = b["texto"].split("\n")
@@ -218,6 +244,8 @@ def _dos_alertas(item):
         titulo = re.sub(r" \(porta \d+\)$", "", b["titulo"])
         if b["tipo"] == "script":
             nivel, risco = INFORMATIVA, "Pode ser normal neste servidor. Vale conferir."
+        elif b.get("grau"):
+            nivel, risco = GRAUS[b["grau"]]
         elif SEM_SENHA.search(titulo + " " + corpo[0]):
             nivel, risco = ALTA, "Dá acesso ou mostra dados sem controle."
         elif LEVES.search(titulo):
@@ -225,8 +253,10 @@ def _dos_alertas(item):
         else:
             nivel, risco = MEDIA, "Enfraquece a proteção do serviço."
         citados = resposta.rstrip("…") if resposta else corpo[0].split(":")[0]
-        prova = _linhas(item.texto, *re.split(r"[;,] ", citados)) or ([resposta] if resposta else [])
-        descricao, atencao, recomendacao = _separar(b["texto"])
+        prova = b.get("prova") or _linhas(item.texto, *re.split(r"[;,] ", citados))
+        prova = prova or ([resposta] if resposta else [])
+        texto = "\n".join(x for x in b["texto"].split("\n") if x not in b.get("prova", ()))
+        descricao, atencao, recomendacao = _separar(texto)
         yield Achado(
             nivel,
             titulo,

@@ -17,10 +17,14 @@ CHAVES = [  # (o que é, padrão que casa com o segredo inteiro)
     ("uma senha protegida (hash)", r"(?<=:)\$(?:1|5|6|y|2[aby])\$[^\s:]+"),
 ]
 COM_ROTULO = re.compile(  # senha=abc, password: abc, key: abc, https://usuario:abc@site
-    r"(?i)(\w*(?:senha|password|passwd|pwd|secret|token|api[_-]?key)[\"']?\s*[:=]\s*[\"']?"
+    r"(?i)((?:senha|password|passwd|pwd|secret|token|api[_-]?key)[\"']?\s*[:=]\s*[\"']?"
     r"|^\s*key:\s+(?=\S{12})|://[^\s/:@]+:(?=[^\s/@]+@))"
     r"(?!\[|<|\$|SUA_|none\b|null\b|true\b|false\b)([^\s\"'&;,@]{4,})",
     re.M,
+)
+
+CABECALHO = re.compile(  # Set-Cookie: id=abc; Cookie: id=abc; Authorization: Bearer abc
+    r"(?im)^((?:[<>] )?(?:(?:set-)?cookie:\s*[^=;\s]+=|authorization:\s*\w+\s+))([^;\s\[]{4,})"
 )
 
 
@@ -31,6 +35,9 @@ def esconder(texto):
         texto, n = re.subn(padrao, ESCONDIDO, texto, flags=re.S)
         if n:
             achados.append(nome)
+    texto, n = CABECALHO.subn(rf"\1{ESCONDIDO}", texto)
+    if n:
+        achados.append("um cookie ou uma credencial")
     texto, n = COM_ROTULO.subn(rf"\1{ESCONDIDO}", texto)
     if n:
         achados.append("uma senha ou chave")

@@ -1,4 +1,4 @@
-# Reconta, versão 0.16
+# Reconta, versão 0.17
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
 
@@ -13,7 +13,7 @@ Ele informa e ensina. Não ataca, não explora falhas e não roda o comando que 
 | Domínio e nomes | `whois`, `subfinder`, `theHarvester`, `amass` |
 | DNS | `dig`, `host`, `nslookup`, `dnsrecon` |
 | Rede | `nmap`, `arp-scan`, `rustscan`, `masscan` |
-| Sites | `whatweb`, `wafw00f`, `sslscan`, `httpx` (no Kali, `httpx-toolkit`) |
+| Sites | `curl`, `whatweb`, `wafw00f`, `sslscan`, `httpx` (no Kali, `httpx-toolkit`) |
 
 ## Instalar ou atualizar
 
@@ -40,7 +40,9 @@ Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é
 
 **Montar um comando:** não sabe por onde começar? Clique em **Montar um comando**, diga se vai analisar uma rede, uma máquina, um site ou um domínio, e escolha o que quer descobrir. Você recebe o comando pronto e explicado, para copiar. Se a ferramenta não estiver instalada, ele mostra outra parecida que esteja.
 
-**Scan salvo:** clique com o botão direito no ícone e escolha **Abrir scan salvo do nmap**. Serve para `.nmap` (`-oN`), `.xml` (`-oX`) e `.gnmap` (`-oG`). Prefira o `.xml`: o `.gnmap` não guarda as respostas dos scripts. Também abre o que o `masscan` salva com `-oL`, `-oG`, `-oJ` e `-oX`.
+**Código-fonte de uma página:** salve com `curl -sL http://site -o pagina.html` ou pelo navegador, clique com o botão direito no ícone e escolha **Abrir scan ou página salva**. O Reconta não acessa o site: lê só o arquivo.
+
+**Scan salvo:** fica no mesmo lugar, **Abrir scan ou página salva**. Serve para `.nmap` (`-oN`), `.xml` (`-oX`) e `.gnmap` (`-oG`). Prefira o `.xml`: o `.gnmap` não guarda as respostas dos scripts. Também abre o que o `masscan` salva com `-oL`, `-oG`, `-oJ` e `-oX`.
 
 **Acompanhar a seleção:** ligue nas configurações. Com o balão aberto, selecionar outro texto já troca a explicação.
 
@@ -74,6 +76,9 @@ O que ele mostra:
   - tabela de achados com severidade sugerida, que não é uma nota CVSS
   - cada achado com risco, evidência, recomendação e códigos CWE e WSTG, quando há um que sirva
   - anexos com linha do tempo, máquinas da rede, portas, o que falta testar e os resultados completos
+- **Cabeçalhos do site:** com o resultado do `curl -I`, mostra versões, proteções que faltam e para que serve cada cookie, sem mostrar o valor dele
+- **Código-fonte:** aponta senha em comentário, login sem HTTPS, versões, caminhos esquecidos e scripts de outros sites, com a linha de cada um. São sinais, e não provas
+- **Limite de acesso:** quando o site responde 429, explica e sugere ir mais devagar
 - **Seleção incompleta:** diz qual linha faltou selecionar
 - **Copiar resumo:** alvo, portas, versões, falhas e correções, para colar no relatório da aula
 - **Curiosidade:** pesquisa sozinho se a versão ainda recebe correções e quem registrou o domínio
@@ -114,7 +119,7 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 ## Privacidade
 
 - Ele só lê o texto selecionado quando você clica. Não vigia a tela. Com **Acompanhar a seleção** ligado, lê também cada texto novo que você selecionar, mas só com o balão aberto.
-- **Senhas e chaves:** se vierem na seleção, ele as esconde antes de mostrar, guardar ou enviar. Reconhece chaves privadas, tokens e textos como `senha=…`. Uma senha solta, sem nada que a identifique, ele não reconhece.
+- **Senhas e chaves:** se vierem na seleção, ele as esconde antes de mostrar, guardar ou enviar. Reconhece chaves privadas, tokens, cookies e textos como `senha=…`. Uma senha solta, sem nada que a identifique, ele não reconhece.
 - O montador só escreve o comando. Quem roda é você. Para alvo da internet em contato ativo, ele pede antes a confirmação de que há autorização.
 - Ele roda sozinho apenas pedidos de ajuda, como `nmap --help`, e `ip addr`, para saber a rede da VM. Se você ligar o atalho, usa também `xfconf-query`.
 - **Curiosidades:** ao explicar um texto, envia sozinho o nome do programa ao endoflife.date e o domínio principal ao órgão que o registra. Não envia IPs, versões nem nomes internos, como `.local`. Para desligar: engrenagem ⚙, **Curiosidades automáticas**. Desligue se o domínio do seu trabalho for confidencial.
@@ -147,6 +152,7 @@ Quando o Reconta não sabe algo, aparece **Perguntar à IA**. Ela usa o plano gr
 | `segredos.py`, `atualizacao.py` | Esconde senhas e confere se há versão nova |
 | `terminal.py` | Explica o que não é da ferramenta: `\|`, `&&`, `>`, `grep` |
 | `comparar.py`, `relatorio.py` | O que mudou entre dois resultados e o resumo para copiar |
+| `pagina.py` | Lê o código-fonte de uma página salva |
 | `montador.py` | Monta comandos a partir do alvo, do objetivo e da velocidade |
 | `investigacao.py`, `relatorio_arquivo.py`, `relatorio_pdf.py` | Itens, severidades e provas de uma investigação, o conteúdo do relatório e o desenho do PDF |
 | `correcao.py`, `ritmo.py`, `sugestoes.py`, `trilha.py`, `duvidas.py` | Comando corrigido, aviso de comando pesado, próximo comando, trilha e dúvidas |

@@ -15,6 +15,7 @@ import comparar  # noqa: E402
 import curiosidades  # noqa: E402
 import enderecos  # noqa: E402
 import ia  # noqa: E402
+import pagina  # noqa: E402
 import relatorio  # noqa: E402
 import scan_salvo  # noqa: E402
 import segredos  # noqa: E402
@@ -300,7 +301,7 @@ class Balao(
         self.por(botao("Montar um comando", lambda *_: self.montar_comando()))
         nome = "Ver a investigação" if self.investigacao else "Começar investigação"
         self.por(botao(nome, lambda *_: self.comecar_investigacao()))
-        self.por(botao("Abrir scan salvo do nmap", lambda *_: self.abrir_arquivo()))
+        self.por(botao("Abrir scan ou página salva", lambda *_: self.abrir_arquivo()))
         self.por(botao("Ver a trilha do reconhecimento", lambda *_: self.trilha_inteira()))
         self.avisar_versao()
         self.mostrar_campo(True)
@@ -315,16 +316,17 @@ class Balao(
         self.limpar()
         self.por(rotulo("Analisando…", "suave"))  # a primeira leitura do manual pode levar alguns segundos
 
-        def pronto(texto, r, escondidos):
-            if isinstance(r, str):
-                self.limpar()
-                self.caixa("Algo deu errado aqui", f"Este é um defeito do Reconta. Detalhe: {r}", "erro")
-            elif not r["blocos"] and not r["versoes"]:
-                self.boas_vindas()
-            else:
-                self.mostrar(texto, r, escondidos)
+        self._em_segundo_plano(texto, self._chegou)
 
-        self._em_segundo_plano(texto, pronto)
+    def _chegou(self, texto, r, escondidos):
+        """Mostra a explicação que terminou, ou o defeito que a impediu."""
+        if isinstance(r, str):
+            self.limpar()
+            self.caixa("Algo deu errado aqui", f"Este é um defeito do Reconta. Detalhe: {r}", "erro")
+        elif not r["blocos"] and not r["versoes"]:
+            self.boas_vindas()
+        else:
+            self.mostrar(texto, r, escondidos)
 
     def acompanhar(self, texto, trocou):
         """Troca a resposta pela de uma nova seleção, mas só se o texto for conhecido. Aí chama trocou()."""
@@ -358,10 +360,13 @@ class Balao(
     def abrir_arquivo(self):
         """Pergunta qual scan salvo abrir e o explica."""
         janela = Gtk.FileChooserNative.new(
-            "Abrir scan salvo do nmap", self, Gtk.FileChooserAction.OPEN, "Abrir", "Cancelar"
+            "Abrir scan ou página salva", self, Gtk.FileChooserAction.OPEN, "Abrir", "Cancelar"
         )
         janela.set_current_folder(GLib.get_home_dir())
-        for nome, padroes in (("Scans do nmap", ("*.nmap", "*.xml", "*.gnmap", "*.txt")), ("Todos", ("*",))):
+        for nome, padroes in (
+            ("Scans e páginas", ("*.nmap", "*.xml", "*.gnmap", "*.txt", "*.html", "*.htm")),
+            ("Todos", ("*",)),
+        ):
             filtro = Gtk.FileFilter()
             filtro.set_name(nome)
             for padrao in padroes:
@@ -381,13 +386,19 @@ class Balao(
             self.caixa("Não consegui abrir", str(e), "aviso")
             self.por(botao("Escolher outro arquivo", lambda *_: self.abrir_arquivo()))
             return
-        self.explicar_texto(texto)
+        if not pagina.parece(texto):
+            return self.explicar_texto(texto)
+        self.escrever("")  # uma página inteira não cabe na caixa de texto
+        self.mostrar_campo(False)
+        self.limpar()
+        self.por(rotulo("Lendo a página…", "suave"))
+        self._em_segundo_plano(texto, self._chegou)
 
     def mostrar(self, texto, r, escondidos=()):
         """Monta a primeira tela: o principal primeiro, e o resto no placar, que abre em abas."""
         self.limpar(r["nivel"])
         self.trocavel = True
-        if escondidos:
+        if escondidos and not pagina.parece(texto):
             self.escrever(texto)  # a caixa também fica sem o segredo
             aviso = "Não mostro, não guardo e não envio. Cuidado ao selecionar."
             self.caixa(f"Escondi {' e '.join(escondidos)}", aviso, "aviso")
@@ -441,7 +452,7 @@ class Balao(
         frase = r["resumo"] or (principal[0]["titulo"] if principal else "")
         if not frase and r["nivel"]:
             frase = "Conferi este comando"
-        frase, n = frase.rstrip("."), len(tipos.get("alerta", []))
+        frase, n = frase.rstrip("."), len([b for b in tipos.get("alerta", []) if not b.get("aba")])
         if frase:
             # com alertas, a lista de portas fica só na aba, para a frase caber em uma linha
             mostrada = re.sub(r" \([^)]*\)", "", frase) if n else frase
@@ -460,6 +471,8 @@ class Balao(
             + [b for b in portas if "/" not in b["titulo"]]
         )
         tipos["porta"] = [b for b in portas if "/" in b["titulo"]]
+        tipos["pares"] = [b for b in textos if b.get("pares")]
+        textos = [b for b in textos if not b.get("pares")]
         if tipos["porta"] or "parte" in tipos or len(textos) > 3:
             return textos
         for b in textos:
@@ -514,10 +527,19 @@ class Balao(
                     lambda d: (self.lista_caixas(textos, d), complementos(d)),
                 )
             )
-        if alertas:
-            secoes.append(
-                Secao("Atenção", str(len(alertas)), lambda d: self.lista_alertas(alertas, d), "aviso")
-            )
+        por_aba, pares = {}, {b["aba"]: b for b in tipos.get("pares", [])}
+        for b in alertas:
+            por_aba.setdefault(b.get("aba", "Atenção"), []).append(b)
+        for aba in dict.fromkeys([*por_aba, *pares]):
+            lista, b = por_aba.get(aba, []), pares.get(aba)
+
+            def preencher(d, lista=lista, b=b):
+                self.lista_alertas(lista, d)
+                if b:
+                    self.lista_pares(b, d)
+
+            n = b["total"] if b else len(lista)
+            secoes.append(Secao(aba, str(n), preencher, "aviso" if lista else ""))
         if chaves:
             secoes.append(Secao("Chaves", chaves[0]["chaves"], lambda d: self.lista_caixas(chaves, d)))
         if mudanca:
@@ -584,6 +606,13 @@ class Balao(
         lista = classes(self.por(pilha(0), onde), "caixa", "aviso")
         for b in alertas:
             self.abre(b["titulo"], lambda d, b=b: self.por(rotulo(b["texto"]), d), onde=lista)
+
+    def lista_pares(self, b, onde):
+        """Uma linha para cada par (nome, explicação) e a nota no fim."""
+        lista = self.por(pilha(0), onde)
+        for nome, texto in b["pares"]:
+            self._parte(nome, texto, lista)
+        self.por(rotulo(b["nota"], "suave"), onde)
 
     def lista_portas(self, blocos, onde):
         """Uma linha que abre para cada porta, separadas por máquina."""

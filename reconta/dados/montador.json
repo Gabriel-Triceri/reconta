@@ -59,6 +59,12 @@
           {"programa": "httpx-toolkit", "comando": "httpx-toolkit -u {alvo} -sc -title -td", "diferenca": "Mostra menos detalhes."},
           {"programa": "nmap", "comando": "nmap -sV -p {portas} {host}", "diferenca": "Mostra só o servidor e tem mais contato com o alvo."}
         ]},
+        {"nome": "Cabeçalhos e proteções", "texto": "O que o servidor conta e o que falta.", "opcoes": [
+          {"programa": "curl", "comando": "curl -sIL {alvo}"}
+        ]},
+        {"nome": "Código-fonte da página", "texto": "Comentários, versões e caminhos esquecidos.", "abrir": true, "opcoes": [
+          {"programa": "curl", "comando": "curl -sL {alvo} -o pagina.html"}
+        ]},
         {"nome": "Como está o HTTPS", "texto": "Protocolos, cifras e certificado.", "opcoes": [
           {"programa": "sslscan", "comando": "sslscan {seguro}"},
           {"programa": "nmap", "comando": "nmap -p {porta_segura} --script ssl-enum-ciphers {host}", "diferenca": "Mostra protocolos e cifras, mas não o certificado."}

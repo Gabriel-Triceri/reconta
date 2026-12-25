@@ -84,6 +84,22 @@ def achar(ops, tok, colado):
     return None
 
 
+def _separar_letras(f, toks):
+    """Troca -sIL por -s -I -L nas ferramentas que aceitam opções juntas."""
+    if not f.get("junta"):
+        return toks
+    separados = []
+    for tok in toks:
+        letras = [f"-{x}" for x in tok[1:]]
+        sem_valor = [x for x in letras if x in f["opcoes"] and not f["opcoes"][x].get("valor")]
+        ultima_ok = letras and letras[-1] in f["opcoes"]
+        if re.fullmatch(r"-[A-Za-z]{2,}", tok) and ultima_ok and sem_valor[: len(letras) - 1] == letras[:-1]:
+            separados += letras
+        else:
+            separados.append(tok)
+    return separados
+
+
 def _separar_subcomando(f, toks):
     """Tira o subcomando do começo, como o enum em "amass enum". Devolve (subcomando, problemas, resto)."""
     primeiro = toks[0] if toks else ""
@@ -145,7 +161,7 @@ def explicar_comando(nome, cabeca, toks, ver_ip):
     f = FERRAMENTAS[nome]
     ops, avisos, partes = f["opcoes"], [], [bloco("parte", nome, f["descricao"])]
     todos_antes, todos = cabeca, toks
-    sub, problemas, toks = _separar_subcomando(f, toks)
+    sub, problemas, toks = _separar_subcomando(f, _separar_letras(f, toks))
     regras = f["subcomandos"][sub] if sub else f
     sem_alvo = bool(problemas) or regras.get("sem_alvo", False)
     nivel, alvos, usadas, itens, i = maior(f["nivel"], regras.get("nivel")), [], {}, [], 0

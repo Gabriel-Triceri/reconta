@@ -7,6 +7,7 @@ import leitor_dns
 import leitor_httpx
 import leitor_nomes
 import leitor_rede
+import leitor_site
 import leitor_web
 from comum import FERRAMENTAS, HOST, RES, SEM_CORES, mensagens_prontas
 
@@ -25,6 +26,7 @@ LEITORES = {
 }
 SO_NOMES = ("subfinder", "amass")  # a lista de nomes das duas é igual
 MARCAS = {  # textos que só aparecem no resultado de cada ferramenta
+    "curl": r"^(?:< )?HTTP/\d(?:\.\d)? \d{3}\b|^curl: \(\d+\) ",
     "amass": (
         r"OWASP Amass Project|^No names were discovered|Amass engine|^Session Scope|^\d+ names discovered"
         r"|^Usage: amass |libpostal data file"
@@ -112,7 +114,7 @@ def escolher(nome, linhas):
     return achada
 
 
-def explicar_resultado(nome, linhas, usadas=None):
+def explicar_resultado(nome, linhas, usadas=None, alvo=None):
     """Explica o resultado de uma ferramenta. Devolve (blocos, linhas desconhecidas)."""
     linhas = [SEM_CORES.sub("", linha).strip() for linha in linhas]
     linhas = [linha for linha in linhas if linha]
@@ -120,6 +122,8 @@ def explicar_resultado(nome, linhas, usadas=None):
         return leitor_dns.dig(linhas, "+short" in (usadas or {}))
     if nome == "httpx":
         return leitor_httpx.httpx(linhas, usadas)
+    if nome == "curl":
+        return leitor_site.curl(linhas, alvo)
     if nome in ("rustscan", "masscan"):  # sem portas abertas, só restam as mensagens
         blocos = mensagens_prontas(nome, "\n".join(linhas))
         return blocos, [] if blocos else linhas

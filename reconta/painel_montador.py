@@ -163,8 +163,13 @@ class PainelMontador:
             lista = self.por(pilha(0))
             for b in partes:
                 self._parte(b["titulo"], b["texto"], lista)
-            depois = "Selecione o resultado e clique no ícone. Eu explico e sugiro o próximo."
-            self.caixa("Depois de rodar", depois, "ok")
+            if objetivo.get("abrir"):
+                texto = "Abra aqui o arquivo que o comando criou. Ele é lido só no seu computador."
+                caixa = self.caixa("Depois de rodar", texto, "ok")
+                self._botoes(("Abrir página salva", self.abrir_arquivo, "forte"), onde=caixa)
+            else:
+                texto = "Selecione o resultado e clique no ícone. Eu explico e sugiro o próximo."
+                self.caixa("Depois de rodar", texto, "ok")
             if tipo["id"] == "dominio" and (nome := dominio.investigavel(alvo["alvo"])):
                 self.oferecer_dominio(nome)
             self._botoes(

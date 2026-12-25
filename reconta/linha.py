@@ -93,7 +93,8 @@ def montar(r, tela, tudo=False):
     alertas = de("alerta")
     frase = r["resumo"] or next((b["titulo"] for b in de("ok")), "")
     if frase:
-        extra = f", {len(alertas)} alerta{'s' if len(alertas) > 1 else ''}" if alertas else ""
+        n = sum(not b.get("aba") for b in alertas)  # proteção ausente não conta como alerta
+        extra = f", {n} alerta{'s' if n > 1 else ''}" if n else ""
         tela.por(frase.rstrip(".") + extra, "titulo")
     for tipo in ("erro", "aviso"):
         if de(tipo):

@@ -147,7 +147,9 @@
     {"nome": "MariaDB", "padrao": "(?:\\b|-)(\\d+\\.\\d+\\.\\d+)-MariaDB|\\bMariaDB[ /](\\d+\\.\\d+\\.\\d+)\\b", "cpe": "mariadb:mariadb", "suporte": "mariadb"},
     {"nome": "MySQL", "padrao": "\\bMySQL v?(\\d+\\.\\d+\\.\\d+)(?![\\d.]|-\\d+\\.\\d+\\.\\d+-MariaDB|-MariaDB)", "cpe": "oracle:mysql", "suporte": "mysql"},
     {"nome": "Tomcat", "padrao": "\\bApache Tomcat[ /]v?(\\d+\\.\\d+(?:\\.\\d+)?)\\b", "cpe": "apache:tomcat", "suporte": "tomcat"},
-    {"nome": "IIS", "padrao": "\\b(?:Microsoft[- ])?IIS(?: httpd)?[ /\\[:]v?(\\d+\\.\\d+)\\b", "cpe": "microsoft:internet_information_services|microsoft:internet_information_server"}
+    {"nome": "IIS", "padrao": "\\b(?:Microsoft[- ])?IIS(?: httpd)?[ /\\[:]v?(\\d+\\.\\d+)\\b", "cpe": "microsoft:internet_information_services|microsoft:internet_information_server"},
+    {"nome": "jQuery", "padrao": "\\bj[Qq]uery[ /\\[:]v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "jquery:jquery", "suporte": "jquery"},
+    {"nome": "Bootstrap", "padrao": "\\bBootstrap[ /\\[:]v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "getbootstrap:bootstrap", "suporte": "bootstrap"}
   ],
   "falhas": {
     "CVE-2011-2523": {"resumo": "Uma cópia alterada do vsftpd 2.3.4 foi distribuída com uma porta escondida, que dá controle do servidor.", "condicao": "Só afeta quem baixou o arquivo entre 30/06 e 03/07 de 2011. É famosa em máquinas de laboratório.", "correcao": "2.3.5 ou mais nova, de fonte oficial"},

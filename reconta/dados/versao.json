@@ -1,4 +1,4 @@
 {
-  "versao": "0.16",
-  "novidades": "Montador de comandos: diga o alvo e o que quer descobrir, e receba o comando pronto e explicado."
+  "versao": "0.17",
+  "novidades": "Analisa sites: cabeçalhos, cookies e código-fonte da página, e avisa quando o site limita você."
 }

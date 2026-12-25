@@ -10,7 +10,7 @@ import ipaddress
 import re
 import shlex
 
-from comum import bloco, carregar
+from comum import bloco, carregar, nome_oficial
 
 RITMO = carregar("ritmo.json")
 TOTAL_PORTAS = 65535
@@ -214,3 +214,23 @@ def avaliar_outra(nome, cabeca, usadas, itens, alvos):
         itens = [([r["opcao"]], r["troca"]) if r["opcao"] in nomes else (nomes, p) for nomes, p in itens]
     aviso = _aviso([(r["tipo"], r["texto"]) for r in regras])
     return [aviso], _montar(cabeca, itens, alvos, [r["mudanca"] for r in regras])
+
+
+DEVAGAR = {"httpx": ("-rl", "10")}  # opção que limita os pedidos por segundo
+
+
+def mais_devagar(cmd):
+    """{comando, mudancas} com menos pedidos por segundo, ou None se a ferramenta não tiver essa opção."""
+    try:
+        toks = shlex.split(cmd)
+    except ValueError:
+        return None
+    nome = next((n for t in toks if (n := nome_oficial(t)) in DEVAGAR), None)
+    if not nome or re.search(r"[|;&<>]", cmd):
+        return None
+    opcao, valor = DEVAGAR[nome]
+    if opcao in toks[:-1]:
+        toks[toks.index(opcao) + 1] = valor
+    else:
+        toks += [opcao, valor]
+    return {"comando": shlex.join(toks), "mudancas": f"No máximo {valor} pedidos por segundo."}

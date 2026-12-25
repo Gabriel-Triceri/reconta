@@ -1,0 +1,48 @@
+{
+  "protecoes": {
+    "content-security-policy": ["Content-Security-Policy", "Limita de onde a página pode carregar scripts. Reduz o estrago de um script malicioso.", "crie a regra e comece pelo modo só de relatório, Content-Security-Policy-Report-Only."],
+    "x-frame-options": ["X-Frame-Options", "Impede que outro site mostre este dentro de uma moldura para enganar o clique.", "envie X-Frame-Options: SAMEORIGIN."],
+    "x-content-type-options": ["X-Content-Type-Options", "Impede o navegador de adivinhar o tipo do arquivo.", "envie X-Content-Type-Options: nosniff."],
+    "strict-transport-security": ["Strict-Transport-Security", "Obriga o navegador a voltar sempre por HTTPS.", "envie Strict-Transport-Security: max-age=31536000, depois de conferir que tudo funciona em HTTPS."],
+    "referrer-policy": ["Referrer-Policy", "Controla quanto do endereço é contado aos outros sites.", "envie Referrer-Policy: strict-origin-when-cross-origin."]
+  },
+  "alertas": {
+    "de_fora": ["Scripts de outros sites sem conferência", "Vêm de: {donos}. Se um deles for alterado, o script novo roda nesta página.\nAtenção: serviços que mudam sempre, como os de estatística, não aceitam a conferência.\nComo corrigir: use o atributo integrity ou guarde o arquivo no próprio site.", "baixa"],
+    "comentario": ["Senha ou chave em comentário", "Qualquer visitante pode ler. Escondi o valor aqui.\nComo corrigir: tire o comentário e troque a senha.", "alta"],
+    "chave": ["Possível chave no código", "Escondi o valor aqui.\nAtenção: algumas chaves são públicas de propósito, como a de mapas.\nComo corrigir: se ela der acesso a algo, troque e guarde no servidor.", "media"],
+    "login": ["Login sem HTTPS", "A senha viaja sem criptografia. Quem estiver no caminho pode ler.\nComo corrigir: use HTTPS no site todo.", "media"],
+    "endereco": ["Senha enviada no endereço", "Com method=get, a senha fica no histórico e nos registros do servidor.\nComo corrigir: use method=post.", "media"],
+    "erro": ["Mensagem de erro exposta", "O erro pode mostrar pastas, programas e consultas do servidor.\nComo corrigir: grave o erro no registro do servidor e mostre só um aviso simples.", "baixa"],
+    "lista": ["Lista de arquivos aberta", "O site mostra o conteúdo da pasta em vez de uma página.\nComo corrigir: desligue a listagem de pastas no servidor.", "media"]
+  },
+  "cookies": {
+    "^PHPSESSID$": "sessão do PHP", "^JSESSIONID$": "sessão do Java", "^ASP\\.NET_SessionId$": "sessão do ASP.NET",
+    "^ASPSESSIONID": "sessão do ASP antigo", "^laravel_session$": "sessão do Laravel", "^connect\\.sid$": "sessão do Express, em Node.js",
+    "^sessionid$": "sessão, comum no Django", "csrf|xsrf": "proteção de formulário", "^wordpress_logged_in": "login do WordPress",
+    "^_g(a|id|at)": "estatística do Google", "^_fbp$": "anúncios da Meta", "^(__cf|cf_)": "proteção da Cloudflare",
+    "^AWSALB": "balanceador da Amazon", "lang|locale": "idioma escolhido"
+  },
+  "erros_curl": {
+    "3": ["O endereço está mal escrito", "Confira espaços e símbolos. O formato é http://192.168.56.101."],
+    "6": ["O nome do site não foi encontrado", "Confira a digitação e a internet da VM."],
+    "7": ["O site não aceitou a conexão", "O endereço pode estar certo, mas nenhum site responde nessa porta."],
+    "28": ["O site demorou demais", "Ele pode estar lento, desligado ou atrás de um firewall."],
+    "35": ["O HTTPS não funcionou", "O servidor e o curl não chegaram a um acordo. O site pode usar só HTTP ou um protocolo antigo."],
+    "52": ["O site fechou sem responder", "O servidor aceitou a conexão, mas não mandou nada. A porta pode ser de outro serviço."],
+    "56": ["A conexão caiu no meio", "Tente de novo. Se repetir, algo no caminho pode estar cortando."],
+    "60": ["O certificado não é confiável", "É comum em laboratório, com certificado feito pelo próprio site. Em site real, desconfie."]
+  },
+  "caminhos": {
+    "admin": "área de administração", "administrator": "administração do Joomla", "wp-admin": "administração do WordPress",
+    "wp-login.php": "login do WordPress", "phpmyadmin": "administração do banco de dados", "login": "página de login",
+    "painel": "área de administração", "dashboard": "área de administração", "backup": "cópias de segurança", "backups": "cópias de segurança",
+    "old": "versão antiga", "test": "testes", "teste": "testes", "dev": "desenvolvimento", "staging": "testes antes da publicação",
+    "config": "configuração", "api": "API", "upload": "envio de arquivos", "uploads": "arquivos enviados",
+    "cgi-bin": "programas do servidor", "server-status": "situação do servidor", ".git": "histórico do código", ".env": "configuração com segredos"
+  },
+  "finais": {
+    "bak": "cópia de segurança", "old": "cópia antiga", "sql": "cópia de banco de dados", "zip": "arquivo compactado",
+    "tar.gz": "arquivo compactado", "log": "registro de eventos", "env": "configuração", "js.map": "código original do script"
+  },
+  "bibliotecas": {"jquery": "jQuery", "bootstrap": "Bootstrap"}
+}

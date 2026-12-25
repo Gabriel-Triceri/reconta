@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import leitor_portas
+import pagina
 
 MAX_ARQUIVO = 30_000_000  # bytes
 MESES = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
@@ -36,8 +37,13 @@ def abrir(caminho):
             if isinstance(e, PermissionError)
             else "Não encontrei esse arquivo."
         ) from e
+    if pagina.parece(texto) and "\0" not in texto:
+        return texto[: pagina.MAX_PAGINA + 1]
     if "\0" in texto or not (XML.search(texto) or "Nmap" in texto or leitor_portas.detectar(texto)):
-        raise FalhaArquivo("Este arquivo não parece ser um scan do nmap. Escolha um .nmap, .xml ou .gnmap.")
+        raise FalhaArquivo(
+            "Não reconheci este arquivo. Escolha um scan do nmap (.nmap, .xml ou .gnmap)"
+            " ou uma página (.html)."
+        )
     return converter(texto)
 
 
