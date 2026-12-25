@@ -44,8 +44,8 @@ class PainelSecoes:
         for s in secoes:
             quadro = classes(Gtk.Button(), "quadro", *([s.cor] if s.cor else []))
             legenda = s.nome.lower()
-            if s.numero == "1" and s.nome in ("Portas", "Partes"):
-                legenda = legenda[:-1]  # "1 porta"
+            if s.numero == "1":
+                legenda = legenda.removesuffix("s")  # "1 porta"
             dentro = pilha(0)
             dentro.pack_start(classes(Gtk.Label(label=s.numero), "numero"), False, False, 0)
             dentro.pack_start(classes(Gtk.Label(label=legenda), "legenda"), False, False, 0)

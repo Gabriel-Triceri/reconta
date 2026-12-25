@@ -333,7 +333,8 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelSecoes, Gt
 
     def manchete(self, r, tipos):
         """Escreve a frase principal, com o número de alertas, e a devolve sem os alertas."""
-        frase = r["resumo"] or (tipos["ok"][0]["titulo"] if "ok" in tipos else "")
+        principal = tipos.get("ok") or (tipos.get("mensagem") if r["resultado"] else None)
+        frase = r["resumo"] or (principal[0]["titulo"] if principal else "")
         if not frase and r["nivel"]:
             frase = "Conferi este comando"
         frase, n = frase.rstrip("."), len(tipos.get("alerta", []))
@@ -368,6 +369,8 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelSecoes, Gt
         """Decide quais assuntos viram quadros e abas, e o que entra em cada um."""
         portas, partes, alertas = tipos["porta"], tipos.get("parte", []), tipos.get("alerta", [])
         scripts, secoes = tipos.get("script", []), []
+        chaves = [b for b in textos if b.get("chaves")]
+        textos = [b for b in textos if b not in chaves]
 
         def complementos(d):
             """O que acompanha o assunto principal, em linhas que abrem."""
@@ -411,6 +414,8 @@ class Balao(PainelConfig, PainelIA, PainelFalhas, PainelTrilha, PainelSecoes, Gt
             secoes.append(
                 Secao("Atenção", str(len(alertas)), lambda d: self.lista_alertas(alertas, d), "aviso")
             )
+        if chaves:
+            secoes.append(Secao("Chaves", chaves[0]["chaves"], lambda d: self.lista_caixas(chaves, d)))
         if mudanca:
             n = mudanca["total"]
             secoes.append(

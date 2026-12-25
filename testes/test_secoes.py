@@ -36,6 +36,10 @@ class Placar(unittest.TestCase):
     def test_comando_mostra_partes(self):
         self.assertEqual(secoes("nmap -sV 192.168.56.101")[0], ("Partes", "3"))
 
+    def test_chaves_tem_quadro_proprio(self):
+        texto = "$ theHarvester -d a.com -b hunter,crtsh\n[!] Missing API key for Hunter. \nwww.a.com"
+        self.assertIn(("Chaves", "1"), secoes(texto))
+
     def test_duvida_nao_tem_placar(self):
         self.assertEqual(secoes("o que é filtered"), [])
 

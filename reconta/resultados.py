@@ -2,6 +2,7 @@
 
 import re
 
+import leitor_chaves
 import leitor_dns
 import leitor_nomes
 import leitor_rede
@@ -60,12 +61,16 @@ def detectar(linhas):
         return "whatweb"
     if re.search(
         r"^\[\*\] (Target:|Searching |Hosts found|Emails found|IPs found|No (hosts|emails|IPs) found)|^\[!\]"
-        r" (Source .* skipped|Missing API key)",
+        r" (Source .* skipped|Missing (?:API key|CSE id))",
         t,
         re.M,
-    ):
+    ) or ("theHarvester" in t and leitor_chaves.MAL_ESCRITO.search(t)):
         return "theHarvester"
-    if re.search(r"^\[(INF|WRN|ERR|FTL)\] .*(subdomain|subfinder|provider)", t, re.M | re.I):
+    if re.search(
+        r"^\[(INF|WRN|ERR|FTL|DBG)\] .*(subdomain|subfinder|provider|Cannot use the \S+ source)",
+        t,
+        re.M | re.I,
+    ):
         return "subfinder"
     chaves = {m.lower().strip() for m in re.findall(r"^\s*([A-Za-z][\w /-]*?):\s+\S", t, re.M)}
     if len(chaves & RES["whois"].keys()) >= 2 or re.search(

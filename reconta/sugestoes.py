@@ -3,6 +3,8 @@
 import ipaddress
 import re
 
+import leitor_chaves
+import servicos
 from comum import FERRAMENTAS, HOST, SEGURO, bloco
 
 
@@ -34,7 +36,8 @@ def proximos(nome, linhas, alvo=None):
             abertas = re.findall(r"^(\d+)/tcp\s+open\s+(\S+)[ \t]*(.*)$", p, re.M)
             seis = "-6 " if ":" in ip else ""
             sem_versao = [a[0] for a in abertas if not a[2].strip()]
-            if sem_versao:
+            tentou = servicos.ja_usou_sv(t)
+            if sem_versao and not tentou:
                 poe(
                     "Descobrir programas e versões",
                     f"nmap {seis}-sV -p {','.join(sem_versao[:20])} {ip}",
@@ -51,6 +54,13 @@ def proximos(nome, linhas, alvo=None):
                     )
                     if https:
                         poe("Ver o certificado e os protocolos HTTPS", f"sslscan {ip}:{porta}", "ativo")
+            misterio = [a[0] for a in abertas if not a[2].strip() and re.search(r"\?$|^unknown$", a[1])]
+            if tentou and misterio:
+                poe(
+                    "Insistir em identificar o programa",
+                    f"nmap {seis}-sV --version-all -p {','.join(misterio[:5])} {ip}",
+                    "ativo",
+                )
             filtradas = re.findall(r"^(\d+)/tcp\s+filtered\b(.*)$", p, re.M)
             if (
                 filtradas
@@ -75,6 +85,14 @@ def proximos(nome, linhas, alvo=None):
         return s
     t = re.sub(r"^\s*projectdiscovery\.io\s*$", "", t, flags=re.M)
     nomes = [n.rstrip(".") for n in re.findall(rf"^({HOST})\.?(?=$|:|\s+\d+\s+IN)", t, re.M)]
+    if leitor_chaves.MAL_ESCRITO.search(t):
+        return s  # é a mensagem de erro do programa, sem nomes de verdade
+    if nome == "theHarvester" and any(map(leitor_chaves.fonte_sem_chave, linhas)):
+        m = re.search(rf"^\[\*\] Target:\s+({HOST})\s*$", t, re.M)
+        dominio = m.group(1) if m else alvo or ""
+        if re.fullmatch(HOST, dominio) and SEGURO.fullmatch(dominio):
+            fontes = FERRAMENTAS[nome]["chaves"]["sem_chave"]
+            poe("Usar fontes que não pedem chave", f"theHarvester -d {dominio} -b {fontes}", "passivo")
     if nome in ("subfinder", "theHarvester") and nomes:
         poe("Ver se um dos nomes existe hoje", f"dig +short {nomes[0]}", "leve")
         poe("Ver as tecnologias desse site", f"whatweb {nomes[0]}", "leve")

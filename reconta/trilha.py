@@ -6,6 +6,7 @@ As etapas ficam em dados/trilha.json, na ordem em que devem ser feitas.
 import ipaddress
 import re
 
+import servicos
 from comum import HOST, SEGURO, carregar
 
 TRILHA = carregar("trilha.json")
@@ -22,12 +23,12 @@ DONOS = (  # onde o domínio pesquisado aparece no resultado de cada ferramenta
 )
 
 
-def _etapa(ferramenta, usadas, blocos, versoes):
+def _etapa(ferramenta, usadas, blocos, tentou_versoes):
     """Posição da etapa atual, ou None se a ferramenta não fizer parte da trilha."""
     if ferramenta == "nmap":
         portas = any(b["tipo"] == "porta" for b in blocos)
         ligada = any(b["titulo"] == "A máquina está ligada" for b in blocos)
-        if versoes or OPCOES_DE_VERSAO & usadas.keys():
+        if tentou_versoes or OPCOES_DE_VERSAO & usadas.keys():
             return VERSOES
         if "-sn" in usadas or "-sL" in usadas or (ligada and not portas and not usadas):
             return MAQUINAS
@@ -75,7 +76,8 @@ def montar(ferramenta=None, usadas=None, alvo=None, texto="", blocos=(), versoes
     Sem ferramenta, devolve a trilha inteira, para quem está começando. Se a ferramenta não
     fizer parte da trilha, devolve None.
     """
-    atual = _etapa(ferramenta, usadas or {}, blocos, versoes) if ferramenta else None
+    tentou = bool(versoes) or servicos.ja_usou_sv(texto)
+    atual = _etapa(ferramenta, usadas or {}, blocos, tentou) if ferramenta else None
     if ferramenta and atual is None:
         return None
     dados = ler_dados(alvo, texto)

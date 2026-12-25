@@ -1,4 +1,4 @@
-# Reconta, versão 0.9
+# Reconta, versão 0.10
 
 Um assistente que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**.
 
@@ -47,6 +47,9 @@ O que ele mostra:
 - **O que fazer agora:** próximo comando com o alvo preenchido, para copiar
 - **Visão de defesa:** como aquilo aparece para o alvo e como se proteger
 - **Atenção:** o que os scripts do nmap (`-sC`) acharam de importante, como FTP sem senha, e como corrigir
+- **Serviço não identificado:** o que quer dizer `tcpwrapped`, `unknown` ou `http?`, e o que fazer
+- **Chaves de API** do theHarvester e do subfinder: quais fontes foram puladas, onde fica o arquivo e como preencher
+- **O que vem antes do comando:** `sudo`, `time`, `timeout` e `proxychains`, com aviso quando a ferramenta não passa pelo proxy
 - **Falhas conhecidas** de Apache, nginx, IIS, Tomcat, PHP, WordPress, OpenSSH, vsftpd, ProFTPD, Samba, MySQL e MariaDB
 - **Mudou:** compara dois resultados do nmap do mesmo alvo, enquanto o programa está aberto
 - **Copiar resumo:** alvo, portas, versões, falhas e correções, para colar no relatório da aula

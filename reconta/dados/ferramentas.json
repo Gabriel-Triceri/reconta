@@ -98,6 +98,12 @@
       "-h": {"texto": "Mostra a ajuda.", "ajuda": true, "apelidos": ["-help"]},
       "-version": {"texto": "Mostra a versão.", "ajuda": true}
     },
+    "chaves": {
+      "arquivo": "provider-config.yaml",
+      "onde": "Ele costuma ficar em ~/.config/subfinder/provider-config.yaml.",
+      "formato": "shodan:\n  - SUA_CHAVE",
+      "cuidado": "Coloque dois espaços antes do traço e um espaço depois dele."
+    },
     "defesa": {
       "aparece": "O alvo não percebe, porque a consulta vai para fontes públicas. Só com -nW há perguntas ao DNS.",
       "proteger": "Pesquise o seu próprio domínio de vez em quando, remova subdomínios antigos e lembre que certificados emitidos ficam públicos."
@@ -125,6 +131,13 @@
       "--screenshot": {"texto": "Tira fotos dos sites encontrados.", "valor": "pasta", "nivel": "ativo", "aviso": "Acessa cada site encontrado. Use só com autorização."},
       "-q": {"texto": "Esconde avisos de chaves que faltam.", "apelidos": ["--quiet"]},
       "-h": {"texto": "Mostra a ajuda.", "ajuda": true, "apelidos": ["--help"]}
+    },
+    "chaves": {
+      "arquivo": "api-keys.yaml",
+      "onde": "No Kali, costuma ser /etc/theHarvester/api-keys.yaml, que só abre para editar com sudo. Se existir ~/.theHarvester/api-keys.yaml, vale esse.",
+      "formato": "  shodan:\n    key: SUA_CHAVE",
+      "cuidado": "Deixe um espaço depois de key: e não mude o alinhamento das linhas.",
+      "sem_chave": "crtsh,certspotter,rapiddns,hackertarget"
     },
     "defesa": {
       "aparece": "Com fontes públicas, o alvo não percebe. As opções -c, -t e -a já falam com os sistemas dele.",

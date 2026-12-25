@@ -5,6 +5,7 @@ Cada leitor recebe as linhas do resultado e devolve (blocos, linhas desconhecida
 
 import re
 
+import leitor_chaves
 from comum import HOST, RES, bloco
 
 
@@ -116,7 +117,9 @@ def _lista_nomes(nomes):
 
 def subfinder(linhas):
     """Resultado do subfinder."""
-    blocos, nomes, desconhecidas = [], [], []
+    if any("Sources marked with" in linha for linha in linhas):
+        return leitor_chaves.lista_de_fontes(linhas), []
+    blocos, nomes, desconhecidas = leitor_chaves.explicar("subfinder", linhas), [], []
     for linha in linhas:
         if linha == "projectdiscovery.io":  # letreiro do próprio subfinder
             continue
@@ -138,8 +141,9 @@ def subfinder(linhas):
                     bloco(
                         "mensagem",
                         f"Só {m.group(1)} subdomínio(s)",
-                        "Pode ser um domínio pequeno. Outra causa comum: muitas fontes só funcionam com chave"
-                        " gratuita, no arquivo provider-config.yaml.",
+                        "Pode ser um domínio pequeno. Outra causa comum: muitas fontes só funcionam com"
+                        " chave.\nPróximo passo: rode subfinder -ls e selecione o resultado. Eu mostro quais"
+                        " são e como cadastrar.",
                     )
                 )
         elif "outdated" in linha:
@@ -152,7 +156,8 @@ def subfinder(linhas):
                 )
             )
         elif (
-            re.match(r"\[(INF|WRN)\]", linha)
+            re.match(r"\[(INF|WRN|DBG)\]", linha)
+            or leitor_chaves.MAL_ESCRITO.search(linha)
             or "projectdiscovery" in linha
             or not re.search(r"[A-Za-z]{3}", linha)
         ):
@@ -164,7 +169,8 @@ def subfinder(linhas):
 
 def harvester(linhas):
     """Resultado do theHarvester. Conta os e-mails, mas não os mostra: são dados pessoais."""
-    blocos, nomes, emails, ips, puladas, nada = [], [], 0, 0, [], []
+    nomes, emails, ips, nada = [], 0, 0, []
+    blocos = leitor_chaves.explicar("theHarvester", linhas)
     for linha in linhas:
         if re.fullmatch(r"\S+@\S+\.\S+", linha):
             emails += 1
@@ -176,8 +182,6 @@ def harvester(linhas):
             nada.append(
                 {"hosts": "subdomínios", "emails": "e-mails", "IPs": "IPs", "people": "pessoas"}[m.group(1)]
             )
-        elif m := re.match(r"\[!\] (?:Source (\S+) skipped: missing|Missing API key for ([\w ]+))", linha):
-            puladas.append(m.group(1) or m.group(2))
     if nada:
         lista = ", ".join(nada[:-1]) + (" nem " if len(nada) > 1 else "") + nada[-1]
         blocos.append(
@@ -187,15 +191,6 @@ def harvester(linhas):
                 "As fontes escolhidas não tinham isso. Não quer dizer que não existe.\nPróximo passo: tente"
                 " outra fonte com -b.",
                 resumo="" if nomes or emails or ips else "As fontes escolhidas não acharam nada.",
-            )
-        )
-    if puladas:
-        blocos.append(
-            bloco(
-                "mensagem",
-                "Fontes puladas",
-                f"{', '.join(puladas[:8])}: precisam de uma chave, que muitas vezes é gratuita. Não é um erro"
-                " do comando.",
             )
         )
     if nomes:

@@ -10,8 +10,9 @@ import leitor_scripts
 import manual
 import regras_nmap
 import ritmo
+import servicos
 import terminal
-from comum import BASE, bloco, maior, nome_oficial, redes_da_maquina
+from comum import BASE, FERRAMENTAS, bloco, maior, nome_oficial, redes_da_maquina
 
 OPCOES = BASE["opcoes"]
 DISTRO = re.compile(r"(?i:ubuntu|debian)|deb\d|\.el\d|Red ?Hat|CentOS|Fedora")
@@ -248,19 +249,28 @@ def _juntar(antes, novo):
 
 def _explicar_um(toks, redes):
     """Explica um comando só, sem | nem &&. Devolve nivel, blocos, usadas, alvo e leve."""
-    problemas, partes = [], []
-    sudo = "sudo" in toks[:1]
     inicio = next((i for i, t in enumerate(toks) if nome_oficial(Path(t).name)), None)
     if inicio is None:
         cabeca, nome, toks = ["nmap"], "nmap", []
     else:
         cabeca, nome, toks = toks[: inicio + 1], nome_oficial(Path(toks[inicio]).name), toks[inicio + 1 :]
-    if nome != "nmap":
-        return comandos.explicar_comando(nome, cabeca, toks, lambda a: _ver_alvo(a, redes))
-    if sudo:
-        partes.append(bloco("parte", "sudo", "Roda o comando como administrador."))
-    partes.append(bloco("parte", "nmap", "Programa que descobre máquinas, portas e serviços na rede."))
+    if nome == "nmap":
+        r = _explicar_nmap(cabeca, toks, redes)
+    else:
+        r = comandos.explicar_comando(nome, cabeca, toks, lambda a: _ver_alvo(a, redes))
+    primeira = next((i for i, b in enumerate(r["blocos"]) if b["tipo"] == "parte"), 0)
+    dns = bool(FERRAMENTAS[nome].get("dns"))
+    antes = terminal.explicar_prefixos(cabeca[:-1])
+    if r["nivel"]:  # um pedido de ajuda não usa a rede
+        antes = terminal.avisar_proxy(cabeca[:-1], nome, r["usadas"], dns) + antes
+    r["blocos"][primeira:primeira] = antes
+    return r
 
+
+def _explicar_nmap(cabeca, toks, redes):
+    """Explica um comando do nmap. cabeca vai até o nome do programa; toks é o que vem depois."""
+    problemas = []
+    partes = [bloco("parte", "nmap", "Programa que descobre máquinas, portas e serviços na rede.")]
     usadas, alvos, avisos, itens, i = {}, [], [], [], 0
     while i < len(toks):
         tok, comeco = toks[i], i
@@ -351,7 +361,7 @@ def _explicar_um(toks, redes):
                 ),
             )
     root = [o for o in usadas if OPCOES[o].get("root")]
-    if root and not sudo:
+    if root and "sudo" not in cabeca:
         avisos.append(
             bloco(
                 "info",
@@ -401,6 +411,7 @@ def explicar_resultado(linhas):
     """Explica um resultado do nmap. Devolve (blocos, linhas desconhecidas, versões)."""
     blocos, desconhecidas, vistas = [], [], set()
     tudo = "\n".join(linhas)
+    tentou = servicos.ja_usou_sv(tudo)
     scripts, porta_atual = [], ""  # linhas com |, que pertencem à porta logo acima
 
     def fechar_scripts():
@@ -425,21 +436,14 @@ def explicar_resultado(linhas):
             versao = RAZAO.sub("", versao or "").strip()
             e = BASE["estados"][estado]
             serv = serv or ""
-            nome = serv.rstrip("?")
-            desc = BASE["servicos"].get(nome)
-            texto = e["significa"]
-            if nome == "unknown" or not nome:
-                texto += "\nServiço: desconhecido."
-            else:
-                texto += f"\nServiço: {nome}" + (f", {desc}." if desc else ".")
-                if serv.endswith("?") or not versao:
-                    texto += " É um palpite pelo número da porta."
+            frase, passo_do_servico = servicos.explicar(serv, versao, estado, tentou)
+            texto = f"{e['significa']}\n{frase}"
             if versao:
                 texto += f"\nPrograma: {versao}"
             if razao:
                 motivo = razao.group().split()[0]
                 texto += f"\nMotivo ({motivo}): {BASE['razoes'][motivo]}"
-            passo = e["passo"]
+            passo = passo_do_servico or e["passo"]
             if estado == "open" and versao:
                 passo = (
                     'Veja em "Falhas conhecidas" se esta versão tem problema.'
@@ -468,4 +472,6 @@ def explicar_resultado(linhas):
             continue
         desconhecidas.append(linha)
     fechar_scripts()
+    if aviso := servicos.muitas_fechadas_na_hora(tudo):
+        blocos.append(aviso)
     return blocos, desconhecidas, achar_versoes(tudo)

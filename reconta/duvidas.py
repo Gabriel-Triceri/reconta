@@ -59,6 +59,14 @@ def responder_duvida(texto):
                 f"{m['significa']}\nAtenção: {m['atencao']}\nPróximo passo: {m['passo']}",
             )
         ]
+    if re.match(r"o que (?:e|significa)\b", simples):
+        servico = next((s for s in BASE["servicos"] if s in simples.strip("?! .").split()), None)
+        if servico and servico not in FERRAMENTAS:
+            extra = BASE["pouco_claros"].get(servico)
+            descricao = BASE["servicos"][servico]
+            texto = f"{descricao[0].upper()}{descricao[1:]}."
+            texto += f" {extra['texto']}\nPróximo passo: {extra['passo']}" if extra else ""
+            return [bloco("mensagem", servico, texto)]
     if citada and len(palavras) <= 6:
         f = FERRAMENTAS[citada]
         return [bloco("sugestao", citada, f["descricao"] + " Exemplo:", comando=f["exemplo"])]

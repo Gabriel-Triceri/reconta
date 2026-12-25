@@ -13,14 +13,14 @@ import trilha
 from comum import FERRAMENTAS, SEM_CORES, bloco, maior, nome_oficial
 from correcao import corrigir_comando
 from duvidas import responder_duvida
-from terminal import TERMINAL
+from terminal import PREFIXO, RUIDO, TERMINAL, pelo_proxy, usa_proxy
 
 NOMES = "|".join(sorted(FERRAMENTAS, key=len, reverse=True)).replace("theHarvester", "the[Hh]arvester")
 # "host" também é uma palavra comum: só vale como comando se vier uma opção, um nome com ponto ou um IP
 # antes da ferramenta pode vir outro programa, como em: cat ips.txt | nmap -iL -
 ANTES = rf"(?:(?:sudo\s+)?(?:{'|'.join(TERMINAL['programas'])})\s[^|;&]*[|;&]+\s*)?"
 LINHA_CMD = re.compile(
-    rf"^(?:.*?[$#]\s+)?({ANTES}(?:sudo\s+(?:-[ugCpRT]\s+\S+\s+|-\S+\s+)*)?(?:/usr/s?bin/)?"
+    rf"^(?:.*?[$#]\s+)?({ANTES}{PREFIXO}(?:/usr/s?bin/)?"
     rf"(?!host(?!\s+(?:-|\S*[.:]\S)))({NOMES})(?:\s+(.*))?)$"
 )
 
@@ -120,6 +120,8 @@ def explicar(texto, redes=None):
     texto = re.sub(r"\\\n\s*", " ", texto)  # comando quebrado com barra
     trechos = [[None, []]]  # cada comando com as linhas que vieram depois dele
     for linha in (x.strip()[:MAX_LINHA] for x in texto.split("\n")):
+        if RUIDO.search(linha):
+            continue
         m = LINHA_CMD.match(linha)
         if m and not (linha.endswith("?") or re.match(r"(?:e|é|faz|serve|scan report)\b", m.group(3) or "")):
             trechos.append([m.group(1), []])
@@ -196,6 +198,10 @@ def explicar(texto, redes=None):
         )
         r["dominio"] = trilha.ler_dados(alvo, "\n".join(trechos[-1][1])).get("dominio")
     r["proximos"] = r["proximos"][:3]
+    if any(usa_proxy((cmd or "").split()) for cmd, _ in trechos):
+        r["proximos"] = [(titulo, pelo_proxy(comando), nivel) for titulo, comando, nivel in r["proximos"]]
+        for etapa in r["trilha"]["etapas"] if r["trilha"] else ():
+            etapa["comando"] = etapa["comando"] and pelo_proxy(etapa["comando"])
     r["resumo"] = resumir(r["blocos"]) if r["nivel"] else ""
     r["lacuna"] = (
         r["lacuna"]

@@ -102,7 +102,15 @@
     "rpcbind": "lista serviços RPC do Linux ou Unix", "msrpc": "comunicação interna do Windows", "netbios-ssn": "compartilhamento de arquivos, versão antiga",
     "microsoft-ds": "compartilhamento de arquivos do Windows (SMB)", "mysql": "banco de dados MySQL ou MariaDB", "postgresql": "banco de dados PostgreSQL",
     "ms-wbt-server": "área de trabalho remota do Windows (RDP)", "vnc": "área de trabalho remota (VNC)", "snmp": "monitoramento de equipamentos de rede",
-    "ldap": "diretório de usuários e computadores", "nfs": "compartilhamento de arquivos do Linux ou Unix", "tcpwrapped": "a conexão foi aceita e logo encerrada, sem revelar o serviço"
+    "ldap": "diretório de usuários e computadores", "nfs": "compartilhamento de arquivos do Linux ou Unix", "tcpwrapped": "a conexão foi aceita e logo encerrada, sem revelar o serviço",
+    "ncacn_http": "comunicação interna do Windows (RPC) por HTTP", "mc-nmf": "comunicação entre programas .NET do Windows"
+  },
+  "pouco_claros": {
+    "tcpwrapped": {"texto": "As causas mais comuns são um firewall no caminho ou um programa que só aceita alguns endereços.", "passo": "Repetir -sV raramente ajuda. Anote como \"não identificado\" e siga para as portas em que apareceu um programa."},
+    "palpite": {"texto": "O -sV já testou esta porta e não reconheceu o programa: é isso que a interrogação quer dizer.", "passo": "Tente uma vez com --version-all, que faz todos os testes. Se parecer um site, abra no navegador."},
+    "sem_nome": {"texto": "O -sV já testou esta porta e não reconheceu o programa.", "passo": "Tente uma vez com --version-all, que faz todos os testes. Se parecer um site, abra no navegador."},
+    "sem_versao": {"texto": "O -sV confirmou o serviço, mas não descobriu a versão.", "passo": "Anote o serviço. Repetir o mesmo comando raramente mostra a versão."},
+    "muitas": {"titulo": "Quase tudo aparece como tcpwrapped", "texto": "Quando muitas portas aparecem assim, é provável que um firewall ou balanceador esteja respondendo no lugar do alvo.\nAtenção: algumas dessas portas podem nem existir na máquina.\nPróximo passo: confie mais nas portas em que apareceu um programa."}
   },
   "mensagens": [
     {"padrao": "services? unrecognized despite returning data", "titulo": "Serviço não reconhecido", "significa": "O serviço respondeu, mas o nmap não sabe qual é. As linhas que começam com SF são um código para enviar ao projeto Nmap.", "passo": "Leia a resposta do serviço ou teste a porta no navegador."},

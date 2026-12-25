@@ -21,6 +21,18 @@
     "2>/dev/null": "Esconde as mensagens de erro. Se algo falhar, você não vai ver o motivo.",
     ">/dev/null": "Descarta o resultado: nada aparece na tela."
   },
+  "prefixos": {
+    "sudo": {"texto": "Roda o comando como administrador."},
+    "time": {"texto": "Mede quanto tempo o comando leva. O resultado aparece no fim."},
+    "timeout": {"texto": "Interrompe o comando se ele passar de {valor}."},
+    "proxychains": {"texto": "Faz o comando passar por um proxy, que é uma máquina no meio do caminho. Os proxies ficam em /etc/proxychains4.conf.", "opcoes": {"-q": "não mostra cada conexão", "-f": "usa outro arquivo de configuração"}}
+  },
+  "proxy": {
+    "nmap": "Só a varredura -sT passa pelo proxy. As outras, e o teste inicial, saem direto da sua máquina e mostram o seu IP. Use -sT -Pn -n.",
+    "arp-scan": "O arp-scan fala direto com a rede local e não passa pelo proxy.",
+    "subfinder": "O subfinder ignora o proxychains. Para usar um proxy, ele tem a opção -proxy.",
+    "dns": "O proxychains só leva conexões TCP. As consultas de DNS comuns usam UDP e podem sair direto da sua máquina."
+  },
   "programas": {
     "grep": {"texto": "Mostra só as linhas que têm o texto procurado.", "opcoes": {"-i": "não diferencia maiúsculas", "-v": "mostra as linhas que não têm o texto", "-E": "aceita padrões avançados", "-P": "aceita padrões do Perl", "-o": "mostra só o trecho encontrado", "-c": "conta as linhas", "-n": "mostra o número da linha", "-w": "procura a palavra inteira", "-A": "mostra também linhas depois", "-B": "mostra também linhas antes", "-C": "mostra linhas antes e depois"}},
     "awk": {"texto": "Separa cada linha em colunas. $1 é a primeira coluna, e $NF é a última."},

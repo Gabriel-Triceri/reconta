@@ -1,4 +1,4 @@
-"""Explica o que não é da ferramenta em uma linha: |, &&, > e programas como grep.
+"""Explica o que não é da ferramenta em uma linha: |, &&, >, prefixos como time e programas como grep.
 
 Os textos ficam em dados/terminal.json.
 """
@@ -12,6 +12,18 @@ from comum import bloco, carregar
 TERMINAL = carregar("terminal.json")
 OPERADORES = TERMINAL["operadores"]
 REDIRECIONA = re.compile(r"&?>{1,2}&?|<")
+# o que pode vir antes da ferramenta, em qualquer ordem: time sudo proxychains -q nmap ...
+PREFIXO = (
+    r"(?:sudo\s+(?:-[ugCpRT]\s+\S+\s+|-\S+\s+)*"
+    r"|proxychains4?\s+(?:-f\s+\S+\s+|-q\s+)*"
+    r"|time\s+(?:-p\s+)?"
+    r"|timeout\s+(?:-[sk]\s+\S+\s+|-\S+\s+)*[\d.]+[smhd]?\s+)*"
+)
+RUIDO = re.compile(  # linhas que o proxychains e o time escrevem no meio do resultado da ferramenta
+    r"^\[proxychains\]|^\|\w-chain\||^ProxyChains-\d|^(?:real|user|sys)\s+\d+m[\d.,]+s$"
+    r"|\d+% cpu [\d:.,]+ total$"
+)
+UNIDADES = {"s": "segundo", "m": "minuto", "h": "hora", "d": "dia"}
 
 
 def dividir(toks):
@@ -45,6 +57,57 @@ def explicar_desvio(sinal, alvo):
             .format(alvo=alvo or "um arquivo")
         )
     return bloco("parte", f"{sinal}{alvo}" if "&" in sinal else f"{sinal} {alvo}".strip(), texto)
+
+
+def explicar_prefixos(toks):
+    """Um bloco para cada prefixo, como sudo e time. toks é o que vem antes da ferramenta."""
+    grupos = []
+    for tok in toks:
+        nome = Path(tok).name.replace("proxychains4", "proxychains")
+        if nome in TERMINAL["prefixos"]:
+            grupos.append((nome, [tok]))
+        elif grupos:
+            grupos[-1][1].append(tok)
+    blocos = []
+    for nome, partes in grupos:
+        prefixo = TERMINAL["prefixos"][nome]
+        texto = prefixo["texto"].format(valor=_duracao(partes[-1]))
+        texto += "".join(f"\n{o}: {t}." for o, t in prefixo.get("opcoes", {}).items() if o in partes)
+        blocos.append(bloco("parte", shlex.join(partes), texto))
+    return blocos
+
+
+def _duracao(valor):
+    """ "60" vira "60 segundos", e "5m" vira "5 minutos"."""
+    m = re.fullmatch(r"([\d.]+)([smhd]?)", valor)
+    if not m:
+        return valor
+    return f"{m.group(1)} {UNIDADES[m.group(2) or 's']}{'' if m.group(1) == '1' else 's'}"
+
+
+def avisar_proxy(toks, nome, usadas, dns):
+    """Aviso de que a ferramenta não passa toda pelo proxychains, ou [] se não for o caso."""
+    if not usa_proxy(toks):
+        return []
+    if nome == "nmap" and {"-sT", "-Pn"} <= usadas.keys():
+        return []
+    texto = TERMINAL["proxy"].get("dns" if dns else nome)
+    return [bloco("aviso", f"O {nome} pode não passar pelo proxy", texto)] if texto else []
+
+
+def usa_proxy(toks):
+    """Diz se o proxychains aparece antes da ferramenta."""
+    return any(Path(t).name.startswith("proxychains") for t in toks)
+
+
+def pelo_proxy(comando):
+    """Põe o proxychains em um comando sugerido, para ele não sair direto da máquina da pessoa."""
+    nome, _, resto = comando.partition(" ")
+    if nome == "subfinder":
+        return comando  # ignora o proxychains, e só fala com fontes públicas
+    extras = {"nmap": ("-sT", "-Pn", "-n"), "dig": ("+tcp",)}.get(nome, ())
+    faltam = [x for x in extras if x not in resto.split()]
+    return " ".join(["proxychains", "-q", nome, *faltam, resto]).strip()
 
 
 def explicar_operador(operador):
