@@ -728,12 +728,11 @@ def nome_sugerido(inv, formato):
     return f"relatorio-{re.sub(r'[^a-z0-9]+', '-', simples).strip('-')[:60] or 'reconhecimento'}{formato}"
 
 
-def salvar(inv, caminho, formato):
-    """Grava o arquivo, que só o usuário pode ler, e devolve o caminho. Lança OSError."""
+def gravar(caminho, formato, conteudo):
+    """Grava os bytes de uma vez, só para o usuário ler, e devolve o caminho. Lança OSError."""
     if not caminho.lower().endswith(formato):
         caminho += formato
     caminho = os.path.realpath(caminho)  # se for um atalho, grava no arquivo de verdade
-    conteudo = montar(inv, formato)
     parte = f"{caminho}.{os.getpid()}.parte"  # se faltar espaço no meio, o arquivo antigo continua inteiro
     try:
         with open(parte, "xb", opener=lambda c, m: os.open(c, m, 0o600)) as f:
@@ -743,5 +742,11 @@ def salvar(inv, caminho, formato):
         with contextlib.suppress(OSError):
             os.unlink(parte)
         raise
+    return caminho
+
+
+def salvar(inv, caminho, formato):
+    """Grava o relatório, marca a investigação como salva e devolve o caminho. Lança OSError."""
+    caminho = gravar(caminho, formato, montar(inv, formato))
     inv.salvo, inv.versao = True, inv.versao + 1
     return caminho
