@@ -125,6 +125,7 @@ class Anterior:
     versao: int
     pontos: list
     decisoes: dict = dataclasses.field(default_factory=dict)  # como em Investigacao
+    motivos: dict = dataclasses.field(default_factory=dict)  # como em Investigacao
 
 
 def _chave(maquina, titulo):
@@ -147,16 +148,30 @@ def _limpo(valor):
     return segredos.esconder(valor)[0] if isinstance(valor, str) else valor
 
 
+def _vencida(motivos, chave, hoje):
+    return chave in motivos and motivos[chave].vencido(hoje)
+
+
+def validas(origem, hoje):
+    """As decisões de uma Investigacao ou de um Anterior que ainda estão no prazo."""
+    return {c: d for c, d in origem.decisoes.items() if not _vencida(origem.motivos, c, hoje)}
+
+
 def guardar(inv):
     """Lista de achados que vai no fim do relatório, já com a marca."""
     pontos = [Ponto(a.maquina, a.titulo, a.nivel, a.porta, _comando(a.item)) for a in inv_.achados(inv)]
     pontos += [p for p, situacao in conferir(inv) if situacao == FALTA]  # para não se perder no próximo
+    decisoes = list(validas(inv, datetime.date.today()).items())[:MAX_PONTOS]
+    motivos = [(c, inv.motivos[c]) for c, _ in decisoes if c in inv.motivos]
     dados = {
         "formato": FORMATO,
         **{c: _limpo(getattr(inv, c)) for c in ("nome", "alvo", "autorizacao", "responsavel")},
         "data": f"{datetime.date.today():%d/%m/%Y}",
         "versao": inv.versao,
-        "decisoes": [[_limpo(m), _limpo(t), d] for (m, t), d in list(inv.decisoes.items())[:MAX_PONTOS]],
+        "decisoes": [[_limpo(m), _limpo(t), d] for (m, t), d in decisoes],
+        "motivos": [  # chave à parte: as versões antigas do Reconta não a leem
+            [_limpo(x) for x in (*chave, m.texto, m.quem, m.prazo)] for chave, m in motivos
+        ],
         "pontos": [[_limpo(x) for x in dataclasses.astuple(p)] for p in pontos[:MAX_PONTOS]],
     }
     return MARCA + base64.b64encode(zlib.compress(json.dumps(dados, ensure_ascii=False).encode()))
@@ -195,6 +210,22 @@ def _texto(valor, maximo=300):
     return "".join(c for c in valor if c.isprintable())[:maximo]
 
 
+def _motivos(lista):
+    """Os motivos guardados. O que estiver estranho é ignorado, sem estragar o resto."""
+    motivos = {}
+    for item in lista[:MAX_PONTOS] if isinstance(lista, list) else ():
+        if not isinstance(item, list):
+            continue
+        try:
+            maquina, titulo, texto, quem, prazo = (_texto(x) for x in item)
+        except (TypeError, ValueError):
+            continue
+        ate = certeza.ler_data(prazo)
+        if ate or not prazo:
+            motivos[maquina, titulo] = certeza.Motivo(texto[:200], quem[:80], ate)
+    return motivos
+
+
 def _montar(dados):
     if dados["formato"] != FORMATO:
         raise FalhaArquivo("Este relatório é de uma versão mais nova. Atualize o Reconta.")
@@ -210,7 +241,8 @@ def _montar(dados):
         for maquina, titulo, decisao in dados.get("decisoes", [])[:MAX_PONTOS]  # a 0.24 não guardava
         if decisao in (certeza.MARCOU, certeza.DESCARTOU)
     }
-    return Anterior(*textos, int(dados["versao"]), pontos, decisoes)
+    motivos = _motivos(dados.get("motivos"))
+    return Anterior(*textos, int(dados["versao"]), pontos, decisoes, motivos)
 
 
 def comecar(anterior):
@@ -221,9 +253,17 @@ def comecar(anterior):
 
 
 def usar_decisoes(inv):
-    """Traz do relatório antigo o que foi confirmado ou descartado. Só quando a pessoa pede."""
-    inv.decisoes = {**inv.anterior.decisoes, **inv.decisoes}
-    inv.anterior.decisoes = {}
+    """Traz do relatório antigo o que foi confirmado ou descartado. Só quando a pessoa pede.
+
+    O que já passou do prazo não volta, e o que foi marcado agora continua valendo.
+    """
+    antigas = validas(inv.anterior, datetime.date.today())
+    for chave, decisao in antigas.items():
+        if chave not in inv.decisoes:
+            inv.decisoes[chave] = decisao
+            if chave in inv.anterior.motivos:
+                inv.motivos[chave] = inv.anterior.motivos[chave]
+    inv.anterior.decisoes, inv.anterior.motivos = {}, {}
     inv.mudou()
 
 

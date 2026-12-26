@@ -328,6 +328,7 @@ class Tela(ComInvestigacao):
         self.assertNotIn("httpd -v", self.textos())
         self.clicar("Desfazer")
         self.clicar("Não se aplica")
+        self.clicar("Marcar")
         self.clicar("Voltar para Achados")
         self.assertIn("3 achados", self.textos())
 

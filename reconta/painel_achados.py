@@ -1,5 +1,6 @@
 """Parte do balão que lista os achados da investigação, com a gravidade e a certeza de cada um."""
 
+import datetime
 import math
 
 import gi
@@ -138,9 +139,46 @@ class PainelAchados:
             return
         if a.decisao:
             self.por(rotulo("Marcado por você. O relatório conta isso.", "suave"))
+            if m := a.motivo:
+                for nome, valor in (("Motivo", m.texto), ("Quem decidiu", m.quem), ("Vale até", m.prazo)):
+                    if valor:
+                        self.por(rotulo(f"{nome}: {valor}"))
             self._botoes(("Desfazer", lambda: marcar("")))
             return
-        botoes = [("Não se aplica", lambda: marcar(certeza.DESCARTOU))]
+        botoes = [("Não se aplica", lambda: self._pedir_motivo(a, linha))]
         if a.certeza.nivel in (certeza.PISTA, certeza.PROVAVEL):
             botoes.insert(0, ("Já confirmei", lambda: marcar(certeza.MARCOU)))
-        self._botoes(*botoes)
+        linha = self._botoes(*botoes)
+
+    def _pedir_motivo(self, a, botoes):
+        """Formulário curto no lugar dos botões, antes de marcar que não se aplica."""
+        self.saida.remove(botoes)
+        area, campos = self.por(pilha(8)), []
+        for nome, exemplo, valor, maximo in (
+            ("Por quê? (opcional)", "O Debian já corrigiu neste pacote", "", 200),
+            ("Quem decidiu (opcional)", "Seu nome", self.investigacao.responsavel, 80),
+            ("Vale até (opcional)", "DD/MM/AAAA", "", 10),
+        ):
+            grupo = self.por(pilha(3), area)
+            self.por(rotulo(nome, "suave"), grupo)
+            campo = Gtk.Entry(placeholder_text=exemplo, width_chars=8, max_length=maximo)
+            campo.set_text(valor[:maximo])
+            campo.get_accessible().set_name(nome)
+            campo.connect("activate", lambda *_: marcar())
+            campos.append(self.por(campo, grupo))
+        aviso = self.por(rotulo(""), area)
+        aviso.hide()
+
+        def marcar():
+            texto, quem, prazo = (c.get_text().strip() for c in campos)
+            ate = certeza.ler_data(prazo)
+            if prazo and (not ate or ate < datetime.date.today()):
+                aviso.set_text("Use uma data de hoje em diante, como DD/MM/AAAA.")
+                aviso.show()
+                return
+            self.investigacao.decidir(a, certeza.DESCARTOU, certeza.Motivo(texto, quem, ate))
+            self._ver_achado(a.maquina, a.titulo)
+
+        cancelar = ("Cancelar", lambda: self._ver_achado(a.maquina, a.titulo))
+        self._botoes(("Marcar", marcar, "forte"), cancelar, onde=area)
+        campos[0].grab_focus()

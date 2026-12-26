@@ -1,5 +1,6 @@
 """Parte do balão que acompanha uma investigação e salva o relatório."""
 
+import datetime
 import subprocess
 import threading
 import time
@@ -199,7 +200,7 @@ class PainelInvestigacao:
     def _conferencia(self, inv):
         """O que falta conferir, com o comando de cada um, e o que já foi conferido."""
         self.por(rotulo(f"Relatório de {inv.anterior.data}: {reteste.frase(inv)}."))
-        if n := len(inv.anterior.decisoes):
+        if n := len(reteste.validas(inv.anterior, datetime.date.today())):
             quantos = f"{n} achados foram confirmados ou descartados" if n > 1 else "1 achado foi marcado"
             texto = f"O arquivo diz que {quantos} antes. Só use se o relatório for seu."
             caixa = self.caixa("Usar as marcações antigas?", texto, "aviso")

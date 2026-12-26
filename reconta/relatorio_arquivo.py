@@ -484,7 +484,12 @@ def _resumo_dos_achados(d, inv, achados):
     if fora := inv_.descartados(inv):
         d.titulo("Não se aplica", 2)
         d.paragrafo("Apareceu nos resultados, mas quem fez a investigação marcou que não se aplica.")
-        d.tabela(["Achado", "Ativo"], [(a.titulo, _ativo(a)) for a in fora], (60, 40))
+        linhas = []
+        for a in fora:
+            m = a.motivo or certeza.Motivo()
+            explicado = m.texto or "não informado", m.quem or "não informado", m.prazo or "sem prazo"
+            linhas.append((a.titulo, _ativo(a), *explicado))
+        d.tabela(["Achado", "Ativo", "Motivo", "Quem decidiu", "Vale até"], linhas, (25, 21, 26, 15, 13))
     if inv.anterior:
         _comparacao(d, inv)
     if usadas := {a.certeza.nivel for a in achados}:
