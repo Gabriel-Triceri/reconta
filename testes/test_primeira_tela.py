@@ -268,6 +268,7 @@ class Verdade(unittest.TestCase):
         r = ler(scan(f"nmap -Pn {A}", nada))
         progresso.avisar_cobertura(r)
         comandos = [c for _, c, _ in r["proximos"]] + [b["comando"] for b in r["blocos"] if b.get("comando")]
+        comandos = [c for c in comandos if " install " not in c]  # sem nmap, ele ensina a instalar
         self.assertTrue(comandos)
         for comando in comandos:
             self.assertIn(" -Pn ", comando)
