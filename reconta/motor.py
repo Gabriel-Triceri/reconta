@@ -38,6 +38,9 @@ PEDACO = (  # (venv), [ana@pc ~], 12:30, ana@kali:~, ~/aula, └──╼
 )
 PROMPT = rf"((?:{PEDACO}\s+){{0,4}}(?:{PEDACO}|[\w.-]+[@㉿][^\s|:]+:[^|$#]{{0,120}})?[$#]\s+)?"
 PROMPT_CERTO = re.compile(r"^(?=.{0,80}[└@㉿])" + PROMPT.removesuffix("?") + r"\S")
+FIM_DA_AJUDA = re.compile(
+    rf"{PROMPT_CERTO.pattern}|^[$#] \S|^Starting Nmap|^Nmap scan report for|^\d+/(?:tcp|udp)\s"
+)
 LINHA_CMD = re.compile(
     rf"^{PROMPT}({ANTES}{PREFIXO}(?:/usr/s?bin/)?"
     rf"(?!host(?!\s+(?:-|\S*[.:]\S)))({NOMES})(?:\s+(.*))?)$"
@@ -93,7 +96,8 @@ def resumir(blocos):
     prontos = list(dict.fromkeys(b["resumo"] for b in blocos if b.get("resumo")))
     if prontos:
         return " ".join(prontos[:2])
-    for b in blocos:
+    erros = [b for b in blocos if b["tipo"] == "erro"]
+    for b in () if erros else blocos:  # com erro no comando, o nmap pode reclamar do que está certo
         if b["tipo"] == "mensagem" and b["titulo"] in (
             "O host parece desligado",
             "Nenhuma porta foi confirmada como aberta",
@@ -103,7 +107,6 @@ def resumir(blocos):
     ligadas = sum(b["tipo"] == "secao" and b["titulo"].startswith("Resultado de") for b in blocos)
     if ligadas:
         return "1 máquina respondeu." if ligadas == 1 else f"{ligadas} máquinas responderam."
-    erros = [b for b in blocos if b["tipo"] == "erro"]
     if erros:
         return f"O comando tem {len(erros)} problema{'s' if len(erros) > 1 else ''} para corrigir."
     return ""
@@ -268,7 +271,17 @@ def explicar(texto, redes=None):
         return r
     texto = re.sub(r"\\\n\s*", " ", texto)  # comando quebrado com barra
     trechos = [[None, []]]  # cada comando com as linhas que vieram depois dele
+    suspeitos = []  # comandos que vieram depois de um que eu não conheço, como cat
+    na_ajuda = teve_ajuda = outro = False
     for linha in (x.strip()[:MAX_LINHA] for x in texto.split("\n")):
+        if na_ajuda and not FIM_DA_AJUDA.match(linha):  # os exemplos da ajuda não são comandos da pessoa
+            na_ajuda = not linha.startswith("SEE THE MAN PAGE")
+            continue
+        # só depois de um comando do nmap: uma página não pode esconder o que vem a seguir
+        na_ajuda = linha.startswith("Usage: nmap [") and "nmap" in (trechos[-1][0] or "nmap")
+        if na_ajuda:
+            teve_ajuda = True
+            continue
         if RUIDO.search(linha):
             continue
         m = LINHA_CMD.match(linha)
@@ -276,8 +289,11 @@ def explicar(texto, redes=None):
             linha.endswith("?") or re.match(r"(?:e|é|faz|serve|scan report|complete on)\b", m[4] or "")
         ):
             trechos.append([m[2], []])
+            if outro:
+                suspeitos.append(trechos[-1])
         elif PROMPT_CERTO.match(linha):  # um comando que eu não conheço: o resultado dele é outro trecho
             trechos.append([None, []])
+            outro = True
         elif linha and not re.match(r"^[┌└]", linha):
             trechos[-1][1].append(linha)
     trechos = [t for t in trechos if t[0] or t[1]]
@@ -291,38 +307,42 @@ def explicar(texto, redes=None):
     varios = len(trechos) > 1 or bool(trechos and trechos[0][0] and trechos[0][1])
     usadas, alvo = {}, None
     # depois de um resultado, um "comando" pode ser texto do alvo: não sugiro outra versão dele, e aviso
-    veio_resultado, vistos, conferir = False, set(), ""
+    limpo = True  # os comandos anteriores não mostraram nada, porque nem existiam
+    veio_resultado, trouxe_pagina, vistos, conferir = False, False, set(), ""
     for trecho in trechos:
         cmd, linhas = trecho
         do_arquivo = _comando_do_arquivo(cmd, linhas)
         trecho[1] = linhas = [x for x in linhas if not x.startswith(scan_salvo.DO_ARQUIVO)]
         sinais = leitor_portas.sinais(linhas)
         a = {"usadas": {}, "alvo": None}
-        nome, citadas = None, set()
+        nome, citadas, nao_rodou = None, set(), False
         if cmd:
             citadas = {nome_oficial(Path(t).name) for t in re.split(r"[\s|;&]+", cmd)} - {None}
             a = nmap.explicar_comando(cmd, redes)
+            if "relato" in sinais:  # o scan já respondeu: avisar que ele demora não ajuda mais
+                a["blocos"] = [b for b in a["blocos"] if not b.get("antes")]
             nome = nome_oficial(LINHA_CMD.match(cmd)[3])
             r["nivel"] = maior(r["nivel"], a["nivel"])
             if varios:
                 r["blocos"].append(bloco("secao", cmd, alvo=a["alvo"]))
             r["blocos"] += a["blocos"]
-            if any(b["tipo"] == "erro" for b in a["blocos"]) and not veio_resultado:
+            # depois da saída de outro comando, este pode ser texto do alvo: sem versão para copiar
+            primeiro = limpo and not any(trecho is x for x in suspeitos)
+            if any(b["tipo"] == "erro" for b in a["blocos"]) and primeiro:
                 r["corrigido"] = corrigir_comando(cmd, redes) or r["corrigido"]
-            elif (
-                not linhas
-                and not veio_resultado
-                and not any(b["titulo"] == nmap.FORA_DO_ESCOPO for b in a["blocos"])
-            ):
+            elif not linhas and primeiro and not any(b["titulo"] == nmap.FORA_DO_ESCOPO for b in a["blocos"]):
                 r["leve"] = a["leve"]  # só faz sentido antes de rodar e se o comando estiver certo
             usadas, alvo = a["usadas"], a["alvo"]
             r["alvo"] = alvo
-            if veio_resultado and alvo and vistos and _so_host(alvo) not in vistos:
+            if (veio_resultado or trouxe_pagina) and alvo and vistos and _so_host(alvo) not in vistos:
                 conferir = alvo
             vistos |= {_so_host(alvo)} if alvo else set()
+            trouxe_pagina = trouxe_pagina or nome == "curl"  # a linha seguinte pode ser da página
         for m in [m for x in linhas if (m := NAO_INSTALADO.search(x))]:
             r["blocos"].append(_nao_instalado(m.group(1) or m.group(2)))
             linhas = [x for x in linhas if not NAO_INSTALADO.search(x)]
+            nao_rodou = True
+        limpo = limpo and nao_rodou and not linhas
         veio_resultado = veio_resultado or bool(linhas)
         de_portas = not cmd or citadas & {"nmap", "rustscan", "masscan"}
         scanner = leitor_portas.detectar("\n".join(linhas)) if de_portas else None
@@ -360,9 +380,10 @@ def explicar(texto, redes=None):
             r["comandos"].append(do_arquivo)
             r["sinais"].append(sinais)
             if nome:
-                r["proximos"] += [
-                    p for p in sugestoes.proximos(nome, linhas, a["alvo"]) if p not in r["proximos"]
-                ]
+                novos = sugestoes.proximos(nome, linhas, a["alvo"])
+                if "-Pn" in a["usadas"] and "proxychains" not in cmd:
+                    novos = [(t, sugestoes.com_pn(c), nivel) for t, c, nivel in novos]
+                r["proximos"] += [p for p in novos if p not in r["proximos"]]
         for lista, achados in zip(
             ("ips", "ips_internos"), enderecos.achar(nome, linhas, a["alvo"]), strict=True
         ):
@@ -384,6 +405,9 @@ def explicar(texto, redes=None):
             )
         ]
         r["lacuna"] = True
+    if teve_ajuda:
+        texto_ajuda = "Ele faz isso quando falta o alvo, há uma opção errada ou você pede com -h."
+        r["blocos"].append(bloco("mensagem", "O nmap mostrou a ajuda dele", texto_ajuda))
     if falta := _o_que_faltou(r, trechos):
         r["blocos"].append(bloco("dica", "Seleção incompleta", falta))
     if r["ferramenta"] and r["nivel"]:

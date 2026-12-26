@@ -523,7 +523,7 @@ class BalaoEJanela(unittest.TestCase):
         self.balao.mostrar(SETE, r)
         self.balao.mostrar_campo(False)
         self.icone.abrir()
-        clicar(self.balao, "Mapa: 7")
+        clicar(self.balao, "Ver no mapa")
         clicar(self.balao, "Ver grande")
         self.janela = self.balao.janela_mapa
 

@@ -6,11 +6,47 @@ import unicodedata
 
 import comandos
 import nmap
-from comum import BASE, FERRAMENTAS, bloco
+from comum import BASE, FERRAMENTAS, bloco, carregar
+
+CONCEITOS = carregar("conceitos.json")
+PERGUNTA = re.compile(
+    r"^(?:(?:o ?q(?:ue)?|oq) (?:e|eh|sao|significa|quer dizer|faz)"
+    r"|(?:para|pra) que serve|que e|explique|explica)\s+"
+)
+ARTIGO = re.compile(r"^(?:um|uma|uns|umas|o|a|os|as)\s+")
 
 
 def _simples(s):
     return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
+
+
+def _conceito(simples):
+    """O bloco de uma palavra básica, como porta ou firewall, ou None."""
+    frase = " ".join(simples.strip("?!. ").split())
+    perguntou = bool(PERGUNTA.match(frase))
+    termo = ARTIGO.sub("", PERGUNTA.sub("", frase))
+    if m := re.fullmatch(r"porta (\d{1,5})(?:/tcp|/udp)?(?: aberta)?", termo):
+        return _porta_numerada(m[1])
+    for c in CONCEITOS:
+        if termo in c["nomes"] or frase in c["nomes"]:
+            if termo in FERRAMENTAS and not perguntou:
+                return None
+            return bloco("mensagem", c["titulo"], c["texto"], caixas=c["caixas"], veja=c["veja"])
+    return None
+
+
+def _porta_numerada(numero):
+    """O que costuma ficar em uma porta."""
+    servico = BASE["portas_comuns"].get(numero)
+    veja = ["porta", "porta aberta"]
+    if int(numero) > 65535:
+        texto = "Esta porta não existe. Elas vão até 65535."
+    elif servico:
+        texto = f"Costuma ser {BASE['servicos'][servico]}." if servico in BASE["servicos"] else ""
+        texto += " É só o costume: outro programa pode usar a mesma porta."
+    else:
+        texto = "Não é uma das mais conhecidas. Para saber o que há nela, use nmap -sV na máquina."
+    return bloco("mensagem", f"Porta {numero}", texto.strip(), caixas=[], veja=veja)
 
 
 def responder_duvida(texto):
@@ -18,6 +54,8 @@ def responder_duvida(texto):
     t = texto.strip()
     blocos = []
     simples = _simples(t)
+    if len(t) <= 80 and (achado := _conceito(simples)):
+        return [achado]
     palavras = set(re.findall(r"[\w|]+", simples))
     citadas = [n for n in FERRAMENTAS if n.lower() in palavras or n.lower() in simples.split()]
     citada = next((n for n in citadas if n != "host"), citadas[0] if citadas else None)

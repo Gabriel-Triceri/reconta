@@ -52,6 +52,12 @@ def achar_opcao(tok):
     return None
 
 
+def com_virgula(alvo):
+    """São os 4 números de um IP, com vírgula no lugar de um ponto? 10.0.0.1,2 tem 5 e está certo."""
+    numeros = re.fullmatch(r"\d{1,3}(?:[.,]\d{1,3}){3}", alvo) and re.split("[.,]", alvo)
+    return bool(numeros) and "," in alvo and all(int(n) <= 255 for n in numeros)
+
+
 def _ver_alvo(alvo, redes):
     """Explica um alvo e devolve (bloco da parte, [avisos])."""
     if "://" in alvo:
@@ -65,6 +71,11 @@ def _ver_alvo(alvo, redes):
                 "Troque pelo IP de verdade",
                 f'"{alvo}" é só um exemplo. Coloque o IP da sua máquina de laboratório.',
             )
+        ]
+    if com_virgula(alvo):
+        texto = "Um IP usa pontos: 4 números, de 0 a 255."
+        return bloco("parte", alvo, "Endereço IP com vírgula"), [
+            bloco("erro", "O IP está com vírgula", texto)
         ]
     if re.fullmatch(r"[\d.]+", alvo):
         partes = alvo.split(".")
@@ -153,6 +164,7 @@ def _ver_alvo(alvo, redes):
                 (f"Sua VM está em: {minhas}. " if minhas else "")
                 + "Confira se digitou certo. Se for uma rede de VPN ou outra sub-rede do laboratório, tudo"
                 " bem.",
+                antes=True,
             )
         )
     else:
@@ -335,7 +347,7 @@ def _explicar_nmap(cabeca, toks, redes):
             usadas[nome] = valor
             partes.append(bloco("parte", rotulo, texto))
             if op.get("aviso"):
-                avisos.append(bloco("aviso", f"Atenção com {nome}", op["aviso"]))
+                avisos.append(bloco("aviso", f"Atenção com {nome}", op["aviso"], antes=True))
             avisos += comandos.aviso_versao("nmap", nome)
             if op.get("erro"):
                 problemas.append(bloco("erro", f"Não use {nome}", op["erro"]))
@@ -386,11 +398,12 @@ def _explicar_nmap(cabeca, toks, redes):
                 "info",
                 "Pode pedir administrador",
                 f"{', '.join(root)} usa recursos de administrador. Se der erro, rode com sudo.",
+                antes=True,
             )
         )
 
     lentos, leve = ([], None) if ajuda else ritmo.avaliar_nmap(cabeca, usadas, itens, alvos)
-    avisos = lentos + avisos
+    avisos = [{**b, "antes": True} for b in lentos] + avisos
     nivel = None if ajuda else ("leve" if "-sL" in usadas else "ativo")
     if not problemas and not ajuda:
         problemas = [comandos.tudo_certo(partes)]

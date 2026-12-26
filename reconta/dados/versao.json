@@ -1,4 +1,4 @@
 {
-  "versao": "0.25",
-  "novidades": "Certeza de cada achado: na investigação, clique em Ver achados para saber se cada ponto foi confirmado, se é provável ou só uma pista, e como confirmar sem atacar. O relatório separa o que é certo do que falta conferir."
+  "versao": "0.26",
+  "novidades": "A primeira tela explica: cada porta em uma frase, por qual máquina começar e aviso de falha famosa, mesmo sem internet. Pergunte \"o que é porta\" ou clique em Ver um exemplo. No relatório, a versão recomendada agora corrige todas as falhas citadas."
 }

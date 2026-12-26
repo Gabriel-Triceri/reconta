@@ -199,6 +199,11 @@ class PainelInvestigacao:
     def _conferencia(self, inv):
         """O que falta conferir, com o comando de cada um, e o que já foi conferido."""
         self.por(rotulo(f"Relatório de {inv.anterior.data}: {reteste.frase(inv)}."))
+        if n := len(inv.anterior.decisoes):
+            quantos = f"{n} achados foram confirmados ou descartados" if n > 1 else "1 achado foi marcado"
+            texto = f"O arquivo diz que {quantos} antes. Só use se o relatório for seu."
+            caixa = self.caixa("Usar as marcações antigas?", texto, "aviso")
+            self._botoes(("Usar", lambda: (reteste.usar_decisoes(inv), self.ver_investigacao())), onde=caixa)
         faltam = reteste.por_comando(inv)
         if faltam:
             texto = "Rode cada comando, selecione tudo, inclusive a linha do comando, e clique no ícone."

@@ -428,9 +428,9 @@ def _acao(a):
 
 def _numeros_e_acoes(d, achados):
     d.contas({nivel: sum(a.nivel == nivel for a in achados) for nivel in SEVERIDADES})
-    acoes = []
+    acoes, certos = [], sorted(achados, key=lambda a: -a.certeza.nivel)  # o confirmado vem primeiro
     for prazo, niveis in PRAZOS:
-        lista = list(dict.fromkeys(_acao(a) for a in achados if a.nivel in niveis))
+        lista = list(dict.fromkeys(_acao(a) for a in certos if a.nivel in niveis))
         if lista:
             sobra = len(lista) - MAX_ACOES
             mais = [f"E mais {sobra}, nos achados detalhados."] if sobra > 0 else []

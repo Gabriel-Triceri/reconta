@@ -1,4 +1,10 @@
 {
+  "portas_comuns": {
+    "21": "ftp", "22": "ssh", "23": "telnet", "25": "smtp", "53": "domain", "80": "http", "110": "pop3", "111": "rpcbind",
+    "135": "msrpc", "139": "netbios-ssn", "143": "imap", "161": "snmp", "443": "https", "445": "microsoft-ds",
+    "1433": "ms-sql-s", "1521": "oracle", "2049": "nfs", "3306": "mysql", "3389": "ms-wbt-server", "5432": "postgresql",
+    "5900": "vnc", "5985": "wsman", "6379": "redis", "8080": "http", "8443": "https", "27017": "mongodb"
+  },
   "niveis": {
     "passivo": "Passivo: consulta fontes públicas, sem tocar no alvo.",
     "leve": "Contato leve: parece uma consulta comum.",
@@ -143,7 +149,7 @@
     {"nome": "WordPress", "padrao": "\\bWordPress[ /\\[:]v?(\\d+\\.\\d+(?:\\.\\d+)?)\\b", "cpe": "wordpress:wordpress", "suporte": "wordpress"},
     {"nome": "vsftpd", "padrao": "\\bvs(?:ftpd|FTPd) v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "vsftpd_project:vsftpd"},
     {"nome": "ProFTPD", "padrao": "\\bProFTPD v?(\\d+\\.\\d+\\.\\d+(?:[a-z]|rc\\d)?)\\b", "cpe": "proftpd:proftpd", "suporte": "proftpd"},
-    {"nome": "Samba", "padrao": "\\bSamba (?:smbd )?v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "samba:samba", "suporte": "samba"},
+    {"nome": "Samba", "padrao": "\\bSamba (?:smbd (?!4\\.6\\.2\\b))?v?(\\d+\\.\\d+\\.\\d+)\\b", "cpe": "samba:samba", "suporte": "samba"},
     {"nome": "MariaDB", "padrao": "(?:\\b|-)(\\d+\\.\\d+\\.\\d+)-MariaDB|\\bMariaDB[ /](\\d+\\.\\d+\\.\\d+)\\b", "cpe": "mariadb:mariadb", "suporte": "mariadb"},
     {"nome": "MySQL", "padrao": "\\bMySQL v?(\\d+\\.\\d+\\.\\d+)(?![\\d.]|-\\d+\\.\\d+\\.\\d+-MariaDB|-MariaDB)", "cpe": "oracle:mysql", "suporte": "mysql"},
     {"nome": "Tomcat", "padrao": "\\bApache Tomcat[ /]v?(\\d+\\.\\d+(?:\\.\\d+)?)\\b", "cpe": "apache:tomcat", "suporte": "tomcat"},
@@ -174,7 +180,7 @@
     "CVE-2024-38475": {"resumo": "Pode levar a arquivos do servidor que não deveriam ser acessíveis, expondo código ou permitindo executar comandos.", "condicao": "Depende de regras inseguras no módulo mod_rewrite."},
     "CVE-2011-3192": {"resumo": "Permite travar o servidor com pedidos que consomem muita memória e processador (\"Apache Killer\")."},
     "CVE-2017-9798": {"resumo": "Pode vazar pedaços da memória do servidor, que podem conter dados secretos (\"Optionsbleed\").", "condicao": "Depende da configuração, com uso da diretiva Limit.", "correcao": "2.4.28 ou mais nova"},
-    "CVE-2026-123158": {"resumo": "Em certas contas, uma senha muito longa pode ser aceita mesmo estando errada.", "condicao": "Só afeta Linux que usa a biblioteca musl sem PAM, como o Alpine. Debian, Ubuntu e Kali usam outra biblioteca.", "correcao": "10.6p2 ou mais nova"},
+    "CVE-2026-123158": {"resumo": "Em certas contas, uma senha muito longa pode ser aceita mesmo estando errada.", "condicao": "Só afeta Linux que usa a biblioteca musl sem PAM, como o Alpine. Debian, Ubuntu e Kali usam outra biblioteca.", "so_em": "alpine|musl", "correcao": "10.6p2 ou mais nova"},
     "CVE-2018-15473": {"resumo": "Permite descobrir quais nomes de usuário existem no servidor.", "correcao": "7.8 ou mais nova"},
     "CVE-2016-6210": {"resumo": "Permite descobrir quais usuários existem, medindo o tempo de resposta.", "correcao": "7.3 ou mais nova"},
     "CVE-2023-48795": {"resumo": "Permite retirar mensagens do início da conexão e enfraquecer a proteção (\"Terrapin\").", "condicao": "Exige que o atacante esteja no meio da conexão.", "correcao": "9.6 ou mais nova"},

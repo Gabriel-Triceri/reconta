@@ -1,5 +1,11 @@
 {
   "familias": [
+    {"servicos": {"Docker": ["docker"]}, "texto": "Controle de contêineres", "para_que": "Cria e controla contêineres. Aberto sem senha, costuma dar controle total da máquina.", "cuidado": true, "critico": true},
+    {"servicos": {"etcd": ["etcd-client", "etcd-server", "etcd"]}, "texto": "Dados do Kubernetes", "para_que": "Guarda a configuração e os segredos do Kubernetes. Só os servidores dele precisam alcançar.", "cuidado": true, "critico": true},
+    {"servicos": {"AJP": ["ajp13", "ajp12"]}, "texto": "Ligação interna do Tomcat", "para_que": "Liga um site ao Tomcat por dentro da rede. Não deve ficar aberto para outras máquinas.", "cuidado": true},
+    {"servicos": {"IPMI": ["asf-rmcp", "ipmi"]}, "texto": "Controle do equipamento", "para_que": "Liga, desliga e controla o servidor à distância, mesmo com o sistema parado. Só deve estar aberto para quem cuida dele.", "cuidado": true},
+    {"servicos": {"Kerberos": ["kerberos-sec", "kerberos", "kerberos-adm", "kpasswd5", "kpasswd"]}, "texto": "Login da rede", "para_que": "Confere quem é quem em uma rede do Windows. É esperado em um controlador de domínio."},
+    {"servicos": {"NTP": ["ntp"]}, "texto": "Hora certa", "para_que": "Acerta o relógio das máquinas da rede."},
     {
       "servicos": {"SMB": ["microsoft-ds", "netbios-ssn", "smb"]},
       "texto": "Pastas compartilhadas",

@@ -71,6 +71,7 @@ class Item:
             for b in self.r["blocos"]
             if b["tipo"] == "secao" and not b["titulo"].startswith("Resultado de")
         ]
+        comandos = comandos or [c for c in self.r.get("comandos", []) if c]  # o gravado no arquivo do scan
         return "; ".join(comandos) or f"resultado de {self.r['ferramenta']} (comando não selecionado)"
 
 
@@ -330,6 +331,36 @@ def _dos_alertas(item):
         )
 
 
+def _dos_servicos(item):
+    """Serviço que é um risco só por estar aberto. O Telnet passa a senha sem criptografia."""
+    for maquina, b in por_maquina(item.r):
+        if (
+            b["tipo"] != "porta"
+            or b.get("estado") != "open"
+            or (b.get("nome_servico") or "").rstrip("?") != "telnet"
+        ):
+            continue
+        porta, titulo = b["titulo"].split()[0], "Telnet aberto"
+        if not b["nome_servico"].endswith("?"):
+            certo = certeza.Certeza(certeza.CONFIRMADO, [(True, "O nmap conversou com o serviço")])
+        else:  # sem -sV, o nome vem só do número da porta
+            sabe = [(True, "A porta do Telnet está aberta"), (False, "Ninguém viu qual programa responde")]
+            certo = certeza.Certeza(certeza.PROVAVEL, sabe, "Veja o programa com nmap -sV.")
+        yield Achado(
+            MEDIA,
+            titulo,
+            "O Telnet controla a máquina de longe, sem criptografia.",
+            "Quem estiver no caminho pode ler o usuário e a senha.",
+            "Desligue o Telnet e use SSH.",
+            certo,
+            maquina,
+            item,
+            [x for x in _linhas_da_maquina(item, maquina) if x.startswith(porta)][:MAX_PROVA],
+            porta,
+            _codigos(titulo),
+        )
+
+
 def _codigos(titulo, resposta=""):
     """Referências CWE e WSTG do achado. Vem vazio quando nenhuma serve bem."""
     achados = [
@@ -437,12 +468,15 @@ def _das_versoes(inv, item, portas, sistemas):
                 certeza.da_versao(v, prova, consultada=False),
                 *onde[1:],
             )
-        elif lista:
-            yield _das_falhas(nome, lista, ressalva, onde)
+        elif achado := _das_falhas(nome, lista, ressalva, onde, dela):
+            yield achado
 
 
-def _das_falhas(nome, lista, ressalva, onde):
-    """Um só achado com as falhas mais urgentes de um programa."""
+def _das_falhas(nome, todas, ressalva, onde, sistema):
+    """Um só achado com as falhas mais urgentes de um programa, entre as que podem existir nesta máquina."""
+    lista = falhas.valem_para(todas, sistema)
+    if not lista:
+        return None
     gravidades = {f["gravidade"] for f in lista}
     if any(f["ataques"] for f in lista):
         nivel, risco = CRITICA, "Há falha desta versão usada em ataques reais."
@@ -456,8 +490,9 @@ def _das_falhas(nome, lista, ressalva, onde):
     for f in lista[:MAX_PROVA]:
         chance = f", chance de exploração em 30 dias: {f['epss'] * 100:.0f}%" if f["epss"] else ""
         uso = ", já usada em ataques reais" if f["ataques"] else ""
-        linhas.append(f"{f['id']}: gravidade {f['gravidade']}{chance}{uso}. {f['resumo'] or ''}".strip())
-    correcao = next((f["correcao"] for f in lista if f["correcao"]), None)
+        frases = [f"{f['id']}: gravidade {f['gravidade']}{chance}{uso}.", f["resumo"], f["condicao"]]
+        linhas.append(" ".join(filter(None, frases)))
+    correcao = falhas.correcao_de_todas(lista)
     recomendacao = f"Atualize o {nome} para a {correcao}." if correcao else f"Atualize o {nome}."
     titulo = f"{nome} com falhas conhecidas"
     return Achado(nivel, titulo, "\n".join(linhas), risco + ressalva, recomendacao, *onde, _codigos(titulo))
@@ -515,7 +550,7 @@ def todos(inv):
         if item.r is None:
             novos = _da_ficha(item)
         else:
-            novos = [*_dos_alertas(item), *_das_versoes(inv, item, portas, sistemas)]
+            novos = [*_dos_alertas(item), *_dos_servicos(item), *_das_versoes(inv, item, portas, sistemas)]
         for a in novos:
             if antes := unicos.get((a.maquina, a.titulo)):  # o mesmo problema em outra porta
                 a.porta = ", ".join(dict.fromkeys(p for p in (*antes.porta.split(", "), a.porta) if p))

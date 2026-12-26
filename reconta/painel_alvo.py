@@ -208,7 +208,7 @@ class PainelAlvo:
     def _ajustar_manchete(self):
         """Com o aviso na tela, o título é o dele. A frase da explicação fica menor."""
         if self._manchete:
-            avisando = bool(self._area_aviso.get_children())
+            avisando = bool(self._area_aviso and self._area_aviso.get_children())
             contexto = self._manchete.get_style_context()
             contexto.remove_class("resumo" if avisando else "nome")
             contexto.add_class("nome" if avisando else "resumo")

@@ -390,7 +390,7 @@ class DeArquivo(unittest.TestCase):
                         inv = com()
                         inv.acrescentar(texto, r, [])
                         self.assertNotIn("Nmap as", arq.montar(inv, ".html").decode())
-                        self.assertIn("comando não selecionado", inv.itens[0].comando)
+                        self.assertEqual(inv.itens[0].comando, r["comandos"][0])
 
     def comando(self, gravado, antes="", depois=""):
         return self.ler(f"{antes}{self.TOPO}{gravado}\n{maquina(A)}{maquina(B)}{depois}")[1]["comandos"]

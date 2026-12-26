@@ -117,6 +117,7 @@ class TelasDeComparar(unittest.TestCase):
         self.esperar(lambda: "Lendo" not in self.textos())
 
     def test_comparar_so_libera_com_os_dois(self):
+        self.clicar("Mais")
         self.clicar("Comparar dois scans")
         self.assertIn("Escolher arquivo: Antes", self.botoes())
         self.assertFalse(self.botoes()["Comparar"].get_sensitive())

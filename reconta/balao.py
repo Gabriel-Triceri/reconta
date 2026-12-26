@@ -17,11 +17,11 @@ import enderecos  # noqa: E402
 import ia  # noqa: E402
 import mapa_rede  # noqa: E402
 import pagina  # noqa: E402
+import primeira_tela  # noqa: E402
 import progresso  # noqa: E402
 import relatorio  # noqa: E402
 import reteste  # noqa: E402
 import scan_salvo  # noqa: E402
-from comum import FERRAMENTAS  # noqa: E402
 from config import ler_cfg  # noqa: E402
 from estilo import bola, botao, classes, pilha, rotulo  # noqa: E402
 from motor import MAX_LETRAS, explicar, preparar  # noqa: E402
@@ -37,7 +37,9 @@ from painel_investigacao import PainelInvestigacao  # noqa: E402
 from painel_ip import PainelIp  # noqa: E402
 from painel_mapa import PainelMapa  # noqa: E402
 from painel_montador import PainelMontador  # noqa: E402
+from painel_perguntas import PainelPerguntas  # noqa: E402
 from painel_portas import PainelPortas  # noqa: E402
+from painel_primeira import PainelPrimeira  # noqa: E402
 from painel_secoes import PainelSecoes, Secao  # noqa: E402
 from painel_trilha import PainelTrilha  # noqa: E402
 
@@ -57,6 +59,8 @@ class Balao(
     PainelMontador,
     PainelComparar,
     PainelPortas,
+    PainelPrimeira,
+    PainelPerguntas,
     PainelMapa,
     PainelAchados,
     PainelAjuda,
@@ -308,29 +312,36 @@ class Balao(
     def boas_vindas(self):
         """Tela inicial, com a caixa de texto aberta."""
         self.limpar()
-        dica = (
-            f"Selecione um texto no terminal e aperte {atalho.NOME}."
-            if atalho.ligado()
-            else "Selecione um texto no terminal e clique em mim."
-        )
-        self.por(rotulo(dica))
-        self.por(
-            rotulo(
-                'Ou escreva acima um comando ou uma dúvida, como "o que é filtered". Eu entendo nmap, dig,'
-                f" whois, whatweb e mais {len(FERRAMENTAS) - 4} ferramentas de reconhecimento.",
-                "suave",
-            )
-        )
+        self.por(rotulo("Entenda o que o terminal respondeu", "resumo"))
+        como = f"aperte {atalho.NOME}" if atalho.ligado() else "clique em mim"
+        self.por(rotulo(f"Selecione um comando ou resultado no terminal e {como}."))
         self.comandos_do_alvo()
+        self.por(botao("Ver um exemplo", lambda *_: self.ver_exemplo(), "forte"))
+        texto = 'Ou escreva acima uma dúvida, como "o que é porta", ou um comando.'
+        self.por(rotulo(texto, "suave"))
         self.por(botao("Montar um comando", lambda *_: self.montar_comando()))
-        nome = "Ver a investigação" if self.investigacao else "Começar investigação"
-        self.por(botao(nome, lambda *_: self.comecar_investigacao()))
-        self.por(botao("Abrir scan ou página salva", lambda *_: self.abrir_arquivo()))
-        self.por(botao("Comparar dois scans", lambda *_: self.comparar_scans()))
-        self.por(botao("Ver a trilha do reconhecimento", lambda *_: self.trilha_inteira()))
+        if self.investigacao:  # quem está no meio de uma não precisa procurar
+            self.por(botao("Ver a investigação", lambda *_: self.comecar_investigacao()))
+        self.abre("Mais", self._mais_opcoes, "scan salvo, investigação, trilha")
         self.avisar_versao()
         self.mostrar_campo(True)
         self.trocavel = True
+
+    def _mais_opcoes(self, onde):
+        """O que quem está começando não precisa ver de cara."""
+        opcoes = [
+            ("Abrir scan ou página salva", self.abrir_arquivo),
+            ("Comparar dois scans", self.comparar_scans),
+            ("Ver a trilha do reconhecimento", self.trilha_inteira),
+        ]
+        if not self.investigacao:
+            opcoes.insert(0, ("Começar investigação", self.comecar_investigacao))
+        for nome, acao in opcoes:
+            self.por(botao(nome, lambda *_, acao=acao: acao()), onde)
+
+    def ver_exemplo(self):
+        """Explica um resultado pronto. Não usa a internet nem toca em máquina nenhuma."""
+        self.explicar_texto(primeira_tela.EXEMPLO)
 
     def analisar(self):
         """Analisa o texto da caixa em segundo plano, para a tela não travar."""
@@ -378,9 +389,11 @@ class Balao(
             nonlocal texto, escondidos
             try:
                 texto, escondidos = preparar(texto)
-                r = explicar(texto)
+                exemplo = texto == primeira_tela.EXEMPLO
+                r = explicar(texto, primeira_tela.REDE_DO_EXEMPLO if exemplo else None)
                 progresso.avisar_cobertura(r)
                 r["mapa"] = mapa_rede.montar(r)
+                primeira_tela.comecar_pela_primeira(r)
             except Exception as e:  # nunca deixar o balão preso em "Analisando"
                 r = f"{type(e).__name__}: {e}"
             GLib.idle_add(lambda: vez == self.vez and pronto(texto, r, escondidos) and False)
@@ -430,6 +443,11 @@ class Balao(
         """Monta a primeira tela: o principal primeiro, e o resto no placar, que abre em abas."""
         self.limpar(r["nivel"])
         self.trocavel = True
+        if any("veja" in b for b in r["blocos"]):
+            return self.mostrar_conceito(r["blocos"][0])
+        exemplo = texto == primeira_tela.EXEMPLO
+        if exemplo:
+            self.por(rotulo("Exemplo. Nada foi escaneado.", "suave"))
         self.conferir_marcas(r)
         if escondidos and not pagina.parece(texto):
             self.escrever(texto)  # a caixa também fica sem o segredo
@@ -439,16 +457,19 @@ class Balao(
         for b in r["blocos"]:
             tipos.setdefault(b["tipo"], []).append(b)
         self.extras = []  # frases que não estão em r, mas entram no resumo para copiar
-        mudanca = self.memoria.registrar(texto, r["alvo"]) if r["portas"] else None
+        mudanca = self.memoria.registrar(texto, r["alvo"]) if r["portas"] and not exemplo else None
         if mudanca:
             self.extras += [f"Mudança: {frase}" for frase in mudanca["texto"].split("\n")]
 
-        self.avisar_outro_alvo(texto, r)
+        if not exemplo:
+            self.avisar_outro_alvo(texto, r)
         resumo = self.manchete(r, tipos)
+        self.falhas_famosas(r)
         if r["nivel"] in AVISOS and not r["resultado"]:
             self.por(rotulo(AVISOS[r["nivel"]], "suave"))
-        if r["portas"]:  # em um resultado, os números vêm antes dos avisos
+        if r["portas"]:  # em um resultado, a explicação e o próximo passo vêm antes dos avisos
             self.explicacao(r, tipos, mudanca, resumo)
+            self.proximo_passo(r)
         for tipo in ("erro", "aviso", "dica", "vazio"):
             for b in tipos.get(tipo, []):
                 self.caixa(b["titulo"], b["texto"], tipo if tipo in ("erro", "aviso") else None)
@@ -464,24 +485,29 @@ class Balao(
             self.explicacao(r, tipos, mudanca, resumo)
         if r["investigar"]:
             self.oferecer_dominio(r["investigar"])
-        if r["proximos"]:
-            self.passo(r["proximos"][0])
+        if not r["portas"]:
+            self.proximo_passo(r)
         outras = r["proximos"][1:]
         if outras:
             self.abre("Outras sugestões", lambda d: [self.passo(p, d) for p in outras], str(len(outras)))
         self.oferecer_alvo(r)
-        if ler_cfg().get("curiosidades", True) and (r["versoes"] or r["dominio"]):
-            self.mostrar_curiosidades(r["versoes"], r["dominio"])
-        if self.investigacao:
+        if not exemplo and ler_cfg().get("curiosidades", True) and (r["versoes"] or r["dominio"]):
+            self.mostrar_curiosidades(r["versoes"], r["dominio"], guardar=r["portas"])
+        if self.investigacao and not exemplo:
             item = self.investigacao.acrescentar(texto, r, self.extras, bool(escondidos))
             self.guardar_no_relatorio(item)
         self.rodape(texto, r)
         self.avisar_versao()
 
     def explicacao(self, r, tipos, mudanca, resumo):
-        """Mostra os textos curtos e o placar com o restante."""
+        """Mostra os textos curtos e o placar com o restante.
+
+        Em um resultado de portas, uma frase para cada uma vem no lugar do placar.
+        """
         textos = self.textos_soltos(r, tipos, resumo)
-        self.placar(self.montar_secoes(r, tipos, mudanca, textos))
+        secoes = self.montar_secoes(r, tipos, mudanca, textos)
+        if not self.frases_das_portas(r, secoes):
+            self.placar(secoes)
 
     def manchete(self, r, tipos):
         """Escreve a frase principal, com o número de alertas, e a devolve sem os alertas."""
@@ -493,6 +519,7 @@ class Balao(
         if frase:
             # com alertas, a lista de portas fica só na aba, para a frase caber em uma linha
             mostrada = re.sub(r" \([^)]*\)", "", frase) if n else frase
+            mostrada = primeira_tela.titulo(r) or mostrada
             alertas = f", {n} alerta{'s' if n > 1 else ''}" if n else ""
             self.por(rotulo(mostrada + alertas, "resumo"))
         return frase
@@ -611,14 +638,28 @@ class Balao(
             linhas.append("…")
         self.por(rotulo("\n".join(linhas), "mono"), onde)
 
-    def mostrar_curiosidades(self, versoes, dominio):
-        """Pesquisa em segundo plano e mostra cada curiosidade assim que ela chega."""
-        vez, area = self.vez, self.por(pilha(8))
+    def mostrar_curiosidades(self, versoes, dominio, guardar=False):
+        """Pesquisa em segundo plano e mostra cada curiosidade assim que ela chega.
+
+        Com guardar, elas ficam em uma linha que abre, para não disputar com a explicação.
+        """
+        vez, area, chegaram = self.vez, self.por(pilha(8)), []
+
+        def mostrar(texto, fonte, onde):
+            self.por(rotulo(f"Fonte: {fonte}.", "suave"), self.caixa("Curiosidade", texto, "ia", onde))
 
         def chegou(texto, fonte):
-            if vez == self.vez:
-                self.extras.append(texto)
-                self.por(rotulo(f"Fonte: {fonte}.", "suave"), self.caixa("Curiosidade", texto, "ia", area))
+            if vez != self.vez:
+                return False
+            self.extras.append(texto)
+            chegaram.append((texto, fonte))
+            if not guardar:
+                mostrar(texto, fonte, area)
+                return False
+            for w in area.get_children():  # a linha é refeita com o que chegou até agora
+                area.remove(w)
+            n = str(len(chegaram))
+            self.abre("Curiosidades", lambda d: [mostrar(*c, d) for c in chegaram], n, area)
             return False
 
         def trabalho():
@@ -626,6 +667,11 @@ class Balao(
                 GLib.idle_add(chegou, *curiosidade)
 
         threading.Thread(target=trabalho, daemon=True).start()
+
+    def proximo_passo(self, r):
+        """A sugestão mais útil, já com o alvo preenchido."""
+        if r["proximos"]:
+            self.passo(r["proximos"][0])
 
     def passo(self, p, onde=None):
         """Mostra uma sugestão (título, comando, nível)."""

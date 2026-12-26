@@ -8,7 +8,16 @@ import servicos
 from comum import FERRAMENTAS, HOST, SEGURO, bloco
 from nmap import RAZAO
 
+HTTP_DO_WINDOWS = {"593", "5985", "5986", "47001"}  # respondem em HTTP, mas não são sites
+ABERTA = re.compile(r"^\d+/tcp\s+open\s", re.M)
 COMANDO = re.compile(r"[A-Za-z0-9][\w .:,/+=-]*", re.A)
+
+
+def com_pn(comando):
+    """O comando com -Pn, para a máquina que não responde ao teste de "está ligado?"."""
+    if "-Pn" in comando.split():
+        return comando
+    return re.sub(r"^((?:sudo )?nmap) ", r"\1 -Pn ", comando)
 
 
 def _interno(ip):
@@ -31,7 +40,9 @@ def proximos(nome, linhas, alvo=None):
 
     if nome == "nmap":
         partes = re.split(r"^Nmap scan report for ", t, flags=re.M)
-        for p in partes[1:] or [t]:
+        tentou = servicos.ja_usou_sv(t)
+        # a máquina com mais portas abertas primeiro: é onde há mais para ver
+        for p in sorted(partes[1:], key=lambda p: -len(ABERTA.findall(p))) or [t]:
             m = re.match(r"(?:\S+ \(([\d.]+)\)|(\S+))\s*$", p.split("\n")[0]) if len(partes) > 1 else None
             ip = (m.group(1) or m.group(2)) if m else alvo
             if not ip or not SEGURO.fullmatch(
@@ -41,7 +52,6 @@ def proximos(nome, linhas, alvo=None):
             abertas = re.findall(r"^(\d+)/tcp\s+open\s+(\S+)[ \t]*(.*)$", p, re.M)
             seis = "-6 " if ":" in ip else ""
             sem_versao = [a[0] for a in abertas if not RAZAO.sub("", a[2]).strip()]
-            tentou = servicos.ja_usou_sv(t)
             if sem_versao and not tentou:
                 poe(
                     "Descobrir programas e versões",
@@ -49,7 +59,7 @@ def proximos(nome, linhas, alvo=None):
                     "ativo",
                 )
             for porta, serv, _ in abertas:
-                if "http" in serv and not seis:
+                if "http" in serv and not seis and porta not in HTTP_DO_WINDOWS:
                     https = "https" in serv or serv.startswith("ssl")
                     fim = "" if porta == ("443" if https else "80") else f":{porta}"
                     poe(

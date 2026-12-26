@@ -89,6 +89,9 @@ def corrigir_comando(linha, redes=None):
             args[n] = re.sub(r"^\w+://", "", t).split("/")[0]
             mudancas.append("tirei o http://")
     if nome == "nmap":
+        if any(map(nmap.com_virgula, args)):
+            args = [t.replace(",", ".") if nmap.com_virgula(t) else t for t in args]
+            mudancas.append("troquei as vírgulas do IP por pontos")
         nomes = {o for t in args if t.startswith("-") for o, _ in nmap.achar_opcao(t) or []}
         for base in ("-sn", "-sL"):
             if base in args and nomes & nmap.SO_PORTAS:

@@ -233,6 +233,43 @@ class AchadosPeloTeste(unittest.TestCase):
         inicio = arq.montar(self.inv, ".md").decode().split("## 2.")[0]
         self.assertEqual(inicio.count("192.168.56.4 e mais 3"), 2)  # na tabela da capa e no resumo
 
+    def test_a_correcao_cobre_todas_as_falhas(self):
+        linha = "80/tcp open http Apache httpd 2.4.49"
+        self.achados(scan(f"nmap -sV {A}", maquina(A, linhas=linha)))
+        for chave in falhas._memoria:
+            falhas._memoria[chave] = [
+                {**FALHA, "id": f"CVE-2024-{i}", "correcao": f"{v} ou mais nova"}
+                for i, v in enumerate(("2.4.51", "2.4.60", "2.4.9"))
+            ]
+        (a,) = investigacao.achados(self.inv)
+        self.assertIn("2.4.60 ou mais nova", a.recomendacao)
+
+    def test_falha_de_outro_sistema_nao_vale(self):
+        musl = {**FALHA, "so_em": "alpine|musl"}
+        for linha, tem in (
+            ("22/tcp open ssh OpenSSH 9.6p1 Debian 3 (protocol 2.0)", False),
+            ("22/tcp open ssh OpenSSH 9.6p1 (Alpine)", True),
+        ):
+            self.achados(scan(f"nmap -sV {A}", maquina(A, linhas=linha)))
+            for chave in falhas._memoria:
+                falhas._memoria[chave] = [musl]
+            self.assertEqual(bool(investigacao.achados(self.inv)), tem, linha)
+
+    def test_telnet_aberto_e_um_achado(self):
+        (a,) = self.achados(
+            scan(f"nmap -sV {A}", maquina(A, linhas="23/tcp open telnet BusyBox telnetd"))
+        ).values()
+        self.assertEqual((a.titulo, a.nivel, a.codigos), ("Telnet aberto", investigacao.MEDIA, ["CWE-319"]))
+        self.assertEqual(a.certeza.nivel, certeza.CONFIRMADO)
+        (b,) = self.achados(scan(f"nmap {A}", maquina(A, linhas="23/tcp open telnet"))).values()
+        self.assertEqual(b.certeza.nivel, certeza.PROVAVEL)
+
+    def test_o_comando_do_arquivo_serve_para_conferir(self):
+        texto = f"# Nmap 7.95 scan initiated Sat Dec 26 10:00:00 2026 as: nmap -sV -oN x.nmap {A}\n"
+        texto += maquina(A, linhas="80/tcp open http Apache httpd 2.4.49") + "# Nmap done at Sat"
+        self.achados(texto)
+        self.assertIn("nmap -sV", self.inv.itens[0].comando)
+
     def test_decisoes_voltam_no_reteste(self):
         texto = scan(f"nmap -sV {A} {B}", maquina(A, linhas=LINHAS), maquina(B, linhas=DEBIAN))
         achados = self.achados(texto)
@@ -241,6 +278,8 @@ class AchadosPeloTeste(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             caminho = arq.salvar(self.inv, f"{pasta}/r.md", ".md")
             nova = reteste.comecar(reteste.ler(caminho))
+        self.assertEqual(nova.decisoes, {})  # o arquivo pode ser de outra pessoa: ela precisa pedir
+        reteste.usar_decisoes(nova)
         self.assertEqual(nova.decisoes, self.inv.decisoes)
 
     def test_descartar_tudo_nao_diz_que_nada_apareceu(self):

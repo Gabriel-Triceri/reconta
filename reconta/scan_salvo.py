@@ -278,8 +278,20 @@ def _resumo(e):
     ]
 
 
+QUEBRAS = re.compile(r"[\x00-\x1f\x7f\x85\u2028\u2029]+")
+
+
+def _sem_quebras(host):
+    """Tira as quebras de linha dos dados. Em um arquivo alterado, elas criariam portas e máquinas falsas."""
+    for e in host.iter():
+        for nome, valor in e.attrib.items():
+            if (e.tag, nome) != ("script", "output"):  # estas linhas já ganham um | na frente
+                e.set(nome, QUEBRAS.sub(" ", valor))
+
+
 def _maquina(host, com_versao):
     """Todas as linhas de uma máquina."""
+    _sem_quebras(host)
     estado = host.find("status")
     if estado is not None and estado.get("state") != "up":
         return []

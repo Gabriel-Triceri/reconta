@@ -50,6 +50,21 @@ def _correcao(cve, produto, versao):
     return min(achadas, key=_numeros) + " ou mais nova" if achadas else None
 
 
+def correcao_de_todas(lista):
+    """A menor versão que corrige todas estas falhas, ou None. A de uma só deixaria as outras abertas."""
+
+    def maior(texto):
+        return max(map(_numeros, re.findall(r"\d+(?:\.\d+)+(?:p\d+)?", texto)), default=[])
+
+    return max((f["correcao"] for f in lista if f["correcao"]), key=maior, default=None)
+
+
+def valem_para(lista, linhas):
+    """As falhas que podem existir na máquina. A de um sistema só precisa de uma linha que o cite."""
+    texto = "\n".join(linhas)
+    return [f for f in lista if not f.get("so_em") or re.search(f["so_em"], texto, re.I)]
+
+
 def _nota(cve):
     for v in ("cvssMetricV31", "cvssMetricV40", "cvssMetricV30", "cvssMetricV2"):
         for m in cve.get("metrics", {}).get(v, []):
@@ -124,6 +139,7 @@ def _consultar_um(produto, versao):
                 "exploit": any("Exploit" in r.get("tags", []) for r in c.get("references", [])),
                 "resumo": minha.get("resumo"),
                 "condicao": minha.get("condicao"),
+                "so_em": minha.get("so_em"),  # só existe em sistemas que combinam com isto
                 "original": descr,
                 "correcao": minha.get("correcao") or _correcao(c, produto, versao),
                 "epss": None,

@@ -59,7 +59,9 @@ class FalhasEmPortugues(unittest.TestCase):
         self.assertGreaterEqual(len(BASE["falhas"]), 27)
         for cve, f in BASE["falhas"].items():
             self.assertRegex(cve, r"^CVE-\d{4}-\d{4,}$")
-            self.assertTrue(f["resumo"].endswith(".") and set(f) <= {"resumo", "condicao", "correcao"}, cve)
+            self.assertTrue(
+                f["resumo"].endswith(".") and set(f) <= {"resumo", "condicao", "correcao", "so_em"}, cve
+            )
 
 
 class Resumo(unittest.TestCase):

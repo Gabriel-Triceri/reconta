@@ -13,9 +13,11 @@ import re
 import zlib
 
 import certeza
+import dois_scans
 import investigacao as inv_
 import segredos
 from comum import nome_oficial
+from ritmo import contar_enderecos
 from scan_salvo import MAX_ARQUIVO, FalhaArquivo
 
 MARCA = b"reconta-dados:"
@@ -57,6 +59,14 @@ SEM_SMB = "neither SMB nor LDAP are accessible", "Server doesn't allow session" 
 DA_VERSAO = re.compile(r" com falhas conhecidas$| sem suporte$|: falhas não consultadas$")
 
 
+MAX_REDE = 65536  # endereços em um comando que veio de um arquivo
+
+
+def _cabe(ip, rede):
+    """Os quatro números do endereço estão na faixa? As duas partes vêm de dois_scans.ler_alvo."""
+    return isinstance(rede, tuple) and all(a & b == a for a, b in zip(ip, rede, strict=True))
+
+
 @dataclasses.dataclass(frozen=True)
 class Ponto:
     """Um achado do relatório anterior."""
@@ -72,9 +82,27 @@ class Ponto:
         """O título. Uma falha não consultada vira só a versão, que é o que dá para conferir."""
         return self.titulo.replace(": falhas não consultadas", ", versão visível")
 
+    def _so_esta_maquina(self):
+        """Todo alvo do comando é a máquina do achado, ou uma rede dela que não seja enorme?"""
+        partes = [re.sub(r"^(?:\w+:)?//", "", t) for t in self.comando.split()[1:]]
+        ip = dois_scans.ler_alvo(self.maquina)
+        citou = False
+        for parte in partes:
+            if parte.split("/")[0] == self.maquina and not re.fullmatch(r".*/\d+", parte):
+                citou = True
+            elif re.fullmatch(r"[\d.,*/-]+", parte) and parte.count(".") >= 3:  # outro endereço, ou uma rede
+                if not (isinstance(ip, tuple) and contar_enderecos(parte) <= MAX_REDE):
+                    return False
+                if not _cabe(ip, dois_scans.ler_alvo(parte)):
+                    return False
+                citou = True
+        return citou
+
     @property
     def da_para_copiar(self):
         """O comando é só de uma ferramenta conhecida, sem nada escondido depois dele?"""
+        if self.maquina and not self._so_esta_maquina():
+            return False
         programa = self.comando.removeprefix("sudo ").split(" ")[0]
         nome = nome_oficial(programa)
         permitidas = SIMPLES.get(nome, "(?!)")
@@ -106,7 +134,8 @@ def _chave(maquina, titulo):
 
 def _comandos(texto):
     """Comandos de um item, sem o que não muda o resultado."""
-    return {" ".join(c.split()).removeprefix("sudo ") for c in texto.split("; ")}
+    sem_saida = re.sub(r"\s-o[ANXGS]\s+\S+", "", texto)  # o nome do arquivo muda a cada vez
+    return {" ".join(c.split()).removeprefix("sudo ") for c in sem_saida.split("; ")}
 
 
 def _comando(item):
@@ -188,8 +217,14 @@ def comecar(anterior):
     """Nova investigação, que é a versão seguinte do mesmo relatório."""
     inv = inv_.Investigacao(anterior.nome, anterior.alvo, anterior.autorizacao, anterior.responsavel)
     inv.versao, inv.anterior = anterior.versao + 1, anterior
-    inv.decisoes = dict(anterior.decisoes)
     return inv
+
+
+def usar_decisoes(inv):
+    """Traz do relatório antigo o que foi confirmado ou descartado. Só quando a pessoa pede."""
+    inv.decisoes = {**inv.anterior.decisoes, **inv.decisoes}
+    inv.anterior.decisoes = {}
+    inv.mudou()
 
 
 def _respondeu(item, maquina):

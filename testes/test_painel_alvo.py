@@ -95,7 +95,7 @@ class TelasDoAlvo(unittest.TestCase):
 
     def test_fixar_com_uma_aba_aberta(self):
         self.explicar(META)
-        self.botao("Portas: 4").clicked()
+        self.botao("Detalhes").clicked()
         self.balao.fixar_alvo(alvo_fixo.Alvo(MEU))
         self.assertTrue(self.balao.detalhe.get_visible())
         self.assertFalse(self.balao.saida.get_visible())

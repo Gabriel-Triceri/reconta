@@ -1,26 +1,24 @@
-# Reconta, versão 0.25
+# Reconta, versão 0.26
 
-[![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
+**Entenda o que o nmap respondeu, em português.** Para quem está começando no Kali: selecione o resultado no terminal, clique no ícone e leia a explicação.
 
-Um assistente que fica no canto da tela do Kali e explica, em português, comandos e resultados de ferramentas de **reconhecimento**.
+Ele não roda comandos, não toca no alvo e não explora falhas. É grátis para estudar.
 
-Ele informa e ensina. Não ataca, não explora falhas e não roda o comando que você selecionou.
+![Terminal do Kali com o resultado de um nmap. Ao lado, o balão do Reconta explica cada porta em uma frase e avisa que a versão do Apache pode ter uma falha grave](imagens/reconta.png)
 
-![Terminal do Kali com o resultado de um nmap. Ao lado, o balão do Reconta mostra: 3 portas abertas, 2 alertas, o próximo comando e uma curiosidade sobre a versão do Apache](imagens/reconta.png)
-
-| Assunto | Ferramentas |
-|---|---|
-| Domínio e nomes | `whois`, `subfinder`, `theHarvester`, `amass` |
-| DNS | `dig`, `host`, `nslookup`, `dnsrecon` |
-| Rede | `nmap`, `arp-scan`, `rustscan`, `masscan` |
-| Rede Windows e SNMP | `nbtscan`, `smbclient`, `enum4linux`, `enum4linux-ng`, `snmpwalk` |
-| Sites | `curl`, `whatweb`, `wafw00f`, `sslscan`, `httpx` (no Kali, `httpx-toolkit`) |
-
-## Instalar ou atualizar
+## Instalar
 
     git clone https://github.com/Gabriel-Triceri/reconta.git
     cd reconta
     bash instalar.sh
+
+Depois, procure por **Reconta** no menu do Kali e clique em **Ver um exemplo**. O exemplo funciona sem internet e sem alvo.
+
+O comando `reconta` no terminal pode só funcionar depois que você sair da sessão e entrar de novo.
+
+[![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
+
+## Atualizar
 
 Já tem uma versão? Feche o programa (botão direito, **Sair**), entre na pasta do projeto e rode:
 
@@ -28,8 +26,6 @@ Já tem uma versão? Feche o programa (botão direito, **Sair**), entre na pasta
     bash instalar.sh
 
 Até a versão 0.4, o nome era Robozinho. O instalador traz as suas preferências, a chave da IA e as anotações.
-
-Procure por **Reconta** no menu do Kali.
 
 ## Usar
 
@@ -51,13 +47,25 @@ Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é
 
 **Configurações:** clique na engrenagem ⚙ no topo do balão. Cada linha mostra como está agora e abre a tela do assunto: inteligência artificial, aparência, internet, como abrir e sobre o Reconta.
 
-**Placar e abas:** a primeira tela mostra a frase principal, os números e o próximo comando. Clique em um número, como **3 portas** ou **2 atenção**, para abrir o assunto em uma aba. **Resumo** volta para a primeira tela.
+**Primeira tela:** em um resultado de portas, cada porta vem explicada em uma frase, com o próximo comando. Em uma rede, o Reconta diz por qual máquina começar. **Detalhes** abre as abas com o resto: portas, mapa, falhas e trilha. **Resumo** volta para a primeira tela.
 
-![Três telas do Reconta: a aba Atenção, com FTP sem senha e pasta .git exposta; um comando com erro e a versão corrigida; e a primeira tela no tema escuro](imagens/telas.png)
+**Perguntas:** escreva "o que é porta", "o que é firewall" ou "porta 445" e receba uma resposta curta.
+
+![Três telas do Reconta: a primeira tela de uma rede, com a falha grave e a máquina por onde começar; um achado com o que já se sabe e como confirmar; e a lista de achados no tema escuro](imagens/telas.png)
 
 *As imagens usam um resultado de exemplo, com IP de laboratório.*
 
-O que ele mostra:
+## Ferramentas que ele entende
+
+| Assunto | Ferramentas |
+|---|---|
+| Domínio e nomes | `whois`, `subfinder`, `theHarvester`, `amass` |
+| DNS | `dig`, `host`, `nslookup`, `dnsrecon` |
+| Rede | `nmap`, `arp-scan`, `rustscan`, `masscan` |
+| Rede Windows e SNMP | `nbtscan`, `smbclient`, `enum4linux`, `enum4linux-ng`, `snmpwalk` |
+| Sites | `curl`, `whatweb`, `wafw00f`, `sslscan`, `httpx` (no Kali, `httpx-toolkit`) |
+
+## O que ele mostra
 
 - **Resumo** em uma linha, no topo
 - **Explicação** da linha inteira, inclusive `| grep`, `>` e `&&`, com erros comuns e o **comando já corrigido**
@@ -70,6 +78,7 @@ O que ele mostra:
 - **Serviço não identificado:** o que quer dizer `tcpwrapped`, `unknown` ou `http?`, e o que fazer
 - **Chaves de API** do theHarvester e do subfinder: quais fontes foram puladas, onde fica o arquivo e como preencher
 - **O que vem antes do comando:** `sudo`, `time`, `timeout` e `proxychains`, com aviso quando a ferramenta não passa pelo proxy
+- **Falha famosa:** avisa, sem internet, quando a versão está na faixa de uma falha já usada em ataques. A lista é curta e fica em `reconta/dados/famosas.json`. Sem aviso não quer dizer seguro
 - **Falhas conhecidas** de Apache, nginx, IIS, Tomcat, PHP, WordPress, OpenSSH, vsftpd, ProFTPD, Samba, MySQL e MariaDB
 - **Mudou:** compara dois resultados do nmap do mesmo alvo, enquanto o programa está aberto
 - **De quem é este IP:** empresa que cuida da rede, portas já vistas na internet e aviso de CDN, sem tocar no alvo. Só para IP público, e só quando você clica
@@ -117,6 +126,7 @@ Ele não roda o comando que recebe e não usa a internet. Veja as opções com `
 | Opções de cada ferramenta | A ajuda instalada no seu Kali | Junto com o Kali |
 | Explicações em português | Arquivos da pasta `reconta/dados` | Neste repositório, pelo autor |
 | Falhas conhecidas | NVD e EPSS | Na hora da consulta |
+| Aviso de falha famosa, sem internet | Lista conferida no NVD e na CISA em 26/12/2026 | Neste repositório, pelo autor |
 | Fim do suporte de cada versão | endoflife.date | Na hora, sozinho |
 | Quem cuida da rede de um IP | RIPEstat | Na hora, quando você clica |
 | Portas já vistas em um IP | Shodan InternetDB, grátis para uso não comercial | Na hora, quando você clica. A base muda uma vez por semana |
@@ -181,6 +191,7 @@ Se a IA citar um trecho do manual, o Reconta confere se ele existe mesmo na ajud
 | `pagina.py` | Lê o código-fonte de uma página salva |
 | `montador.py` | Monta comandos a partir do alvo, do objetivo e da velocidade |
 | `investigacao.py`, `relatorio_arquivo.py`, `relatorio_pdf.py` | Itens, severidades e provas de uma investigação, o conteúdo do relatório e o desenho do PDF |
+| `primeira_tela.py`, `painel_primeira.py`, `painel_perguntas.py` | Uma frase para cada porta, por onde começar, o aviso de falha famosa e as perguntas simples |
 | `certeza.py`, `painel_achados.py` | Quanto dá para confiar em cada achado, e a tela que mostra |
 | `mapa_rede.py`, `desenho_mapa.py` | Monta e desenha o mapa da rede |
 | `painel_mapa.py`, `janela_mapa.py` | Aba Mapa e janela grande |

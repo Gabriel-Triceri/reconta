@@ -17,7 +17,7 @@ import servicos
 from comum import FERRAMENTAS, nome_oficial
 from comum import bloco as novo_bloco
 from motor import LINHA_CMD
-from sugestoes import COMANDO
+from sugestoes import COMANDO, com_pn
 from terminal import usa_proxy
 
 REDE, COMUNS, VERSAO, TODAS, UDP = "rede", "comuns", "versao", "todas", "udp"
@@ -107,6 +107,7 @@ class _Visto:
     udp_vazio: bool = False  # olhou as UDP, mas nenhuma deu resposta clara
     parcial: str = ""  # por que as mais comuns ainda faltam
     com_versao: set = field(default_factory=set)  # portas TCP
+    sem_ping: bool = False  # a pessoa precisou de -Pn: os próximos comandos também precisam
 
 
 def calcular(respostas, mapa, marcados=()):
@@ -164,6 +165,7 @@ def avisar_cobertura(r):
     if len(maquinas) == 1 and not _sem_sugestao(r) and not any("-p-" in c for _, c, _ in r["proximos"]):
         ip = por_servico.ler_ip(maquinas[0])
         comando = _montar(TODAS, [ip]) if _interno(ip) else ""
+        comando = com_pn(comando) if lido.sem_ping else comando
     r["blocos"].append(novo_bloco("info" if comando else "dica", "Faltam portas", texto, comando=comando))
 
 
@@ -188,6 +190,8 @@ def resumo(progresso):
         if all(comando_nmap.MAIS_COMUNS >> n & 1 for n in portas):
             portas = []  # o nmap já olha estas sem a lista
         comando = faltam[str(ips[0])].comando if len(ips) == 1 else _montar(chave, ips, portas)
+        if any("-Pn" in faltam[str(ip)].comando.split() for ip in ips):
+            comando = com_pn(comando)
         if comando:
             n, total = len(ips), len(faltam)
             onde = f"{n} das {total} máquinas" if n < total else f"{n} máquina{'s' if n > 1 else ''}"
@@ -239,6 +243,7 @@ def _somar(visto, lido, m, nome, bloco):
     """Acrescenta o que um resultado prova sobre uma máquina."""
     if "[host down" in bloco[0]:
         return
+    visto.sem_ping = visto.sem_ping or lido.sem_ping
     portas = {(int(p[1]), p[2]): p[3] for linha in bloco if (p := PORTA.match(linha))}
     ocultas = [
         (int(n), estado, proto)
@@ -466,6 +471,7 @@ def _passos(no, visto, marcados, bloqueada):
                 p.detalhe = NA_INTERNET
             elif ip and not bloqueada and not (chave == VERSAO and puladas and not com_programa):
                 p.comando = _montar(chave, [ip], p.portas[:MAX_PORTAS])
+                p.comando = com_pn(p.comando) if visto.sem_ping else p.comando
         passos.append(p)
     return passos
 

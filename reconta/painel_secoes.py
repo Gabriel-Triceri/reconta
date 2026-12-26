@@ -36,13 +36,19 @@ class PainelSecoes:
                 lugar.remove(w)
         self.abrir_secao(None)
 
+    def preparar_abas(self, secoes):
+        """Cria uma aba para cada assunto. Elas começam escondidas."""
+        self._aba(RESUMO, None)
+        for s in secoes:
+            self._aba(s.nome, s)
+
     def placar(self, secoes):
-        """Mostra um quadro para cada assunto e prepara as abas, que começam escondidas."""
+        """Mostra um quadro para cada assunto e prepara as abas."""
         if not secoes:
             return
+        self.preparar_abas(secoes)
         largura = POR_FILEIRA if len(secoes) <= POR_FILEIRA else 3
         quadros = Gtk.Grid(row_spacing=6, column_spacing=6, column_homogeneous=True)
-        self._aba(RESUMO, None)
         for i, s in enumerate(secoes):
             quadro = classes(Gtk.Button(hexpand=True), "quadro", *([s.cor] if s.cor else []))
             legenda = s.nome if s.nome.isupper() else s.nome.lower()  # IP é sigla
@@ -55,7 +61,6 @@ class PainelSecoes:
             quadro.get_accessible().set_name(f"{s.nome}: {s.numero}")
             quadro.connect("clicked", lambda _, s=s: self.abrir_secao(s))
             quadros.attach(quadro, i % largura, i // largura, 1, 1)
-            self._aba(s.nome, s)
         self.por(quadros)
 
     def _aba(self, nome, secao):

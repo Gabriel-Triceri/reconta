@@ -2,7 +2,7 @@
   "minimo": 2,
   "certo": 4,
   "regras": [
-    {"tipo": "Controlador de domínio Windows", "portas": [88, 389], "pontos": 5, "motivo": "portas 88 e 389 juntas, de login em rede do Windows"},
+    {"tipo": "Controlador de domínio Windows", "portas": [88, 389], "pontos": 12, "motivo": "portas 88 e 389 juntas, de login em rede do Windows"},
     {"tipo": "Controlador de domínio Windows", "texto": "\\b(NETLOGON|SYSVOL)\\b", "pontos": 4, "motivo": "pastas NETLOGON e SYSVOL"},
     {"tipo": "Computador Windows", "portas": [135, 445], "pontos": 3, "motivo": "portas 135 e 445 juntas, comuns no Windows"},
     {"tipo": "Computador Windows", "portas": [3389], "pontos": 3, "motivo": "porta 3389, da área de trabalho remota"},

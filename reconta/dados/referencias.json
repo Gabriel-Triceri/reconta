@@ -26,6 +26,7 @@
     "WSTG-SESS-02": "proteção dos cookies"
   },
   "regras": [
+    {"padrao": "^Telnet aberto", "codigos": ["CWE-319"]},
     {"padrao": "^Pasta \\.(git|svn) exposta", "codigos": ["CWE-527"]},
     {"padrao": "httponly flag not set", "codigos": ["CWE-1004", "WSTG-SESS-02"]},
     {"padrao": "secure flag not set", "codigos": ["CWE-614", "WSTG-SESS-02"]},
