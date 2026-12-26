@@ -3,6 +3,7 @@
 A gravidade diz o tamanho do estrago. A certeza diz se o problema existe mesmo. As duas são separadas.
 """
 
+import datetime
 import re
 from dataclasses import dataclass, field
 
@@ -43,6 +44,32 @@ class Certeza:
     def nome(self):
         """O nome para mostrar."""
         return NOMES[self.nivel]
+
+
+def ler_data(texto):
+    """A data escrita como DD/MM/AAAA, ou None se não for uma data."""
+    try:
+        return datetime.datetime.strptime(texto.strip(), "%d/%m/%Y").date()
+    except ValueError:
+        return None
+
+
+@dataclass
+class Motivo:
+    """Por que a pessoa decidiu, quem decidiu e até quando vale. Tudo é opcional."""
+
+    texto: str = ""
+    quem: str = ""
+    ate: datetime.date | None = None  # o último dia em que a decisão vale
+
+    @property
+    def prazo(self):
+        """A data como DD/MM/AAAA, ou vazio se não houver."""
+        return f"{self.ate:%d/%m/%Y}" if self.ate else ""
+
+    def vencido(self, hoje):
+        """O prazo já passou? O próprio dia ainda vale."""
+        return self.ate is not None and hoje > self.ate
 
 
 def do_alerta(titulo, prova):

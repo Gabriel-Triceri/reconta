@@ -91,6 +91,7 @@ class Achado:
     porta: str = ""
     codigos: list = dataclasses.field(default_factory=list)  # CWE e WSTG
     decisao: str = ""  # o que a pessoa marcou: certeza.MARCOU, certeza.DESCARTOU ou nada
+    motivo: certeza.Motivo | None = None  # o que a pessoa explicou ao marcar
 
     @property
     def situacao(self):
@@ -121,6 +122,7 @@ class Investigacao:
         self.itens = []
         self.marcados = set()  # (endereço, chave de progresso.py) que a pessoa marcou à mão. Só na memória
         self.decisoes = {}  # {(máquina, título do achado): certeza.MARCOU ou certeza.DESCARTOU}
+        self.motivos = {}  # {(máquina, título do achado): certeza.Motivo}, das decisões que têm um
         self.anterior = None  # relatório que está sendo conferido de novo, de reteste.py
         self.salvo = True  # ainda não há nada a perder
 
@@ -190,13 +192,17 @@ class Investigacao:
             Item(agora, "Comparação de dois scans", detalhe, texto, ficha={}, comparacao=comparacao)
         )
 
-    def decidir(self, achado, decisao):
+    def decidir(self, achado, decisao, motivo=None):
         """Guarda se a pessoa confirmou ou descartou um achado. Vazio desfaz."""
         chave = (achado.maquina, achado.titulo)
         if decisao:
             self.decisoes[chave] = decisao
         else:
             self.decisoes.pop(chave, None)
+        if decisao and motivo and (motivo.texto or motivo.quem or motivo.ate):
+            self.motivos[chave] = motivo
+        else:
+            self.motivos.pop(chave, None)
         self.mudou()
 
     def tirar(self, item):
@@ -557,9 +563,14 @@ def todos(inv):
                 if antes.item is a.item:
                     a.prova = list(dict.fromkeys([*antes.prova, *a.prova]))[:MAX_PROVA]
             unicos[a.maquina, a.titulo] = a
+    hoje = datetime.date.today()
     for chave, a in unicos.items():
         if a.certeza.nivel == certeza.A_CONSULTAR:
             continue  # antes da consulta, ninguém sabe o que está descartando
+        motivo = inv.motivos.get(chave)
+        if motivo and motivo.vencido(hoje):
+            continue  # passou o prazo: volta a ser um achado como os outros
+        a.motivo = motivo
         a.decisao = inv.decisoes.get(chave, "")
         a.certeza = certeza.depois_da_decisao(a.certeza, a.decisao)
     return sorted(unicos.values(), key=lambda a: (a.nivel, -a.certeza.nivel))
