@@ -201,6 +201,7 @@ class VersaoNova(unittest.TestCase):
         baixar.return_value = resposta
         with (
             mock.patch("atualizacao.baixar", baixar),
+            mock.patch("famosas.atualizar"),
             mock.patch("atualizacao.ler_cfg", lambda: cfg),
             mock.patch("atualizacao.gravar_cfg", lambda **novo: cfg.update(novo)),
         ):

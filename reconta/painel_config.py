@@ -1,5 +1,7 @@
 """Parte do balão com as configurações, aberta pela engrenagem."""
 
+import datetime
+
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -7,6 +9,7 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 import atalho  # noqa: E402
+import famosas  # noqa: E402
 import ia  # noqa: E402
 import inicio  # noqa: E402
 from comum import carregar  # noqa: E402
@@ -79,11 +82,13 @@ class PainelConfig:
             "Pesquisa o suporte da versão e o registro do domínio.",
         )
         self._opcao(
-            "Avisar de versão nova",
+            "Versão e lista de falhas",
             ler_cfg().get("avisar_versao", True),
             lambda ligar: gravar_cfg(avisar_versao=ligar),
-            "Confere no GitHub uma vez por dia. Não envia nada seu.",
+            "Confere no GitHub uma vez por dia se há novidades. Não envia nada seu.",
         )
+        dia = datetime.date.fromisoformat(famosas.lista()["data"])
+        self.por(rotulo(f"Lista de falhas graves de {dia:%d/%m/%Y}.", "suave"))
         self.por(rotulo("As outras consultas só acontecem quando você clica.", "suave"))
 
     def _como_abrir(self):

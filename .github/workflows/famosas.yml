@@ -1,0 +1,54 @@
+# Uma vez por semana, confere a lista de falhas famosas com o NVD e a CISA. Se algo mudou, abre um pedido
+# (pull request) para uma pessoa ler e aprovar. Não publica nada sozinho e não usa inteligência artificial.
+# O GitHub desliga tarefas agendadas depois de 60 dias sem atividade: para religar, abra a aba Actions.
+name: Lista de falhas
+
+on:
+  schedule:
+    - cron: "23 11 * * 1" # segunda-feira, 8h23 em Brasília
+  workflow_dispatch: # botão "Run workflow", para rodar quando quiser
+
+permissions:
+  contents: write # grava a lista nova em outra branch, nunca na main
+  pull-requests: write
+  issues: write # se o repositório não deixar o robô abrir pedidos, ele avisa em uma issue
+
+concurrency:
+  group: lista-de-falhas
+
+jobs:
+  conferir:
+    name: Conferir com o NVD e a CISA
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: robo/lista-de-falhas
+      TITULO: "Lista de falhas: há novidades para conferir"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Consultar
+        run: python3 manutencao/atualizar_famosas.py "$RUNNER_TEMP/resumo.md"
+      - name: Testar com a lista nova
+        run: python3 -m unittest discover -s testes
+      - name: Pedir a aprovação
+        run: |
+          if git diff --quiet; then
+            echo "Nada mudou nesta semana."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit -qam "Atualiza a lista de falhas famosas"
+          git push -qf origin "$BRANCH"
+          if [ -n "$(gh pr list --head "$BRANCH" --json number -q '.[].number')" ]; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/resumo.md"
+          elif ! gh pr create --head "$BRANCH" --title "$TITULO" --body-file "$RUNNER_TEMP/resumo.md"; then
+            {
+              echo "Abra o pedido por aqui: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$BRANCH?expand=1"
+              echo
+              cat "$RUNNER_TEMP/resumo.md"
+            } > "$RUNNER_TEMP/aviso.md"
+            gh issue create --title "$TITULO" --body-file "$RUNNER_TEMP/aviso.md"
+          fi

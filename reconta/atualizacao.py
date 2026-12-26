@@ -1,13 +1,15 @@
-"""Confere uma vez por dia se há versão nova no GitHub. Só baixa um arquivo: não envia nada seu.
+"""Confere uma vez por dia se há versão nova no GitHub. Só baixa dois arquivos: não envia nada seu.
 
 O Reconta não se atualiza sozinho: ele mostra o comando, e a pessoa decide.
 """
 
+import contextlib
 import datetime
 import re
 import shlex
 from pathlib import Path
 
+import famosas
 from config import gravar_cfg, ler_cfg
 from rede import VERSAO, baixar
 
@@ -44,6 +46,8 @@ def procurar():
         except (OSError, ValueError):
             return None  # sem internet: tenta de novo na próxima vez que abrir
         gravar_cfg(versao_conferida=hoje, versao_nova=dados if _valida(dados) else None)
+        with contextlib.suppress(OSError, ValueError):  # sem a lista nova, continua valendo a que já existe
+            famosas.atualizar()
     return _valida(ler_cfg().get("versao_nova"))
 
 

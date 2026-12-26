@@ -9,6 +9,7 @@ import base  # prepara o caminho do código, por isso vem antes
 # isort: split
 import config
 import duvidas
+import famosas
 import mapa_rede
 import por_servico
 import primeira_tela as p
@@ -122,7 +123,7 @@ class Famosas(unittest.TestCase):
         self.assertIn("rodar comandos", f.texto)
 
     def test_dados_completos(self):
-        for regra in p.FAMOSAS:
+        for regra in famosas.lista()["falhas"]:
             self.assertRegex(regra["cve"], r"^CVE-\d{4}-\d+$")
             self.assertTrue(regra["texto"].endswith("."))
 

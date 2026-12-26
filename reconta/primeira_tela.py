@@ -1,21 +1,21 @@
 """O que a primeira tela diz de um resultado de portas: o que há em cada uma, por onde começar e o perigo.
 
-Não usa a internet. O aviso de falha vem de uma lista curta, em dados/famosas.json, com falhas que a CISA
-confirma que já foram usadas em ataques, e a do vsftpd 2.3.4, comum em laboratórios. As outras aparecem
-quando a pessoa consulta o NVD.
+Não usa a internet. O aviso de falha vem da lista curta de famosas.py, com falhas que a CISA confirma que já
+foram usadas em ataques, e a do vsftpd 2.3.4, comum em laboratórios. As outras aparecem quando a pessoa
+consulta o NVD.
 """
 
 import ipaddress
 import re
 from dataclasses import dataclass
 
+import famosas
 import por_servico
 from comum import carregar
 from investigacao import SEM_ALVO, endereco_do_titulo
 from nmap import achar_versoes
 from sugestoes import proximos
 
-FAMOSAS = carregar("famosas.json")
 EXEMPLO = "\n".join(carregar("exemplo.json")["texto"])
 REDE_DO_EXEMPLO = [ipaddress.ip_interface("192.168.56.10/24")]
 MAX_PORTAS = 5  # explicadas na primeira tela
@@ -123,26 +123,14 @@ def sem_resposta(r):
     return f"{frase}. Pode haver um firewall no caminho."
 
 
-def _antiga(versao, regra):
-    """A versão está na faixa da regra? As letras do fim não contam."""
-    m = re.match(r"\d+(?:\.\d+)*", versao)
-    if "exata" in regra:
-        return bool(re.fullmatch(regra["exata"], versao))
-    if not m:
-        return False
-    numeros = [tuple(map(int, x.split("."))) for x in (regra["de"], m[0], regra["ate"])]
-    # 2.4 pode ser 2.4.1 ou 2.4.62: sem a versão inteira, não dá para dizer
-    return len(numeros[1]) >= len(numeros[2]) and numeros[0] <= numeros[1] <= numeros[2]
-
-
 def falhas_famosas(versoes):
     """[Falha] das versões que estão na lista, sem repetir o programa. A lista começa pelas mais graves."""
     achadas = {}
-    for regra in FAMOSAS:
+    for falha in famosas.lista()["falhas"] if versoes else ():
         for v in versoes:
-            if regra["nome"] == v["nome"] and _antiga(v["versao"], regra):
+            if falha["nome"] == v["nome"] and famosas.atinge(falha, v["versao"]):
                 programa = f"{v['nome']} {v['versao']}"
-                achadas.setdefault(programa, Falha(programa, regra["texto"], v["distro"]))
+                achadas.setdefault(programa, Falha(programa, falha["texto"], v["distro"]))
     return list(achadas.values())
 
 
@@ -215,6 +203,6 @@ def _da_maquina(endereco, abertas, tipo):
     n = len(abertas)
     versoes = [v for b in abertas.values() for v in _versoes(b)]
     texto = lista[:1].upper() + lista[1:] + "."
-    if famosas := falhas_famosas(versoes):
-        texto += f" {famosas[0].programa} pode ter falha grave."
+    if graves := falhas_famosas(versoes):
+        texto += f" {graves[0].programa} pode ter falha grave."
     return Linha(endereco, tipo or f"{n} porta{'s abertas' if n > 1 else ' aberta'}", texto)
