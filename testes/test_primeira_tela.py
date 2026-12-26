@@ -108,7 +108,7 @@ class Famosas(unittest.TestCase):
             ("Samba", "4.6.4", False),
             ("Samba", "4.5.10", False),
             ("Samba", "4.4.14", False),
-            ("Tomcat", "9.0.31", False),
+            ("Tomcat", "9.0.99", False),
             ("PHP", "5.4.2", False),
             ("ProFTPD", "1.3.5", True),
             ("ProFTPD", "1.3.5a", False),

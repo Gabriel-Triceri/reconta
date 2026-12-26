@@ -1,4 +1,4 @@
-# Reconta, versão 0.26
+# Reconta, versão 0.27
 
 **Entenda o que o nmap respondeu, em português.** Para quem está começando no Kali: selecione o resultado no terminal, clique no ícone e leia a explicação.
 
@@ -78,12 +78,12 @@ Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é
 - **Serviço não identificado:** o que quer dizer `tcpwrapped`, `unknown` ou `http?`, e o que fazer
 - **Chaves de API** do theHarvester e do subfinder: quais fontes foram puladas, onde fica o arquivo e como preencher
 - **O que vem antes do comando:** `sudo`, `time`, `timeout` e `proxychains`, com aviso quando a ferramenta não passa pelo proxy
-- **Falha famosa:** avisa, sem internet, quando a versão está na faixa de uma falha já usada em ataques. A lista é curta e fica em `reconta/dados/famosas.json`. Sem aviso não quer dizer seguro
+- **Falha famosa:** avisa, sem internet, quando a versão está na faixa de uma falha já usada em ataques. A lista é curta, conferida toda semana no NVD e na CISA, e chega sozinha uma vez por dia. Sem aviso não quer dizer seguro
 - **Falhas conhecidas** de Apache, nginx, IIS, Tomcat, PHP, WordPress, OpenSSH, vsftpd, ProFTPD, Samba, MySQL e MariaDB
 - **Mudou:** compara dois resultados do nmap do mesmo alvo, enquanto o programa está aberto
 - **De quem é este IP:** empresa que cuida da rede, portas já vistas na internet e aviso de CDN, sem tocar no alvo. Só para IP público, e só quando você clica
 - **Investigar um domínio:** junta registro, nomes, IPs e proteção do e-mail em uma ficha, só com fontes públicas e sem tocar no site. Aparece quando há um domínio no texto. Também dá para escrever só o domínio
-- **Relatório de reconhecimento:** clique em **Começar investigação** e dê um nome. Cada resultado que você explicar entra sozinho, e você pode tirar itens e escrever notas. No fim, salve em `.pdf`, `.html` ou `.md`. O relatório segue a ordem dos relatórios profissionais:
+- **Relatório de reconhecimento:** clique em **Começar investigação** e dê um nome. Cada resultado que você explicar entra sozinho, e você pode tirar itens e escrever notas. No fim, salve em `.pdf`, `.html` ou `.md`. As portas também saem em planilha (`.csv`). O relatório segue a ordem dos relatórios profissionais:
   - capa, resumo executivo, escopo e limitações
   - tabela de achados com severidade sugerida, que não é uma nota CVSS
   - a certeza de cada achado: confirmado, provável ou só uma pista, com o que fazer para confirmar
@@ -96,7 +96,7 @@ Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é
 - **Código-fonte:** aponta senha em comentário, login sem HTTPS, versões, caminhos esquecidos e scripts de outros sites, com a linha de cada um. São sinais, e não provas
 - **Rede interna:** mostra os nomes, as pastas compartilhadas e o que cada máquina conta sem senha, e como fechar isso. Dos usuários, mostra só a quantidade
 - **Mapa da rede:** com duas máquinas ou mais, a aba **Mapa** desenha a rede: endereço, nome, tipo provável e portas de cada máquina. **Ver grande** abre uma janela, com modo apresentação. Dá para salvar a imagem, com ou sem os IPs, e o mapa entra no relatório em PDF e HTML. As linhas dizem só que as máquinas estão na mesma faixa de endereços, e não mostram cabos
-- **Certeza dos achados:** na investigação, **Ver achados** mostra a gravidade e a certeza de cada ponto, o que já se sabe e como confirmar com quem cuida do servidor. O Reconta não testa a falha. Você pode marcar **Já confirmei** ou **Não se aplica**, e o relatório conta isso. Em **Não se aplica** dá para anotar o motivo, quem decidiu e até quando vale: depois desse dia, o achado volta à lista
+- **Certeza dos achados:** na investigação, **Ver achados** mostra a gravidade e a certeza de cada ponto, o que já se sabe e como confirmar com quem cuida do servidor. O Reconta não testa a falha. Você pode marcar **Já confirmei** ou **Não se aplica**, e o relatório conta isso. Em **Não se aplica** dá para anotar o motivo, quem decidiu e até quando vale: depois desse dia, o achado volta à lista. **Copiar chamado** monta um texto pronto para quem vai corrigir
 - **O que já foi visto e o que falta:** no mapa, o anel verde mostra quanto de cada máquina já foi testado, e o Reconta sugere o próximo comando. Só conta o que você mostrou a ele. O que foi feito fora pode ser marcado à mão
 - **Pedir ajuda:** escreve o resultado sem endereços nem nomes, para você mandar a um colega
 - **Ver por serviço:** com duas máquinas ou mais, a aba **Portas** mostra cada serviço, como SMB ou SSH, e em quais máquinas ele está aberto. Traz também um comando para ver a versão em todas
@@ -126,7 +126,7 @@ Ele não roda o comando que recebe e não usa a internet. Veja as opções com `
 | Opções de cada ferramenta | A ajuda instalada no seu Kali | Junto com o Kali |
 | Explicações em português | Arquivos da pasta `reconta/dados` | Neste repositório, pelo autor |
 | Falhas conhecidas | NVD e EPSS | Na hora da consulta |
-| Aviso de falha famosa, sem internet | Lista conferida no NVD e na CISA em 26/12/2026 | Neste repositório, pelo autor |
+| Aviso de falha famosa | Lista deste repositório. Um robô confere no NVD e na CISA toda semana, e o autor aprova | Uma vez por dia. Sem internet, vale a última |
 | Fim do suporte de cada versão | endoflife.date | Na hora, sozinho |
 | Quem cuida da rede de um IP | RIPEstat | Na hora, quando você clica |
 | Portas já vistas em um IP | Shodan InternetDB, grátis para uso não comercial | Na hora, quando você clica. A base muda uma vez por semana |
@@ -158,7 +158,7 @@ Se a IA citar um trecho do manual, o Reconta confere se ele existe mesmo na ajud
 - O montador só escreve o comando. Quem roda é você. Para alvo da internet em contato ativo, ele pede antes a confirmação de que há autorização.
 - Ele roda sozinho apenas pedidos de ajuda, como `nmap --help`, e `ip addr`, para saber a rede da VM. Se você ligar o atalho, usa também `xfconf-query`.
 - **Curiosidades:** ao explicar um texto, envia sozinho o nome do programa ao endoflife.date e o domínio principal ao órgão que o registra. Não envia IPs, versões nem nomes internos, como `.local`. Para desligar: engrenagem ⚙, **Internet**. Desligue se o domínio do seu trabalho for confidencial.
-- **Versão nova:** uma vez por dia, baixa um arquivo deste repositório para comparar a versão. Não envia nada seu. Para desligar: engrenagem ⚙, **Internet**.
+- **Versão nova e lista de falhas:** uma vez por dia, baixa dois arquivos deste repositório. Não envia nada seu. Para desligar: engrenagem ⚙, **Internet**.
 - **Falhas:** só quando você pede, envia ao NVD o nome e a versão da tecnologia, e ao EPSS os números das falhas.
 - **IP:** só quando você clica, envia o IP público ao RIPEstat e ao Shodan InternetDB. IP interno, como `192.168…`, nunca é enviado.
 - **Investigar um domínio:** só quando você clica, envia o domínio principal ao órgão de registro, ao DNS do Google e ao Cert Spotter, ou ao crt.sh se ele falhar. Os IPs públicos achados vão ao RIPEstat. Nomes internos, como `.local`, nunca são enviados.
@@ -204,6 +204,8 @@ Se a IA citar um trecho do manual, o Reconta confere se ele existe mesmo na ajud
 | `painel_comparar.py` | Telas de Comparar dois scans |
 | `reteste.py` | Lê um relatório salvo e compara com os resultados novos |
 | `correcao.py`, `ritmo.py`, `sugestoes.py`, `trilha.py`, `duvidas.py` | Comando corrigido, aviso de comando pesado, próximo comando, trilha e dúvidas |
+| `famosas.py`, `../manutencao/atualizar_famosas.py` | Lista de falhas já usadas em ataques e o robô semanal que a confere |
+| `chamado.py`, `planilha.py` | Texto de um achado para quem vai corrigir e portas em CSV |
 | `rede.py`, `falhas.py`, `ip_publico.py`, `dominio.py`, `curiosidades.py`, `ia.py` | Consultas à internet: base comum, NVD e EPSS, dono do IP, ficha do domínio, curiosidades e IA |
 | `servicos.py`, `enderecos.py` | Serviço de cada porta e IPs que aparecem no texto |
 | `regras_nmap.py` | Valores e combinações que o nmap recusa |

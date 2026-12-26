@@ -81,8 +81,8 @@ def atinge(falha, versao):
     """A versão tem esta falha, segundo as faixas da lista? As letras do fim não contam."""
     if versao in falha["exatas"]:
         return True
-    m = re.match(r"\d+(?:\.\d+)*", versao)
-    if not m or any(int(n) > 10**6 for n in m[0].split(".")):
+    m = re.match(r"\d{1,6}(?:\.\d{1,6})*(?!\d)", versao)
+    if not m:
         return False
     minha = _numeros(m[0])
     for f in falha["faixas"]:

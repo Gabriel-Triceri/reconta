@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Reconta: entenda o resultado do nmap</title>
+<meta name="description" content="Para quem está começando no Kali: selecione o resultado no terminal e leia a explicação em português.">
+<style>
+@font-face{font-family:Texto;src:url(fontes/texto.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:Terminal;src:url(fontes/terminal.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root{color-scheme:light dark;--papel:light-dark(#fff,#0f1a21);--tinta:light-dark(#10212b,#e9f1f4);--suave:light-dark(#47606d,#a5b8c1);--linha:light-dark(#cfdce2,#2b3d47);--fundo:#0d3a51;--tela:#09161e;--amarelo:#f2b632}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--papel);color:var(--tinta);font:18px/1.55 Texto,system-ui,sans-serif;overflow-x:clip}
+h1,h2,p,ul,dl,dd{margin:0;padding:0}h1,h2{font-weight:700;letter-spacing:-.02em;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(36px,5.4vw,64px)}h2{font-size:clamp(28px,3.6vw,42px)}
+code,pre,.t{font-family:Terminal,ui-monospace,monospace}
+a{color:inherit;text-underline-offset:4px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--amarelo);outline-offset:2px}
+.w{max-width:1180px;margin:auto;padding-inline:clamp(18px,4vw,40px)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.capa{background:var(--fundo);color:#fff;padding-bottom:clamp(48px,7vw,88px)}
+.capa header{display:flex;align-items:center;gap:12px;padding-block:18px;font-weight:700;font-size:21px}
+.capa header nav{margin-left:auto;display:flex;gap:22px;font-size:17px;font-weight:500}
+.capa header nav a{padding-block:10px}
+.capa h1{max-width:15ch;margin-top:clamp(28px,5vw,60px)}
+.capa .sub{max-width:52ch;margin-top:18px;font-size:clamp(18px,1.7vw,21px);color:#d3e4ec}
+.demo{position:relative;margin-top:clamp(28px,4vw,48px)}
+.dica{font-size:17px;color:#d3e4ec;margin-bottom:10px}
+.term{background:var(--tela);border-radius:6px;padding:12px 0;width:min(100%,700px)}
+.term button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 18px;font-size:clamp(14px,1.35vw,16px);line-height:1.45;color:#c4d6de;white-space:pre-wrap}
+.term button:hover{background:#12262f}
+.term button[aria-expanded=true]{background:#f7fbfc;color:#10212b}
+.balao{background:#f7fbfc;color:#10212b;border-radius:14px;padding:20px 22px;width:392px;position:absolute;right:0;top:0;box-shadow:0 18px 40px #04121b80;transition:top .22s ease}
+.balao::before{content:"";position:absolute;left:-14px;top:var(--ponta,22px);border:solid transparent;border-width:9px 15px 9px 0;border-right-color:#f7fbfc}
+.balao h3{margin:0;font-size:22px;line-height:1.2}
+.balao p{margin-top:8px;font-size:17px;line-height:1.5}
+.balao .risco{background:#fadfdf;margin:14px -8px 0;padding:10px 12px;border-radius:8px}
+.balao .risco:empty,.balao .prox:empty{display:none}
+.balao .prox{border-top:1px solid #cfdce2;padding-top:10px;margin-top:14px}
+.balao .prox code{display:block;font-size:15px;overflow-wrap:anywhere}
+@media(max-width:1020px){.term{width:100%}.balao{position:relative;width:auto;box-shadow:none;border-radius:0}.balao::before{display:none}}
+</style>
+<div class="capa"><div class="w">
+  <header>
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="8" fill="#09161e"/><circle cx="15" cy="15" r="8" fill="none" stroke="#fff" stroke-width="3"/><path d="M21 21l6 6" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M13 11.5l3.5 3.5-3.5 3.5" fill="none" stroke="#6cc0e6" stroke-width="2.6"/></svg>
+    Reconta
+    <nav><a href="#instalar">Instalar</a><a href="https://github.com/Gabriel-Triceri/reconta">Código</a></nav>
+  </header>
+  <h1>Entenda o que o nmap respondeu</h1>
+  <p class="sub">O Reconta fica na tela do seu Kali. Selecione o resultado no terminal, clique no ícone e leia a explicação em português.</p>
+  <div class="demo">
+    <p class="dica">Experimente aqui: toque em uma linha do scan.</p>
+    <div class="term" id="term"></div>
+    <div class="balao" id="balao" aria-live="polite"><h3></h3><p class="diz"></p><p class="risco"></p><p class="prox"></p></div>
+  </div>
+</div></div>
+
+<style>
+.cores{padding-top:clamp(56px,8vw,96px)}
+.cores .intro{max-width:58ch;margin-top:14px;color:var(--suave)}
+.faixas{margin-top:34px}
+.faixa .w{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,5fr) minmax(0,5fr);gap:8px 28px;align-items:baseline;padding-block:24px}
+.faixa b{font-size:26px;letter-spacing:-.01em}
+.faixa code{font-size:16px;overflow-wrap:anywhere}
+.f1{background:#17704a;color:#fff}.f2{background:var(--amarelo);color:#231a02}.f3{background:#b52a30;color:#fff}
+@media(max-width:760px){.faixa .w{grid-template-columns:1fr}}
+</style>
+<section class="cores">
+  <div class="w"><h2>A cor avisa antes de você rodar</h2>
+  <p class="intro">Todo comando mostra quanto ele mexe com o alvo. Assim você sabe quando precisa de autorização por escrito.</p></div>
+  <div class="faixas">
+    <div class="faixa f1"><div class="w"><b>Passivo</b><span>Consulta fontes públicas e não toca no alvo.</span><code>whois exemplo.com.br</code></div></div>
+    <div class="faixa f2"><div class="w"><b>Contato leve</b><span>Faz poucos acessos, parecidos com uma visita comum.</span><code>whatweb http://192.168.56.101</code></div></div>
+    <div class="faixa f3"><div class="w"><b>Ativo</b><span>Envia pacotes ao alvo. Só no seu laboratório ou com autorização.</span><code>nmap -sV 192.168.56.101</code></div></div>
+  </div>
+</section>
+
+<style>
+.rel{padding-block:clamp(56px,8vw,104px)}
+.rel .w{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(32px,6vw,80px);align-items:center}
+.rel p{margin-top:14px;max-width:52ch}.rel .s{color:var(--suave)}
+.rel dl{margin-top:26px}
+.rel dl div{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:18px;padding-block:14px;border-top:1px solid var(--linha)}
+.rel dt{font-weight:700}
+.rel img{width:100%;height:auto;display:block;border:1px solid var(--linha)}
+@media(max-width:860px){.rel .w{grid-template-columns:1fr}}
+@media(max-width:480px){.rel dl div{grid-template-columns:1fr;gap:2px}}
+</style>
+<section class="rel"><div class="w">
+  <div>
+    <h2>Um relatório que separa certeza de palpite</h2>
+    <p class="s">Junte os resultados em uma investigação e salve em PDF, HTML ou Markdown. Cada achado diz o quanto dá para confiar nele.</p>
+    <dl>
+      <div><dt>Confirmado</dt><dd>Uma pasta abriu sem senha. O próprio resultado mostra isso.</dd></div>
+      <div><dt>Provável</dt><dd>O servidor informou Apache 2.4.49, versão com falha conhecida. Falta conferir no servidor.</dd></div>
+      <div><dt>Pista</dt><dd>O pacote veio do Debian, que pode ter corrigido a falha sem mudar o número da versão.</dd></div>
+    </dl>
+  </div>
+  <img src="imagens/relatorio.png" width="910" height="1287" alt="Página do relatório do Reconta com a lista de achados de uma rede de exemplo, a gravidade e a certeza de cada um">
+</div></section>
+
+<style>
+.nunca{background:var(--fundo);color:#fff;padding-block:clamp(52px,7vw,88px)}
+.nunca ul{list-style:none;margin-top:28px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px clamp(28px,6vw,72px)}
+.nunca li{font-size:18px;color:#d3e4ec;max-width:46ch}
+.nunca b{display:block;color:#fff;font-size:23px;line-height:1.25;margin-bottom:4px}
+@media(max-width:700px){.nunca ul{grid-template-columns:1fr}}
+</style>
+<section class="nunca"><div class="w">
+  <h2>O que ele não faz</h2>
+  <ul>
+    <li><b>Não ataca nem explora falhas</b>Ele só explica a fase de reconhecimento.</li>
+    <li><b>Não roda comandos por você</b>Ele sugere o próximo. Quem copia, lê e decide é você.</li>
+    <li><b>Não envia o seu scan para um servidor nosso</b>O projeto nem tem servidor. O texto fica no seu computador.</li>
+    <li><b>Não exige inteligência artificial</b>Ela é opcional, com a sua própria chave, e você vê o texto antes de enviar.</li>
+  </ul>
+</div></section>
+
+<style>
+.inst{padding-block:clamp(56px,8vw,96px)}
+.inst .cx{position:relative;margin-top:26px;background:var(--tela);color:#e3eef2;border-radius:6px;padding:20px 22px}
+.inst pre{margin:0;font-size:clamp(14px,1.6vw,18px);line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;padding-right:0}
+.inst .cx button{margin-top:16px;min-height:46px;padding:0 22px;border:0;border-radius:6px;background:var(--amarelo);color:#231a02;font-weight:700}
+.inst .cx button:hover{background:#ffcb57}
+.inst p{margin-top:18px;max-width:60ch}
+.ferr{margin-top:44px;padding-top:24px;border-top:1px solid var(--linha)}
+.ferr h3{margin:0;font-size:21px}.ferr p{max-width:none;font-size:17px;line-height:1.9;color:var(--suave);margin-top:8px}
+footer{border-top:1px solid var(--linha);padding-block:28px 40px;color:var(--suave);font-size:17px}
+footer .w{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between}
+footer a{padding-block:8px}
+</style>
+<section class="inst" id="instalar"><div class="w">
+  <h2>Instale no Kali</h2>
+  <div class="cx"><pre id="cmd">git clone https://github.com/Gabriel-Triceri/reconta.git
+cd reconta
+bash instalar.sh</pre><button id="copiar">Copiar</button></div>
+  <p>Depois, procure por <b>Reconta</b> no menu e clique em <b>Ver um exemplo</b>. O exemplo funciona sem internet e sem alvo.</p>
+  <div class="ferr"><h3>Ferramentas que ele entende</h3>
+  <p class="t">nmap, rustscan, masscan, arp-scan, whois, dig, host, nslookup, dnsrecon, subfinder, amass, theHarvester, curl, whatweb, wafw00f, sslscan, httpx, nbtscan, smbclient, enum4linux, enum4linux-ng, snmpwalk</p></div>
+</div></section>
+
+<footer><div class="w">
+  <span>Grátis para estudar e para uso sem fins comerciais. Não pode ser vendido.</span>
+  <span><a href="https://github.com/Gabriel-Triceri/reconta/issues">Relatar um problema</a></span>
+  <span>Projeto de estudo de Gabriel Triceri</span>
+</div></footer>
+
+<script>
+{
+  // [linha do scan, título, explicação, alerta, próximo comando]
+  const linhas = [
+    ['$ nmap -sV 192.168.56.101', 'O comando', 'Testa as 1.000 portas TCP mais comuns e tenta descobrir o programa e a versão de cada uma que estiver aberta. É um comando ativo: envia pacotes ao alvo.'],
+    ['Host is up (0.00036s latency).', 'A máquina está ligada', 'Ela respondeu ao nmap. O número é o tempo que a resposta levou para voltar.'],
+    ['Not shown: 997 closed tcp ports (reset)', '997 portas fechadas', 'Elas responderam, mas não há programa usando. Por isso o nmap não lista uma por uma.'],
+    ['21/tcp open  ftp   vsftpd 3.0.3', 'Porta 21: envio de arquivos (FTP)', 'Envia e recebe arquivos. O programa é o vsftpd 3.0.3.'],
+    ['22/tcp open  ssh   OpenSSH 9.6', 'Porta 22: acesso remoto (SSH)', 'Dá acesso à máquina de longe, com criptografia. O programa é o OpenSSH 9.6.'],
+    ['80/tcp open  http  Apache httpd 2.4.49', 'Porta 80: há um site aqui', 'O programa é o Apache 2.4.49.', 'Esta versão tem falhas já usadas em ataques. A versão sozinha não prova a falha.', 'whatweb http://192.168.56.101'],
+  ];
+  const term = document.getElementById('term'), balao = document.getElementById('balao');
+  const demo = balao.parentElement, largo = matchMedia('(min-width:1021px)');
+  const botoes = linhas.map(([texto], i) => {
+    const b = document.createElement('button');
+    b.id = 'linha-' + i; b.className = 't'; b.textContent = texto;
+    b.setAttribute('aria-controls', 'balao');
+    b.addEventListener('click', () => abrir(i));
+    term.append(b);
+    return b;
+  });
+  let atual = 5;
+  function posicionar() {
+    const b = botoes[atual];
+    if (largo.matches) {
+      if (balao.parentElement !== demo) demo.append(balao);
+      const linha = b.getBoundingClientRect().top - demo.getBoundingClientRect().top;
+      const topo = Math.min(linha - 12, demo.offsetHeight - balao.offsetHeight);
+      balao.style.top = topo + 'px';
+      balao.style.setProperty('--ponta', linha - topo + 10 + 'px');
+    } else {
+      balao.style.top = '';
+      b.after(balao);
+    }
+  }
+  function abrir(i) {
+    atual = i;
+    const [, titulo, diz, risco = '', prox = ''] = linhas[i];
+    botoes.forEach((b, n) => b.setAttribute('aria-expanded', n === i));
+    balao.querySelector('h3').textContent = titulo;
+    balao.querySelector('.diz').textContent = diz;
+    balao.querySelector('.risco').textContent = risco;
+    const p = balao.querySelector('.prox');
+    p.textContent = '';
+    if (prox) { const c = document.createElement('code'); c.textContent = prox; p.append('Próximo comando sugerido', c); }
+    posicionar();
+  }
+  largo.addEventListener('change', posicionar);
+  addEventListener('resize', posicionar);
+  document.fonts?.ready.then(posicionar);
+  abrir(atual);
+
+  const copiar = document.getElementById('copiar');
+  copiar.addEventListener('click', async () => {
+    const texto = document.getElementById('cmd');
+    try { await navigator.clipboard.writeText(texto.textContent); copiar.textContent = 'Copiado'; }
+    catch { getSelection().selectAllChildren(texto); copiar.textContent = 'Selecionado: agora copie'; }
+    setTimeout(() => { copiar.textContent = 'Copiar'; }, 2500);
+  });
+}
+</script>
+</body>
+</html>

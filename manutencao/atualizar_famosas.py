@@ -70,8 +70,12 @@ def _versoes(cve, cpe):
             continue
         fim = {"antes": c.get("versionEndExcluding"), "ate": c.get("versionEndIncluding")}
         fim = {k: x for k, x in fim.items() if x}
-        faixa = {"de": c.get("versionStartIncluding", "0"), **fim}
-        if len(fim) == 1 and "versionStartExcluding" not in c and all(map(famosas.VERSAO.fullmatch, faixa.values())):
+        if len(fim) != 1 or "versionStartExcluding" in c:
+            continue
+        (ultima,) = fim.values()
+        # sem o começo, o NVD inclui até versões antigas que nem tinham o recurso: fico só na mesma linha
+        faixa = {"de": c.get("versionStartIncluding") or ".".join(ultima.split(".")[:2]), **fim}
+        if all(map(famosas.VERSAO.fullmatch, faixa.values())):
             faixas.append(faixa)
     faixas.sort(key=lambda f: famosas._numeros(f["de"]))
     return faixas, sorted(set(exatas))
@@ -110,18 +114,25 @@ def juntar(atual, novas, ignoradas=()):
         if not antiga:
             lugar = next((i for i, f in enumerate(falhas) if f["nota"] < nova["nota"]), len(falhas))
             falhas.insert(lugar, nova)
-            mudancas.append(f"**Nova:** {nova['nome']}, {nova['cve']}, nota {nova['nota']}. {_em_texto(nova)}")
-        elif any(antiga[c] != nova[c] for c in ("faixas", "exatas")):
             mudancas.append(
-                f"**Mudou:** {nova['nome']}, {nova['cve']}. Antes: {_em_texto(antiga)} Agora: {_em_texto(nova)}"
+                f"**Nova:** {nova['nome']}, {nova['cve']}, nota {nova['nota']}. {_em_texto(nova)}"
             )
-            antiga.update({c: nova[c] for c in ("nota", "faixas", "exatas")})
+            continue
+        exatas = sorted({*antiga["exatas"], *nova["exatas"]})  # uma pessoa pode ter posto outras
+        if (antiga["faixas"], sorted(antiga["exatas"])) != (nova["faixas"], exatas):
+            antes = _em_texto(antiga)
+            antiga.update(nota=nova["nota"], faixas=nova["faixas"], exatas=exatas)
+            mudancas.append(f"**Mudou:** {_nome(antiga)}. Antes: {antes} Agora: {_em_texto(antiga)}")
     return falhas, mudancas
 
 
+def _nome(falha):
+    return f"{falha['nome']}, {falha['cve']}"
+
+
 def _em_texto(falha):
-    partes = [f"{f['de']} até {f['ate']}" if "ate" in f else f"{f['de']} até antes da {f['antes']}" for f in falha["faixas"]]
-    partes += falha["exatas"]
+    fins = [f"até {f['ate']}" if "ate" in f else f"até antes da {f['antes']}" for f in falha["faixas"]]
+    partes = [f"{f['de']} {fim}" for f, fim in zip(falha["faixas"], fins, strict=True)] + falha["exatas"]
     mais = f" e mais {len(partes) - 8}" if len(partes) > 8 else ""
     return f"Versões: {', '.join(partes[:8])}{mais}."
 
@@ -130,9 +141,8 @@ def gravar(dados):
     """Uma falha por linha, para a mudança ficar fácil de ler."""
     linhas = ",\n".join("    " + json.dumps(f, ensure_ascii=False) for f in dados["falhas"])
     ignoradas = json.dumps(dados.get("ignoradas", []))
-    ARQUIVO.write_text(
-        f'{{\n  "data": "{dados["data"]}",\n  "ignoradas": {ignoradas},\n  "falhas": [\n{linhas}\n  ]\n}}\n', "utf-8"
-    )
+    cabeca = f'  "data": "{dados["data"]}",\n  "ignoradas": {ignoradas},\n'
+    ARQUIVO.write_text(f'{{\n{cabeca}  "falhas": [\n{linhas}\n  ]\n}}\n', "utf-8")
 
 
 def principal(resumo):
@@ -154,7 +164,8 @@ def principal(resumo):
         *(f"- {m}" for m in mudancas),
         "",
         "Cada pessoa recebe a lista nova em até um dia. Se o texto de uma falha nova for genérico, dá para"
-        " melhorar em `reconta/dados/famosas.json`. Para nunca mais ver uma delas, ponha o código em `ignoradas`.",
+        " melhorar em `reconta/dados/famosas.json`. Para nunca mais ver uma delas,"
+        " ponha o código em `ignoradas`.",
     ]
     Path(resumo).write_text("\n".join(texto) + "\n", "utf-8")
     print("\n".join(mudancas))
