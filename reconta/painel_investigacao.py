@@ -10,6 +10,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import GLib, Gtk  # noqa: E402
 
 import falhas  # noqa: E402
+import planilha  # noqa: E402
 import relatorio_arquivo  # noqa: E402
 import reteste  # noqa: E402
 from estilo import botao, classes, pilha, rotulo  # noqa: E402
@@ -21,6 +22,7 @@ FORMATOS = (
     (".pdf", "Documento (.pdf)", "Pronto para entregar ou imprimir."),
     (".html", "Página (.html)", "Abre no navegador, com os links clicáveis."),
     (".md", "Texto (.md)", "Bom para editar ou guardar no GitHub."),
+    (planilha.FORMATO, "Planilha (CSV)", "Só as portas de cada máquina, para o Excel ou o LibreOffice."),
 )
 
 
@@ -97,7 +99,8 @@ class PainelInvestigacao:
         filtro = Gtk.FileFilter()
         filtro.set_name("Relatórios do Reconta")
         for formato, *_ in FORMATOS:
-            filtro.add_pattern(f"*{formato}")
+            if formato != planilha.FORMATO:  # a planilha não serve para conferir
+                filtro.add_pattern(f"*{formato}")
         janela.add_filter(filtro)
         if janela.run() == Gtk.ResponseType.ACCEPT:
             self.abrir_relatorio(janela.get_filename())
@@ -320,7 +323,14 @@ class PainelInvestigacao:
 
         threading.Thread(target=trabalho, daemon=True).start()
 
+    def _sem_planilha(self):
+        self._tela("Não há planilha para salvar")
+        self.por(rotulo("Nenhum resultado desta investigação mostra portas."))
+        self._botoes(("Voltar", self.escolher_formato, "forte"))
+
     def _escolher_lugar(self, formato):
+        if formato == planilha.FORMATO and not planilha.linhas(self.investigacao):
+            return self._sem_planilha()
         janela = Gtk.FileChooserNative.new(
             "Salvar relatório", self, Gtk.FileChooserAction.SAVE, "Salvar", "Cancelar"
         )
@@ -333,18 +343,29 @@ class PainelInvestigacao:
 
     def salvar_relatorio(self, caminho, formato):
         """Grava e mostra onde ficou, ou conta por que não deu."""
+        so_portas = formato == planilha.FORMATO
+        if so_portas and not planilha.linhas(self.investigacao):
+            return self._sem_planilha()
         try:
-            caminho = relatorio_arquivo.salvar(self.investigacao, caminho, formato)
+            if so_portas:
+                caminho = planilha.salvar(self.investigacao, caminho)
+            else:
+                caminho = relatorio_arquivo.salvar(self.investigacao, caminho, formato)
         except OSError:
             self._tela("Não consegui salvar")
             texto = "Escolha outra pasta. Confira também se você pode gravar nela e se há espaço no disco."
             self.caixa("O relatório continua na memória", texto, "aviso")
             self._botoes(("Tentar de novo", self.escolher_formato, "forte"))
             return
-        self._tela("Relatório salvo")
+        self._tela("Planilha salva" if so_portas else "Relatório salvo")
         self.por(rotulo(caminho, "mono"))
-        self.por(rotulo("Só o seu usuário pode abrir o arquivo. Se continuar a investigação, salve de novo."))
-        self.por(rotulo("Depois das correções, abra este arquivo em Conferir de novo.", "suave"))
+        if so_portas:
+            self.por(rotulo("Só o seu usuário pode abrir o arquivo."))
+            self.por(rotulo("Ela não guarda os achados. Para isso, salve também o relatório.", "suave"))
+        else:
+            texto = "Só o seu usuário pode abrir o arquivo. Se continuar a investigação, salve de novo."
+            self.por(rotulo(texto))
+            self.por(rotulo("Depois das correções, abra este arquivo em Conferir de novo.", "suave"))
 
         def abrir():
             subprocess.Popen(["xdg-open", caminho], stderr=subprocess.DEVNULL)

@@ -9,20 +9,16 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, Gtk  # noqa: E402
 
 import certeza  # noqa: E402
+import chamado  # noqa: E402
 import estilo  # noqa: E402
 import investigacao  # noqa: E402
+from chamado import onde_fica  # noqa: E402
 from estilo import botao, classes, pilha, rotulo  # noqa: E402
 from janela_mapa import bolinha_passo  # noqa: E402
 from relatorio_arquivo import SEVERIDADES  # noqa: E402
 
 CORES = {certeza.CONFIRMADO: "#2f9e62", certeza.PROVAVEL: "#c98a00", certeza.PISTA: "#8a9aa6"}
 NAO_TESTA = "O Reconta não testa a falha."
-
-
-def onde_fica(a):
-    """ "192.168.56.101, porta 80"."""
-    portas = [p.partition("/")[0] for p in a.porta.split(", ") if p]
-    return f"{a.maquina}, porta{'s' if len(portas) > 1 else ''} {', '.join(portas)}" if portas else a.maquina
 
 
 def _bolinhas(nivel):
@@ -119,11 +115,19 @@ class PainelAchados:
             if a.certeza.comando:
                 self.comando(caixa, a.certeza.comando)
             self.por(rotulo(NAO_TESTA, "suave"), caixa)
+        self._botao_chamado(a)
         self._decidir(a)
 
     def _explicar_achado(self, a, onde):
         for texto in (a.descricao, a.risco, a.recomendacao):
             self.por(rotulo(texto), onde)
+
+    def _botao_chamado(self, a):
+        """Copia o achado para quem vai corrigir. O descartado e o não consultado ficam de fora."""
+        if fora(a) or a.certeza.nivel == certeza.A_CONSULTAR:
+            return
+        b = self.por(botao("Copiar chamado", lambda b: self.copiar(b, chamado.montar(a))))
+        b.set_halign(Gtk.Align.START)
 
     def _decidir(self, a):
         """Os botões com que a pessoa confirma, descarta ou desfaz."""
