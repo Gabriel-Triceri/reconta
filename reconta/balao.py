@@ -35,6 +35,7 @@ from painel_falhas import PainelFalhas  # noqa: E402
 from painel_ia import PainelIA  # noqa: E402
 from painel_investigacao import PainelInvestigacao  # noqa: E402
 from painel_ip import PainelIp  # noqa: E402
+from painel_laboratorio import PainelLaboratorio  # noqa: E402
 from painel_mapa import PainelMapa  # noqa: E402
 from painel_montador import PainelMontador  # noqa: E402
 from painel_perguntas import PainelPerguntas  # noqa: E402
@@ -66,6 +67,7 @@ class Balao(
     PainelAjuda,
     PainelAlvo,
     PainelSecoes,
+    PainelLaboratorio,
     Gtk.Window,
 ):
     """Janela de resposta, presa ao ícone flutuante."""
@@ -76,6 +78,7 @@ class Balao(
         self.escrito = ""  # o que escrever recebeu por último
         self.trocavel = False  # diz se uma nova seleção pode substituir esta tela
         self.versao_nova = None
+        self.laboratorio = None  # ligado, guarda o jogo e o espaço fechado
         self.memoria, self.extras = comparar.Memoria(), []
         self.scans = [None, None]  # os dois escolhidos em Comparar dois scans
         self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
@@ -310,7 +313,9 @@ class Balao(
         return b
 
     def boas_vindas(self):
-        """Tela inicial, com a caixa de texto aberta."""
+        """Tela inicial, com a caixa de texto aberta. Com o laboratório ligado, a missão."""
+        if self.laboratorio or self._criando:
+            return self.ver_laboratorio()
         self.limpar()
         self.por(rotulo("Entenda o que o terminal respondeu", "resumo"))
         como = f"aperte {atalho.NOME}" if atalho.ligado() else "clique em mim"
@@ -322,7 +327,7 @@ class Balao(
         self.por(botao("Montar um comando", lambda *_: self.montar_comando()))
         if self.investigacao:  # quem está no meio de uma não precisa procurar
             self.por(botao("Ver a investigação", lambda *_: self.comecar_investigacao()))
-        self.abre("Mais", self._mais_opcoes, "scan salvo, investigação, trilha")
+        self.abre("Mais", self._mais_opcoes, "laboratório, scan salvo, trilha")
         self.avisar_versao()
         self.mostrar_campo(True)
         self.trocavel = True
@@ -336,6 +341,7 @@ class Balao(
         ]
         if not self.investigacao:
             opcoes.insert(0, ("Começar investigação", self.comecar_investigacao))
+        opcoes.insert(0, ("Praticar no laboratório", self.ver_laboratorio))
         for nome, acao in opcoes:
             self.por(botao(nome, lambda *_, acao=acao: acao()), onde)
 
@@ -361,6 +367,8 @@ class Balao(
         if isinstance(r, str):
             self.limpar()
             self.caixa("Algo deu errado aqui", f"Este é um defeito do Reconta. Detalhe: {r}", "erro")
+        elif self.laboratorio and r["resultado"]:
+            self.conferir_laboratorio(texto, r, escondidos)
         elif not r["blocos"] and not r["versoes"]:
             self.boas_vindas()
         else:
@@ -372,8 +380,11 @@ class Balao(
         def pronto(texto, r, escondidos):
             if not isinstance(r, str) and r["blocos"] and not any(b["tipo"] == "vazio" for b in r["blocos"]):
                 self.escrever(texto)
-                self.mostrar(texto, r, escondidos)
-                self.mostrar_campo(False)
+                if self.laboratorio and r["resultado"]:
+                    self.conferir_laboratorio(texto, r, escondidos)
+                else:
+                    self.mostrar(texto, r, escondidos)
+                    self.mostrar_campo(False)
                 trocou()
 
         self._em_segundo_plano(texto[: MAX_LETRAS + 1], pronto)
@@ -443,9 +454,12 @@ class Balao(
         """Monta a primeira tela: o principal primeiro, e o resto no placar, que abre em abas."""
         self.limpar(r["nivel"])
         self.trocavel = True
+        if self.laboratorio:
+            self.voltar_ao_laboratorio()
         if any("veja" in b for b in r["blocos"]):
             return self.mostrar_conceito(r["blocos"][0])
         exemplo = texto == primeira_tela.EXEMPLO
+        de_treino = exemplo or bool(self.laboratorio)  # não conta como reconhecimento da pessoa
         if exemplo:
             self.por(rotulo("Exemplo. Nada foi escaneado.", "suave"))
         self.conferir_marcas(r)
@@ -457,11 +471,11 @@ class Balao(
         for b in r["blocos"]:
             tipos.setdefault(b["tipo"], []).append(b)
         self.extras = []  # frases que não estão em r, mas entram no resumo para copiar
-        mudanca = self.memoria.registrar(texto, r["alvo"]) if r["portas"] and not exemplo else None
+        mudanca = self.memoria.registrar(texto, r["alvo"]) if r["portas"] and not de_treino else None
         if mudanca:
             self.extras += [f"Mudança: {frase}" for frase in mudanca["texto"].split("\n")]
 
-        if not exemplo:
+        if not de_treino:
             self.avisar_outro_alvo(texto, r)
         resumo = self.manchete(r, tipos)
         self.falhas_famosas(r)
@@ -490,10 +504,11 @@ class Balao(
         outras = r["proximos"][1:]
         if outras:
             self.abre("Outras sugestões", lambda d: [self.passo(p, d) for p in outras], str(len(outras)))
-        self.oferecer_alvo(r)
-        if not exemplo and ler_cfg().get("curiosidades", True) and (r["versoes"] or r["dominio"]):
+        if not self.laboratorio:
+            self.oferecer_alvo(r)
+        if not de_treino and ler_cfg().get("curiosidades", True) and (r["versoes"] or r["dominio"]):
             self.mostrar_curiosidades(r["versoes"], r["dominio"], guardar=r["portas"])
-        if self.investigacao and not exemplo:
+        if self.investigacao and not de_treino:
             item = self.investigacao.acrescentar(texto, r, self.extras, bool(escondidos))
             self.guardar_no_relatorio(item)
         self.rodape(texto, r)

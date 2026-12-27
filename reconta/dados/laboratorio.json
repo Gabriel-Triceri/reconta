@@ -1,0 +1,96 @@
+{
+  "titulo": "O servidor da escola",
+  "resumo": "1 máquina, 4 missões, uns 10 minutos",
+  "endereco": "192.0.2.5",
+  "portas_ssh": [22, 2222],
+  "portas_site": [80, 8080, 8000, 81],
+  "portas_escondidas": [36000, 37999],
+  "titulo_site": "Escola",
+  "titulo_escondido": "Painel antigo",
+  "sistemas": [
+    {
+      "ssh": "OpenSSH_9.2p1 Debian-2+deb12u3",
+      "apache": ["Apache/2.4.61 (Debian)", "Apache/2.4.62 (Debian)"],
+      "nginx": ["nginx/1.22.1"],
+      "php": ["8.2.24", "8.2.26"]
+    },
+    {
+      "ssh": "OpenSSH_8.4p1 Debian-5+deb11u3",
+      "apache": ["Apache/2.4.56 (Debian)", "Apache/2.4.62 (Debian)"],
+      "nginx": ["nginx/1.18.0"],
+      "php": ["7.4.33"]
+    },
+    {
+      "ssh": "OpenSSH_8.9p1 Ubuntu-3ubuntu0.10",
+      "apache": ["Apache/2.4.52 (Ubuntu)"],
+      "nginx": ["nginx/1.18.0 (Ubuntu)"],
+      "php": ["8.1.2"]
+    },
+    {
+      "ssh": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.5",
+      "apache": ["Apache/2.4.58 (Ubuntu)"],
+      "nginx": ["nginx/1.24.0 (Ubuntu)"],
+      "php": ["8.3.6"]
+    }
+  ],
+  "missoes": [
+    {
+      "titulo": "Que portas estão abertas?",
+      "texto": "O servidor da escola está em {alvo}. Descubra por onde ele recebe conexões. São 2 portas comuns.",
+      "importa": "Cada porta aberta é um programa que aceita conexões. Quem defende precisa saber quais são.",
+      "dicas": [
+        "Um programa pode bater nas portas de uma máquina e ver quais respondem.",
+        "A ferramenta é o nmap. Sem escolher portas, ele testa as 1.000 mais comuns.",
+        "Rode: nmap {alvo}"
+      ],
+      "comando": "nmap {alvo}",
+      "outros": ["nmap {alvo}", "nmap -sT --open {alvo}"],
+      "frase": "Você achou as 2 portas: a {ssh} e a {site}. O nome ao lado de cada uma é só um palpite pelo número."
+    },
+    {
+      "titulo": "Que programas são esses?",
+      "texto": "Descubra o nome e a versão do programa das portas {ssh} e {site}.",
+      "importa": "Com a versão, dá para pesquisar falhas conhecidas. Ela é uma pista, não uma prova.",
+      "dicas": [
+        "Além de ver se a porta abre, dá para perguntar qual programa responde nela.",
+        "A opção -sV do nmap mostra o programa e a versão.",
+        "Rode: nmap -sV -p {ssh},{site} {alvo}"
+      ],
+      "comando": "nmap -sV -p {ssh},{site} {alvo}",
+      "outros": ["nmap -sV -p {ssh},{site} {alvo}", "nmap -A -p {ssh},{site} {alvo}"],
+      "frase": "Você viu {programa_ssh} na porta {ssh} e {programa_site} na porta {site}."
+    },
+    {
+      "titulo": "Há uma porta escondida",
+      "texto": "O scan comum não mostrou tudo. Ache a porta que falta.",
+      "importa": "Um serviço em porta incomum continua aberto. Esconder não protege.",
+      "dicas": [
+        "Sem você pedir mais, o nmap testa só as 1.000 portas mais comuns.",
+        "Uma opção dele, a -p, escolhe as portas. Dá para pedir todas as 65.535.",
+        "Rode: nmap -p- {alvo}"
+      ],
+      "comando": "nmap -p- {alvo}",
+      "outros": ["nmap -p- {alvo}", "nmap -p 1-65535 --open {alvo}"],
+      "frase": "Você achou a porta escondida: a {escondida}."
+    },
+    {
+      "titulo": "O que o site conta?",
+      "texto": "Junto com a página, o site manda cabeçalhos, que não aparecem na tela. Descubra neles a versão do PHP do site da porta {site}.",
+      "importa": "O que o site conta de graça ajuda quem ataca. Dá para configurar o servidor para contar menos.",
+      "dicas": [
+        "Antes da página, o site manda algumas linhas sobre a resposta. São os cabeçalhos.",
+        "O curl com a opção -I mostra só os cabeçalhos.",
+        "Rode: curl -I {url}"
+      ],
+      "comando": "curl -I {url}",
+      "outros": ["curl -I {url}", "nmap -sV --script http-headers -p {site} {alvo}"],
+      "frase": "Você viu que o site diz usar PHP {php}."
+    }
+  ],
+  "aprendeu": [
+    "Achar portas abertas",
+    "Descobrir o programa e a versão",
+    "Testar todas as portas",
+    "Ler os cabeçalhos de um site"
+  ]
+}

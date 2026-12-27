@@ -83,6 +83,39 @@ button{font:inherit;color:inherit;cursor:pointer}
 </section>
 
 <style>
+.lab{padding-block:clamp(56px,8vw,96px);border-bottom:1px solid var(--linha)}
+.lab .w{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(32px,6vw,80px);align-items:start}
+.lab p{margin-top:14px;max-width:52ch}.lab .s{color:var(--suave)}
+.lab pre{margin:0;background:var(--tela);color:#e3eef2;border-radius:6px;padding:18px 20px;font-size:clamp(13px,1.35vw,16px);line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.lab ol{margin:22px 0 0;padding:0;list-style-position:inside}
+.lab li{padding-block:11px;border-top:1px solid var(--linha)}
+@media(max-width:860px){.lab .w{grid-template-columns:1fr}}
+</style>
+<section class="lab"><div class="w">
+  <div>
+    <h2>Pratique em uma máquina de mentira</h2>
+    <p>O Reconta liga, no seu próprio Kali, uma máquina que só imita as respostas. Você roda o comando, seleciona o resultado e ele confere.</p>
+    <p class="s">Nada é instalado. No terminal do laboratório, o nmap e o curl só chegam à máquina de mentira, e ela some ao terminar. Os arquivos que você salvar ficam.</p>
+    <p class="s">Há uma fase por enquanto, com 4 missões e dicas para quando travar. No balão: <b>Mais</b>, <b>Praticar no laboratório</b>.</p>
+  </div>
+  <div>
+    <pre>aluno@laboratorio:~$ nmap 192.0.2.5
+Nmap scan report for 192.0.2.5
+Host is up (0.0000010s latency).
+Not shown: 998 closed tcp ports (reset)
+PORT   STATE SERVICE
+22/tcp open  ssh
+80/tcp open  http</pre>
+    <ol>
+      <li>Achar as portas abertas</li>
+      <li>Descobrir o programa e a versão</li>
+      <li>Achar uma porta escondida</li>
+      <li>Ler o que o site conta nos cabeçalhos</li>
+    </ol>
+  </div>
+</div></section>
+
+<style>
 .rel{padding-block:clamp(56px,8vw,104px)}
 .rel .w{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(32px,6vw,80px);align-items:center}
 .rel p{margin-top:14px;max-width:52ch}.rel .s{color:var(--suave)}

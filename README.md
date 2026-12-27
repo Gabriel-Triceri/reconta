@@ -1,8 +1,8 @@
-# Reconta, versão 0.27
+# Reconta, versão 0.28
 
 **Entenda o que o nmap respondeu, em português.** Para quem está começando no Kali: selecione o resultado no terminal, clique no ícone e leia a explicação.
 
-Ele não roda comandos, não toca no alvo e não explora falhas. É grátis para estudar.
+Ele não roda os seus comandos, não toca no alvo e não explora falhas. É grátis para estudar.
 
 ![Terminal do Kali com o resultado de um nmap. Ao lado, o balão do Reconta explica cada porta em uma frase e avisa que a versão do Apache pode ter uma falha grave](imagens/reconta.png)
 
@@ -17,6 +17,17 @@ Depois, procure por **Reconta** no menu do Kali e clique em **Ver um exemplo**. 
 O comando `reconta` no terminal pode só funcionar depois que você sair da sessão e entrar de novo.
 
 [![Testes](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml/badge.svg)](https://github.com/Gabriel-Triceri/reconta/actions/workflows/testes.yml)
+
+## Praticar no laboratório
+
+Ainda não tem um alvo seu? No balão, abra **Mais**, **Praticar no laboratório** e clique em **Criar laboratório**. O Reconta liga uma máquina de mentira, que só imita as respostas, dentro de um espaço fechado do próprio Linux.
+
+- Nada é instalado e não precisa de senha de administrador.
+- O terminal aberto pelo botão **Abrir terminal do laboratório** não tem rede: o nmap e o curl só chegam à máquina de mentira. Use só essa janela, porque uma aba nova fica fora do laboratório.
+- A máquina de mentira some quando você clica em **Terminar** ou fecha o Reconta. Os arquivos são os seus de verdade: o que você salvar ali fica, e o que apagar some mesmo.
+- Se o sistema não deixar criar o espaço fechado, nada é ligado e o Reconta explica.
+
+Por enquanto há uma fase, **O servidor da escola**, com 4 missões: achar portas, ver programas e versões, achar uma porta escondida e ler os cabeçalhos do site. Você roda o comando, seleciona o resultado e clica no ícone para o Reconta conferir. Se travar, peça uma dica.
 
 ## Atualizar
 
@@ -156,7 +167,7 @@ Se a IA citar um trecho do manual, o Reconta confere se ele existe mesmo na ajud
 - Ele só lê o texto selecionado quando você clica. Não vigia a tela. Com **Acompanhar a seleção** ligado, lê também cada texto novo que você selecionar, mas só com o balão aberto.
 - **Senhas e chaves:** se vierem na seleção, ele as esconde antes de mostrar, guardar ou enviar. Reconhece chaves privadas, tokens, cookies, textos como `senha=…` e as senhas nas opções do `curl`, `smbclient`, `enum4linux` e `snmpwalk`. Uma senha solta, ou com um nome pouco comum, como `pass: valor`, ele não reconhece: confira antes de enviar um relatório.
 - O montador só escreve o comando. Quem roda é você. Para alvo da internet em contato ativo, ele pede antes a confirmação de que há autorização.
-- Ele roda sozinho apenas pedidos de ajuda, como `nmap --help`, e `ip addr`, para saber a rede da VM. Se você ligar o atalho, usa também `xfconf-query`.
+- Sem você pedir, ele roda apenas pedidos de ajuda, como `nmap --help`, e `ip addr`, para saber a rede da VM. Se você ligar o atalho, usa também `xfconf-query`. O laboratório só é ligado quando você clica em **Criar laboratório**, com `unshare`, `nsenter` e a máquina de mentira do próprio projeto. O comando da missão, quem roda é você.
 - **Curiosidades:** ao explicar um texto, envia sozinho o nome do programa ao endoflife.date e o domínio principal ao órgão que o registra. Não envia IPs, versões nem nomes internos, como `.local`. Para desligar: engrenagem ⚙, **Internet**. Desligue se o domínio do seu trabalho for confidencial.
 - **Versão nova e lista de falhas:** uma vez por dia, baixa dois arquivos deste repositório. Não envia nada seu. Para desligar: engrenagem ⚙, **Internet**.
 - **Falhas:** só quando você pede, envia ao NVD o nome e a versão da tecnologia, e ao EPSS os números das falhas.
@@ -210,6 +221,10 @@ Se a IA citar um trecho do manual, o Reconta confere se ele existe mesmo na ajud
 | `servicos.py`, `enderecos.py` | Serviço de cada porta e IPs que aparecem no texto |
 | `regras_nmap.py` | Valores e combinações que o nmap recusa |
 | `manual.py`, `atalho.py`, `inicio.py`, `config.py` | Ajuda instalada, atalho, início automático e preferências |
+| `laboratorio.py` | Missões do laboratório: sorteia portas e versões e confere os resultados |
+| `lab_fechado.py`, `lab_servidor.py` | Cria o espaço fechado e liga, dentro dele, a máquina de mentira |
+| `lab_terminal.py` | Terminal que entra no laboratório |
+| `painel_laboratorio.py` | Telas do laboratório |
 | `dados/*.json` | Todos os textos em português, separados do código |
 
 O GitHub roda os testes sozinho a cada envio, dentro de um Kali Linux. Nenhum teste acessa a internet nem escaneia nada.

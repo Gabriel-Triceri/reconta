@@ -1,4 +1,4 @@
 {
-  "versao": "0.27",
-  "novidades": "A lista de falhas graves agora é conferida toda semana e chega sozinha. Em um achado, dá para copiar um chamado pronto ou explicar por que ele não se aplica. As portas também saem em planilha."
+  "versao": "0.28",
+  "novidades": "Agora dá para praticar em um laboratório no seu computador: uma máquina de mentira, 4 missões e dicas. No terminal dele, o nmap não chega a nenhum outro endereço. Abra em Mais, Praticar no laboratório."
 }
