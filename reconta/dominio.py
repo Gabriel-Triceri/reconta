@@ -1,7 +1,7 @@
 """Junta o que fontes públicas sabem de um domínio, sem tocar no site dele.
 
 - RDAP: quando o domínio foi registrado e quando vence.
-- DNS do Google: IPs e proteção do e-mail.
+- DNS do Google: IPs, proteção do e-mail, servidores de nomes e quem pode emitir certificado.
 - Cert Spotter, ou crt.sh se ele falhar: nomes que já apareceram em certificados.
 - RIPEstat: empresa que cuida de cada IP.
 
@@ -24,7 +24,7 @@ DADOS = carregar("dominio.json")
 DNS = "https://dns.google/resolve?name={}&type={}"
 CERT_SPOTTER = "https://api.certspotter.com/v1/issuances?domain={}&include_subdomains=true&expand=dns_names"
 CRT_SH = "https://crt.sh/?q=%25.{}&output=json"
-TIPOS = {"A": 1, "MX": 15, "TXT": 16}  # números dos registros na resposta do DNS
+TIPOS = {"A": 1, "NS": 2, "MX": 15, "TXT": 16, "CAA": 257}  # números dos registros na resposta do DNS
 NOERROR, NXDOMAIN = 0, 3
 ESPERA, ESPERA_NOMES = 12, 25  # segundos
 MAX_IPS = 5
@@ -82,7 +82,7 @@ def _registro(dominio):
 
 
 def _enderecos_e_email(dominio):
-    """{existe, ips: {ip: nomes que o usam}, mx, spf, dmarc}."""
+    """{existe, ips: {ip: nomes que o usam}, mx, spf, dmarc, ns, caa, txt}."""
     principal = _dns(dominio, "A")
     if principal is None:
         return {"existe": False, "ips": {}, "mx": [], "spf": None, "dmarc": None}
@@ -99,7 +99,21 @@ def _enderecos_e_email(dominio):
         "mx": mx,  # [""] quer dizer que o domínio avisa que não recebe e-mail
         "spf": next((t for t in textos if re.match(r"v=spf1(\s|$)", t, re.I)), None),
         "dmarc": next((t for t in regras if re.match(r"v=DMARC1\b", t, re.I)), None),
+        "txt": textos,
+        **_quem_cuida(dominio),
     }
+
+
+def _quem_cuida(dominio):
+    """{ns: servidores do DNS, caa: quem pode emitir certificado}. None no que não deu para saber."""
+    try:
+        servidores = sorted(ns.rstrip(".").lower() for ns in _dns(dominio, "NS") or [])
+        regras = _dns(dominio, "CAA") or []
+    except ERROS:  # o resto da ficha não depende disso
+        return {"ns": None, "caa": None}
+    # cada regra vem como: 0 issue "letsencrypt.org". Um ; no lugar do nome quer dizer ninguém
+    emissores = [m[1].lower() for x in regras if (m := re.search(r'\bissue(?:wild)?\s+"?([^";\s]*)', x))]
+    return {"ns": servidores, "caa": list(dict.fromkeys(emissores))}
 
 
 def _limpar_nomes(brutos, dominio):

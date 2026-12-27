@@ -18,6 +18,41 @@
     "hostinger.com": "Hostinger",
     "titan.email": "Titan"
   },
+  "dns": {
+    "cloudflare.com": "Cloudflare", "googledomains.com": "Google", "google.com": "Google", "azure-dns.com": "Microsoft Azure",
+    "azure-dns.net": "Microsoft Azure", "azure-dns.org": "Microsoft Azure", "azure-dns.info": "Microsoft Azure",
+    "dns.br": "Registro.br", "locaweb.com.br": "Locaweb", "hostgator.com.br": "HostGator", "hostgator.com": "HostGator",
+    "domaincontrol.com": "GoDaddy", "dns-parking.com": "Hostinger", "kinghost.net": "KingHost", "kinghost.com.br": "KingHost",
+    "wixdns.net": "Wix", "digitalocean.com": "DigitalOcean", "nsone.net": "NS1", "akam.net": "Akamai",
+    "registrar-servers.com": "Namecheap", "vercel-dns.com": "Vercel", "ovh.net": "OVH"
+  },
+  "caa": {
+    "tem": ["Certificados: há regra (CAA)", "Só pode emitir: {}.", "ok"],
+    "falta": ["Certificados: sem regra (CAA)", "Qualquer autoridade certificadora pode emitir para este domínio. É comum e não é uma falha.\nPara limitar, crie um registro CAA com as que a empresa usa.", ""]
+  },
+  "contas": {
+    "google-site-verification=": "Google", "MS=ms": "Microsoft 365", "facebook-domain-verification=": "Meta (Facebook)",
+    "apple-domain-verification=": "Apple", "atlassian-domain-verification=": "Atlassian", "docusign=": "DocuSign",
+    "adobe-idp-site-verification=": "Adobe", "stripe-verification=": "Stripe", "zoom_verify_": "Zoom",
+    "dropbox-domain-verification=": "Dropbox", "openai-domain-verification=": "OpenAI", "hubspot-developer-verification=": "HubSpot"
+  },
+  "servicos": {
+    "github.io": "GitHub Pages", "gitlab.io": "GitLab Pages", "herokuapp.com": "Heroku", "herokudns.com": "Heroku",
+    "azurewebsites.net": "Microsoft Azure", "trafficmanager.net": "Microsoft Azure", "azureedge.net": "Microsoft Azure (CDN)",
+    "azurefd.net": "Microsoft Azure (CDN)", "cloudapp.azure.com": "Microsoft Azure", "cloudfront.net": "Amazon CloudFront (CDN)",
+    "amazonaws.com": "Amazon AWS", "myshopify.com": "Shopify", "zendesk.com": "Zendesk", "wpengine.com": "WP Engine",
+    "netlify.app": "Netlify", "netlify.com": "Netlify", "vercel-dns.com": "Vercel", "vercel.app": "Vercel", "pages.dev": "Cloudflare Pages",
+    "cdn.cloudflare.net": "Cloudflare (CDN)", "googlehosted.com": "Google", "googleusercontent.com": "Google", "hubspot.net": "HubSpot",
+    "wixdns.net": "Wix", "squarespace.com": "Squarespace", "edgekey.net": "Akamai (CDN)", "akamaiedge.net": "Akamai (CDN)",
+    "edgesuite.net": "Akamai (CDN)", "fastly.net": "Fastly (CDN)", "outlook.com": "Microsoft 365", "office.com": "Microsoft 365",
+    "freshdesk.com": "Freshdesk", "statuspage.io": "Statuspage", "wordpress.com": "WordPress.com"
+  },
+  "hospedagens": [
+    "amazon", "google", "microsoft", "digitalocean", "linode", "oracle", "ovh", "hetzner", "vultr", "constant company",
+    "locaweb", "hostinger", "hostgator", "kinghost", "godaddy", "umbler", "uol", "newfold", "unified layer", "contabo",
+    "alibaba", "tencent", "leaseweb", "scaleway", "ibm", "softlayer", "rackspace", "heroku", "github", "wix", "automattic",
+    "shopify", "squarespace", "vercel", "namecheap", "dreamhost", "ionos", "hosting", "hospedagem", "cloud", "datacenter", "data center"
+  ],
   "cdns": ["cloudflare", "akamai", "fastly", "incapsula", "imperva", "sucuri"],
   "arquivos": [
     "txt", "xml", "nmap", "gnmap", "json", "py", "sh", "conf", "log", "html", "htm", "php", "js",
@@ -37,6 +72,7 @@
     "registro": ["o registro", "O órgão de registro não respondeu agora."],
     "dns": ["os IPs e o e-mail", "O DNS do Google não respondeu agora."],
     "nomes": ["os nomes", "O Cert Spotter e o crt.sh não responderam agora. O limite grátis é de poucas buscas por hora."],
+    "enderecos": ["o endereço dos nomes", "O DNS do Google não respondeu agora."],
     "donos": ["a hospedagem", "O RIPEstat não respondeu agora."]
   },
   "finais_compostos": {

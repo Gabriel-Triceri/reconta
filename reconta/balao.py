@@ -22,6 +22,7 @@ import progresso  # noqa: E402
 import relatorio  # noqa: E402
 import reteste  # noqa: E402
 import scan_salvo  # noqa: E402
+import superficie  # noqa: E402
 from config import ler_cfg  # noqa: E402
 from estilo import bola, botao, classes, pilha, rotulo  # noqa: E402
 from motor import MAX_LETRAS, explicar, preparar  # noqa: E402
@@ -497,8 +498,11 @@ class Balao(
                 self.comando(self.caixa(titulo, b["texto"]), b["comando"])
         if not r["portas"]:
             self.explicacao(r, tipos, mudanca, resumo)
-        if r["investigar"]:
-            self.oferecer_dominio(r["investigar"])
+        novos = {} if de_treino else superficie.anotar(r)
+        # uma lista de nomes sem o comando não diz o domínio, mas os nomes dizem
+        principal = r["investigar"] or (next(iter(novos)) if len(novos) == 1 else None)
+        if principal:
+            self.oferecer_dominio(principal, novos.get(principal, 0))
         if not r["portas"]:
             self.proximo_passo(r)
         outras = r["proximos"][1:]

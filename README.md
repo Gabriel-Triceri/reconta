@@ -1,4 +1,4 @@
-# Reconta, versão 0.29
+# Reconta, versão 0.30
 
 **Entenda o que o nmap respondeu, em português.** Para quem está começando no Kali: selecione o resultado no terminal, clique no ícone e leia a explicação.
 
@@ -102,7 +102,9 @@ Prefere o teclado? Ligue o **Atalho Ctrl+Alt+E** nas configurações. Depois, é
 - **Falhas conhecidas** de Apache, nginx, IIS, Tomcat, PHP, WordPress, OpenSSH, vsftpd, ProFTPD, Samba, MySQL e MariaDB
 - **Mudou:** compara dois resultados do nmap do mesmo alvo, enquanto o programa está aberto
 - **De quem é este IP:** empresa que cuida da rede, portas já vistas na internet e aviso de CDN, sem tocar no alvo. Só para IP público, e só quando você clica
-- **Investigar um domínio:** junta registro, nomes, IPs e proteção do e-mail em uma ficha, só com fontes públicas e sem tocar no site. Aparece quando há um domínio no texto. Também dá para escrever só o domínio
+- **Investigar um domínio:** junta registro, nomes, IPs, proteção do e-mail e serviços de fora em uma ficha, só com fontes públicas e sem tocar no site. Aparece quando há um domínio no texto. Também dá para escrever só o domínio
+  - **uma lista só de nomes:** selecione o resultado do subfinder, do amass ou do theHarvester, e os nomes entram na ficha, sem repetir e com quem achou cada um
+  - **antes do primeiro scan:** mostra o que falta saber, separa os IPs de CDN, de serviços e de hospedagem, e monta o comando só com o resto. O dono da rede é uma pista: confira na lista que o cliente autorizou
 - **Relatório de reconhecimento:** clique em **Começar investigação** e dê um nome. Cada resultado que você explicar entra sozinho, e você pode tirar itens e escrever notas. No fim, salve em `.pdf`, `.html` ou `.md`. As portas também saem em planilha (`.csv`). O relatório segue a ordem dos relatórios profissionais:
   - capa, resumo executivo, escopo e limitações
   - tabela de achados com severidade sugerida, que não é uma nota CVSS
@@ -151,7 +153,7 @@ Ele não roda o comando que recebe e não usa a internet. Veja as opções com `
 | Quem cuida da rede de um IP | RIPEstat | Na hora, quando você clica |
 | Portas já vistas em um IP | Shodan InternetDB, grátis para uso não comercial | Na hora, quando você clica. A base muda uma vez por semana |
 | Registro de domínios | RDAP, do órgão que cuida do domínio | Na hora, sozinho |
-| IPs e proteção do e-mail de um domínio | DNS do Google | Na hora, quando você clica em **Investigar** |
+| IPs, proteção do e-mail e serviços de um domínio, e o endereço de até 30 nomes dele | DNS do Google | Na hora, quando você clica em **Investigar** |
 | Nomes de um domínio | Certificados públicos, pelo Cert Spotter (cerca de 10 domínios por hora) ou pelo crt.sh, se ele falhar | Na hora, quando você clica em **Investigar** |
 
 O que uma fonte pública informa, o Reconta consulta. No projeto ficam só as explicações em português.
@@ -181,7 +183,7 @@ Se a IA citar um trecho do manual, o Reconta confere se ele existe mesmo na ajud
 - **Versão nova e lista de falhas:** uma vez por dia, baixa dois arquivos deste repositório. Não envia nada seu. Para desligar: engrenagem ⚙, **Internet**.
 - **Falhas:** só quando você pede, envia ao NVD o nome e a versão da tecnologia, e ao EPSS os números das falhas.
 - **IP:** só quando você clica, envia o IP público ao RIPEstat e ao Shodan InternetDB. IP interno, como `192.168…`, nunca é enviado.
-- **Investigar um domínio:** só quando você clica, envia o domínio principal ao órgão de registro, ao DNS do Google e ao Cert Spotter, ou ao crt.sh se ele falhar. Os IPs públicos achados vão ao RIPEstat. Nomes internos, como `.local`, nunca são enviados.
+- **Investigar um domínio:** só quando você clica, envia o domínio principal ao órgão de registro, ao DNS do Google e ao Cert Spotter, ou ao crt.sh se ele falhar. Até 30 nomes da lista, incluindo os que você achou com as ferramentas, vão ao DNS do Google, que pode perguntar ao servidor DNS do domínio. Vai também um nome inventado, para saber se o domínio responde a qualquer nome. Os IPs públicos achados vão ao RIPEstat. Nomes internos, como `.local`, nunca são enviados.
 - **Relatório:** a investigação fica só na memória. O arquivo é criado apenas quando você salva, e só o seu usuário pode abrir. As senhas e chaves que o Reconta reconhece não entram. Confira nomes de pessoas antes de enviar.
 - **IA:** mostra o texto antes de enviar e troca IPs, domínios, e-mails, endereços físicos e usuários da rede Windows por nomes falsos. Nomes curtos de máquina, como `DC01`, podem ficar. Confira sempre: nomes de pessoas ou empresas escritos no meio do texto não são trocados.
 - A chave de cada IA fica em `~/.config/reconta`, em um arquivo que só o seu usuário lê. Ela não é criptografada.
@@ -227,6 +229,7 @@ Se a IA citar um trecho do manual, o Reconta confere se ele existe mesmo na ajud
 | `famosas.py`, `../manutencao/atualizar_famosas.py` | Lista de falhas já usadas em ataques e o robô semanal que a confere |
 | `chamado.py`, `planilha.py` | Texto de um achado para quem vai corrigir e portas em CSV |
 | `rede.py`, `falhas.py`, `ip_publico.py`, `dominio.py`, `curiosidades.py`, `ia.py` | Consultas à internet: base comum, NVD e EPSS, dono do IP, ficha do domínio, curiosidades e IA |
+| `superficie.py`, `painel_superficie.py` | Lista única de nomes, serviços de fora e o que falta antes do primeiro scan |
 | `servicos.py`, `enderecos.py` | Serviço de cada porta e IPs que aparecem no texto |
 | `regras_nmap.py` | Valores e combinações que o nmap recusa |
 | `manual.py`, `atalho.py`, `inicio.py`, `config.py` | Ajuda instalada, atalho, início automático e preferências |

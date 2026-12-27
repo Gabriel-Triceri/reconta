@@ -119,6 +119,22 @@ window.pop { background: transparent; }
 .pop .etiqueta.versao { color: @botao; }
 .pop .etiqueta.neutra { color: @suave; }
 .pop button.mudanca { padding: 0; }
+.pop button.filtro { padding: 3px 9px; }
+.pop button.filtro label { font-size: 13px; }
+.pop .linha-nome { padding: 6px 0; border-bottom: 1px solid @linha; }
+.pop .suave.pista { color: @letra_aviso; }
+.pop .item { padding: 7px 9px; border-radius: 8px; }
+.pop .item.pendente { background: @aviso; }
+.pop .item .marca {
+  min-width: 21px;
+  min-height: 21px;
+  border-radius: 11px;
+  background: @ok;
+  color: @letra_ok;
+  font-weight: bold;
+}
+.pop .item.pendente .marca { background: @letra_aviso; color: @fundo; }
+.pop .item.esperando .marca { background: @caixa; color: @suave; }
 .pop .abas { border-bottom: 1px solid @linha; padding: 0 6px; }
 .pop button.aba {
   background: transparent;

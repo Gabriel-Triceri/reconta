@@ -14,6 +14,7 @@ import dois_scans
 import dominio
 import falhas
 import leitor_smb
+import superficie
 import tipo_maquina
 import trilha
 from comum import FERRAMENTAS, carregar
@@ -163,10 +164,10 @@ class Investigacao:
         for item in self.itens:
             if item.dominio == nome:
                 if item.ficha != ficha:
-                    item.ficha, item.texto = dict(ficha), dominio.ficha(nome, ficha)
+                    item.ficha, item.texto = dict(ficha), superficie.ficha(nome, ficha)
                     self.mudou()
                 return item
-        texto = dominio.ficha(nome, ficha)
+        texto = superficie.ficha(nome, ficha)
         agora = datetime.datetime.now()
         return self._guardar(
             Item(
