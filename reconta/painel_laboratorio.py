@@ -110,12 +110,15 @@ class PainelLaboratorio:
     """
 
     _criando = None  # a máquina que está sendo ligada
+    _fase = 0  # a escolhida por último
     _vez_criando = 0  # a tela que espera por ela
 
     def ver_laboratorio(self):
-        """Mostra o que vem agora: o convite para criar, a missão ou o aviso de que ele parou."""
-        if self._criando or not self.laboratorio:
+        """Mostra o que vem agora: a lista de laboratórios, a missão ou o aviso de que ele parou."""
+        if self._criando:
             return self._antes_de_ligar()
+        if not self.laboratorio:
+            return self._escolher_fase()
         if not self.laboratorio.fechado.ligado:
             return self._lab_parou()
         self._missao()
@@ -161,18 +164,39 @@ class PainelLaboratorio:
         if titulo:
             self.por(rotulo(titulo, "resumo"))
 
+    def _escolher_fase(self):
+        """Os laboratórios, do mais fácil ao mais difícil."""
+        self._tela_do_laboratorio("Laboratório")
+        self.por(rotulo("Pratique em uma máquina de mentira, só no seu computador."))
+        for n, fase in enumerate(laboratorio.FASES):
+            self.por(Gtk.Separator())
+            linha = Gtk.Box(spacing=8)
+            nomes = pilha(3)
+            nomes.pack_start(rotulo(f"{n + 1}. {fase['titulo']}", "nome"), False, False, 0)
+            nomes.pack_start(rotulo(fase["resumo"], "suave"), False, False, 0)
+            linha.pack_start(nomes, True, True, 0)
+            tipo = ("forte",) if n == 0 else ()
+            b = botao("Começar", lambda *_, n=n: self._abrir_fase(n), *tipo)
+            b.set_valign(Gtk.Align.CENTER)
+            b.get_accessible().set_name(f"Começar {fase['titulo']}")
+            linha.pack_end(b, False, False, 0)
+            self.por(linha)
+        self._botoes(("Voltar", lambda: self.boas_vindas()))
+
+    def _abrir_fase(self, fase):
+        self._fase = fase
+        self._antes_de_ligar()
+
     def _antes_de_ligar(self, falha=""):
-        maquina = self._criando or laboratorio.sortear()
-        self._tela_do_laboratorio(laboratorio.FASE["titulo"])
+        maquina = self._criando or laboratorio.sortear(fase=self._fase)
+        self._tela_do_laboratorio(laboratorio.FASES[self._fase]["titulo"])
         frase = f"Uma máquina de mentira aparece no endereço {maquina['endereco']}."
         self.por(_com_endereco(frase, maquina["endereco"]))
         self.caixa("No seu computador", "\n".join(NO_SEU_COMPUTADOR))
         if falha:
             self.caixa("O laboratório não foi criado", falha, "aviso")
         nome = "Criando…" if self._criando else "Criar laboratório"
-        linha = self._botoes(
-            (nome, lambda: self._criar(maquina), "forte"), ("Voltar", lambda: self.boas_vindas())
-        )
+        linha = self._botoes((nome, lambda: self._criar(maquina), "forte"), ("Voltar", self.ver_laboratorio))
         if self._criando:
             self._vez_criando = self.vez
             for b in linha.get_children():
@@ -213,7 +237,7 @@ class PainelLaboratorio:
         self._desligar_laboratorio()
         self._tela_do_laboratorio("O laboratório parou")
         self.por(rotulo("A máquina de mentira não está mais ligada. Crie outra para continuar praticando."))
-        self._botoes(("Criar outro", self.ver_laboratorio, "forte"), ("Início", lambda: self.boas_vindas()))
+        self._botoes(("Criar outro", self._antes_de_ligar, "forte"), ("Início", lambda: self.boas_vindas()))
 
     def _faixa_do_laboratorio(self):
         caixa = classes(Gtk.Box(spacing=8), "caixa", "ok")
@@ -295,7 +319,9 @@ class PainelLaboratorio:
                 linha.remove(b)
             self.rolar_fim()
 
-        if lab.dicas < 3:
+        if missao["dica_depois"] and not (lab.dicas or lab.aviso):
+            self.por(rotulo("Nesta fase, a dica aparece depois da primeira tentativa.", "suave"))
+        elif lab.dicas < 3:
             nome = "Mostrar o comando" if lab.dicas == 2 else "Dica"
             linha.pack_start(botao(nome, pedir), False, False, 0)
         if lab.aviso:
@@ -335,7 +361,10 @@ class PainelLaboratorio:
             self._como_fez(item)
         caixa = self.por(classes(pilha(0), "caixa", "ok"))
         self.por(rotulo(APAGADO), caixa)
-        self._botoes(("Jogar de novo", self.ver_laboratorio, "forte"), ("Início", lambda: self.boas_vindas()))
+        opcoes = [("Jogar de novo", self._antes_de_ligar), ("Início", lambda: self.boas_vindas())]
+        if self._fase + 1 < len(laboratorio.FASES):
+            opcoes.insert(0, ("Próximo", lambda: self._abrir_fase(self._fase + 1), "forte"))
+        self._botoes(*opcoes)
 
     def _como_fez(self, item):
         """O comando que a pessoa usou ao lado de outro jeito de fazer."""

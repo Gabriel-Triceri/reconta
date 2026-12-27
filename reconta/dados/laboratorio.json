@@ -1,96 +1,707 @@
 {
-  "titulo": "O servidor da escola",
-  "resumo": "1 máquina, 4 missões, uns 10 minutos",
   "endereco": "192.0.2.5",
-  "portas_ssh": [22, 2222],
-  "portas_site": [80, 8080, 8000, 81],
-  "portas_escondidas": [36000, 37999],
-  "titulo_site": "Escola",
-  "titulo_escondido": "Painel antigo",
   "sistemas": [
     {
       "ssh": "OpenSSH_9.2p1 Debian-2+deb12u3",
-      "apache": ["Apache/2.4.61 (Debian)", "Apache/2.4.62 (Debian)"],
-      "nginx": ["nginx/1.22.1"],
-      "php": ["8.2.24", "8.2.26"]
+      "apache": [
+        "Apache/2.4.61 (Debian)",
+        "Apache/2.4.62 (Debian)"
+      ],
+      "nginx": [
+        "nginx/1.22.1"
+      ],
+      "php": [
+        "8.2.24",
+        "8.2.26"
+      ]
     },
     {
       "ssh": "OpenSSH_8.4p1 Debian-5+deb11u3",
-      "apache": ["Apache/2.4.56 (Debian)", "Apache/2.4.62 (Debian)"],
-      "nginx": ["nginx/1.18.0"],
-      "php": ["7.4.33"]
+      "apache": [
+        "Apache/2.4.56 (Debian)",
+        "Apache/2.4.62 (Debian)"
+      ],
+      "nginx": [
+        "nginx/1.18.0"
+      ],
+      "php": [
+        "7.4.33"
+      ]
     },
     {
       "ssh": "OpenSSH_8.9p1 Ubuntu-3ubuntu0.10",
-      "apache": ["Apache/2.4.52 (Ubuntu)"],
-      "nginx": ["nginx/1.18.0 (Ubuntu)"],
-      "php": ["8.1.2"]
+      "apache": [
+        "Apache/2.4.52 (Ubuntu)"
+      ],
+      "nginx": [
+        "nginx/1.18.0 (Ubuntu)"
+      ],
+      "php": [
+        "8.1.2"
+      ]
     },
     {
       "ssh": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.5",
-      "apache": ["Apache/2.4.58 (Ubuntu)"],
-      "nginx": ["nginx/1.24.0 (Ubuntu)"],
-      "php": ["8.3.6"]
+      "apache": [
+        "Apache/2.4.58 (Ubuntu)"
+      ],
+      "nginx": [
+        "nginx/1.24.0 (Ubuntu)"
+      ],
+      "php": [
+        "8.3.6"
+      ]
     }
   ],
-  "missoes": [
-    {
-      "titulo": "Que portas estão abertas?",
-      "texto": "O servidor da escola está em {alvo}. Descubra por onde ele recebe conexões. São 2 portas comuns.",
-      "importa": "Cada porta aberta é um programa que aceita conexões. Quem defende precisa saber quais são.",
-      "dicas": [
-        "Um programa pode bater nas portas de uma máquina e ver quais respondem.",
-        "A ferramenta é o nmap. Sem escolher portas, ele testa as 1.000 mais comuns.",
-        "Rode: nmap {alvo}"
-      ],
-      "comando": "nmap {alvo}",
-      "outros": ["nmap {alvo}", "nmap -sT --open {alvo}"],
-      "frase": "Você achou as 2 portas: a {ssh} e a {site}. O nome ao lado de cada uma é só um palpite pelo número."
-    },
-    {
-      "titulo": "Que programas são esses?",
-      "texto": "Descubra o nome e a versão do programa das portas {ssh} e {site}.",
-      "importa": "Com a versão, dá para pesquisar falhas conhecidas. Ela é uma pista, não uma prova.",
-      "dicas": [
-        "Além de ver se a porta abre, dá para perguntar qual programa responde nela.",
-        "A opção -sV do nmap mostra o programa e a versão.",
-        "Rode: nmap -sV -p {ssh},{site} {alvo}"
-      ],
-      "comando": "nmap -sV -p {ssh},{site} {alvo}",
-      "outros": ["nmap -sV -p {ssh},{site} {alvo}", "nmap -A -p {ssh},{site} {alvo}"],
-      "frase": "Você viu {programa_ssh} na porta {ssh} e {programa_site} na porta {site}."
-    },
-    {
-      "titulo": "Há uma porta escondida",
-      "texto": "O scan comum não mostrou tudo. Ache a porta que falta.",
-      "importa": "Um serviço em porta incomum continua aberto. Esconder não protege.",
-      "dicas": [
-        "Sem você pedir mais, o nmap testa só as 1.000 portas mais comuns.",
-        "Uma opção dele, a -p, escolhe as portas. Dá para pedir todas as 65.535.",
-        "Rode: nmap -p- {alvo}"
-      ],
-      "comando": "nmap -p- {alvo}",
-      "outros": ["nmap -p- {alvo}", "nmap -p 1-65535 --open {alvo}"],
-      "frase": "Você achou a porta escondida: a {escondida}."
-    },
-    {
-      "titulo": "O que o site conta?",
-      "texto": "Junto com a página, o site manda cabeçalhos, que não aparecem na tela. Descubra neles a versão do PHP do site da porta {site}.",
-      "importa": "O que o site conta de graça ajuda quem ataca. Dá para configurar o servidor para contar menos.",
-      "dicas": [
-        "Antes da página, o site manda algumas linhas sobre a resposta. São os cabeçalhos.",
-        "O curl com a opção -I mostra só os cabeçalhos.",
-        "Rode: curl -I {url}"
-      ],
-      "comando": "curl -I {url}",
-      "outros": ["curl -I {url}", "nmap -sV --script http-headers -p {site} {alvo}"],
-      "frase": "Você viu que o site diz usar PHP {php}."
-    }
+  "dns": [
+    "9.16.50-Debian",
+    "9.18.28-1~deb12u2-Debian",
+    "9.18.30-0ubuntu0.24.04.2-Ubuntu"
   ],
-  "aprendeu": [
-    "Achar portas abertas",
-    "Descobrir o programa e a versão",
-    "Testar todas as portas",
-    "Ler os cabeçalhos de um site"
+  "maquinas": [
+    "correio.escola.example",
+    "mx1.escola.example",
+    "srv-aulas.escola.example"
+  ],
+  "pastas": [
+    "/backup-2019/",
+    "/site-velho/",
+    "/copia-antiga/",
+    "/provas-2021/"
+  ],
+  "arquivos": [
+    "leia-me.txt",
+    "anotacoes.txt",
+    "mudanca-do-site.txt",
+    "lembrete.txt"
+  ],
+  "contatos": [
+    "seguranca@escola.example",
+    "informatica@escola.example",
+    "avisos@escola.example"
+  ],
+  "fases": [
+    {
+      "titulo": "O servidor da escola",
+      "resumo": "4 missões, uns 10 minutos",
+      "servicos": [
+        {
+          "nome": "ssh",
+          "portas": [
+            22,
+            2222
+          ]
+        },
+        {
+          "nome": "site",
+          "portas": [
+            80,
+            8080,
+            8000,
+            81
+          ],
+          "php": true,
+          "titulos": [
+            "Escola"
+          ]
+        },
+        {
+          "nome": "escondida",
+          "faixa": [
+            36000,
+            37999
+          ],
+          "titulos": [
+            "Painel antigo"
+          ]
+        }
+      ],
+      "missoes": [
+        {
+          "titulo": "Que portas estão abertas?",
+          "texto": "O servidor da escola está em {alvo}. Descubra por onde ele recebe conexões. São 2 portas comuns.",
+          "importa": "Cada porta aberta é um programa que aceita conexões. Quem defende precisa saber quais são.",
+          "dicas": [
+            "Um programa pode bater nas portas de uma máquina e ver quais respondem.",
+            "A ferramenta é o nmap. Sem escolher portas, ele testa as 1.000 mais comuns.",
+            "Rode: nmap {alvo}"
+          ],
+          "comando": "nmap {alvo}",
+          "outros": [
+            "nmap {alvo}",
+            "nmap -sT --open {alvo}"
+          ],
+          "frase": "Você achou as 2 portas: a {ssh} e a {site}. O nome ao lado de cada uma é só um palpite pelo número.",
+          "pede": [
+            "porta ssh",
+            "porta site"
+          ],
+          "falta": "porta"
+        },
+        {
+          "titulo": "Que programas são esses?",
+          "texto": "Descubra o nome e a versão do programa das portas {ssh} e {site}.",
+          "importa": "Com a versão, dá para pesquisar falhas conhecidas. Ela é uma pista, não uma prova.",
+          "dicas": [
+            "Além de ver se a porta abre, dá para perguntar qual programa responde nela.",
+            "A opção -sV do nmap mostra o programa e a versão.",
+            "Rode: nmap -sV -p {ssh},{site} {alvo}"
+          ],
+          "comando": "nmap -sV -p {ssh},{site} {alvo}",
+          "outros": [
+            "nmap -sV -p {ssh},{site} {alvo}",
+            "nmap -A -p {ssh},{site} {alvo}"
+          ],
+          "frase": "Você viu {programa_ssh} na porta {ssh} e {programa_site} na porta {site}.",
+          "pede": [
+            "versao ssh",
+            "versao site"
+          ],
+          "falta": "versao"
+        },
+        {
+          "titulo": "Há uma porta escondida",
+          "texto": "O scan comum não mostrou tudo. Ache a porta que falta.",
+          "importa": "Um serviço em porta incomum continua aberto. Esconder não protege.",
+          "dicas": [
+            "Sem você pedir mais, o nmap testa só as 1.000 portas mais comuns.",
+            "Uma opção dele, a -p, escolhe as portas. Dá para pedir todas as 65.535.",
+            "Rode: nmap -p- {alvo}"
+          ],
+          "comando": "nmap -p- {alvo}",
+          "outros": [
+            "nmap -p- {alvo}",
+            "nmap -p 1-65535 --open {alvo}"
+          ],
+          "frase": "Você achou a porta escondida: a {escondida}.",
+          "pede": [
+            "porta escondida"
+          ],
+          "falta": "escondida"
+        },
+        {
+          "titulo": "O que o site conta?",
+          "texto": "Junto com a página, o site manda cabeçalhos, que não aparecem na tela. Descubra neles a versão do PHP do site da porta {site}.",
+          "importa": "O que o site conta de graça ajuda quem ataca. Dá para configurar o servidor para contar menos.",
+          "dicas": [
+            "Antes da página, o site manda algumas linhas sobre a resposta. São os cabeçalhos.",
+            "O curl com a opção -I mostra só os cabeçalhos.",
+            "Rode: curl -I {url}"
+          ],
+          "comando": "curl -I {url}",
+          "outros": [
+            "curl -I {url}",
+            "nmap -sV --script http-headers -p {site} {alvo}"
+          ],
+          "frase": "Você viu que o site diz usar PHP {php}.",
+          "pede": [
+            "php"
+          ],
+          "falta": "php"
+        }
+      ],
+      "aprendeu": [
+        "Achar portas abertas",
+        "Descobrir o programa e a versão",
+        "Testar todas as portas",
+        "Ler os cabeçalhos de um site"
+      ]
+    },
+    {
+      "titulo": "O site esquecido",
+      "resumo": "5 missões, uns 15 minutos",
+      "servicos": [
+        {
+          "nome": "ssh",
+          "portas": [
+            22,
+            2222
+          ]
+        },
+        {
+          "nome": "site",
+          "portas": [
+            8081,
+            8888,
+            3000,
+            5000
+          ],
+          "php": true,
+          "titulos": [
+            "Portal do aluno",
+            "Portal da turma",
+            "Mural da escola"
+          ],
+          "pistas": true
+        },
+        {
+          "nome": "escondida",
+          "faixa": [
+            36000,
+            37999
+          ],
+          "titulos": [
+            "Painel antigo"
+          ]
+        }
+      ],
+      "missoes": [
+        {
+          "titulo": "Que site é esse?",
+          "texto": "O site da escola mudou de porta. Ache a porta dele em {alvo} e descubra o título da página.",
+          "importa": "O título diz para que serve o site. Em um relatório, ele ajuda a dizer de quem é cada porta.",
+          "dicas": [
+            "Primeiro ache as portas abertas. Depois, peça a página da que parece ser um site.",
+            "O curl mostra o código da página. O título fica entre <title> e </title>.",
+            "Rode: curl {url}/"
+          ],
+          "comando": "curl {url}/",
+          "outros": [
+            "curl {url}/",
+            "nmap -sV -p {site} --script http-title {alvo}"
+          ],
+          "frase": "O site está na porta {site} e se chama {titulo}.",
+          "pede": [
+            "titulo"
+          ],
+          "ainda": "Ainda não vi o título. Ache a porta do site e peça a página dele com o curl.",
+          "quase": {
+            "porta site": "Você achou as portas. Agora peça a página da que não é o SSH."
+          }
+        },
+        {
+          "titulo": "O que o site pede para não olhar?",
+          "texto": "Muitos sites têm um arquivo para os buscadores, com as pastas que não devem aparecer na busca. Descubra qual pasta este site quer esconder.",
+          "importa": "Esse arquivo é público. Quem escreve nele uma pasta secreta está mostrando onde ela fica.",
+          "dicas": [
+            "O arquivo tem sempre o mesmo nome e fica na raiz do site.",
+            "O nome é robots.txt. A linha Disallow diz qual pasta os buscadores não devem visitar.",
+            "Rode: curl {url}/robots.txt"
+          ],
+          "comando": "curl {url}/robots.txt",
+          "outros": [
+            "curl {url}/robots.txt",
+            "nmap -sV -p {site} --script http-robots.txt {alvo}"
+          ],
+          "frase": "O site pede para os buscadores não visitarem {pasta}.",
+          "pede": [
+            "pasta"
+          ],
+          "ainda": "Este resultado não mostra a pasta. Procure o arquivo que fala com os buscadores."
+        },
+        {
+          "titulo": "O que há nessa pasta?",
+          "texto": "A pasta {pasta} continua no ar. Descubra o nome do arquivo que ficou nela.",
+          "importa": "Um servidor que lista as pastas entrega até o que ninguém divulgou. Dá para desligar essa lista.",
+          "dicas": [
+            "Uma pasta de um site se abre como uma página.",
+            "Junte a pasta ao endereço do site e termine com uma barra.",
+            "Rode: curl {url}{pasta}"
+          ],
+          "comando": "curl {url}{pasta}",
+          "outros": [
+            "curl {url}{pasta}",
+            "curl -i {url}{pasta}"
+          ],
+          "frase": "Você achou o arquivo {arquivo}.",
+          "pede": [
+            "arquivo"
+          ],
+          "ainda": "Este resultado não mostra o arquivo. Peça a pasta com a barra no fim."
+        },
+        {
+          "titulo": "O que diz o arquivo?",
+          "texto": "Leia o arquivo {arquivo}. Ele fala de um painel antigo. Em que porta o painel está?",
+          "importa": "Anotações esquecidas mostram o que existe por dentro. Quem defende procura e apaga antes.",
+          "dicas": [
+            "O arquivo se abre do mesmo jeito que a pasta.",
+            "Junte o nome do arquivo ao fim do endereço da pasta.",
+            "Rode: curl {url}{pasta}{arquivo}"
+          ],
+          "comando": "curl {url}{pasta}{arquivo}",
+          "outros": [
+            "curl {url}{pasta}{arquivo}",
+            "nmap -p- {alvo}"
+          ],
+          "frase": "O painel antigo está na porta {escondida}.",
+          "pede": [
+            "porta escondida"
+          ],
+          "ainda": "Este resultado não mostra a porta do painel. Leia o arquivo que você achou."
+        },
+        {
+          "titulo": "O painel ainda funciona?",
+          "texto": "Veja se o painel da porta {escondida} responde. Descubra o programa e a versão.",
+          "importa": "Algo que ninguém usa também não recebe atualização. Se não serve mais, o certo é desligar.",
+          "dicas": [
+            "Você já fez isso com outras portas. Agora é só com esta.",
+            "O nmap com -sV pergunta a versão. O curl com -I mostra a linha Server.",
+            "Rode: nmap -sV -p {escondida} {alvo}"
+          ],
+          "comando": "nmap -sV -p {escondida} {alvo}",
+          "outros": [
+            "nmap -sV -p {escondida} {alvo}",
+            "curl -I http://{alvo}:{escondida}/"
+          ],
+          "frase": "O painel responde com {programa_escondida}.",
+          "pede": [
+            "versao escondida"
+          ],
+          "ainda": "Este resultado não mostra o programa do painel. Pergunte só à porta {escondida}."
+        }
+      ],
+      "aprendeu": [
+        "Ler o título e o código de uma página",
+        "Achar o robots.txt",
+        "Ver uma pasta aberta",
+        "Seguir uma pista até outra porta"
+      ]
+    },
+    {
+      "titulo": "As portas que enganam",
+      "resumo": "5 missões, uns 20 minutos",
+      "servicos": [
+        {
+          "nome": "ssh",
+          "portas": [
+            8443,
+            8080,
+            8000
+          ]
+        },
+        {
+          "nome": "site",
+          "portas": [
+            2222,
+            2121,
+            1433
+          ],
+          "php": true,
+          "titulos": [
+            "Portal do aluno",
+            "Mural da escola"
+          ]
+        },
+        {
+          "nome": "correio",
+          "portas": [
+            2525,
+            1025,
+            587
+          ]
+        },
+        {
+          "nome": "escondida",
+          "faixa": [
+            36000,
+            37999
+          ],
+          "titulos": [
+            "Painel antigo"
+          ]
+        },
+        {
+          "nome": "dns"
+        }
+      ],
+      "missoes": [
+        {
+          "titulo": "Ache as 4 portas",
+          "texto": "O servidor da escola foi remontado. Ache as 4 portas TCP abertas em {alvo}.",
+          "importa": "Uma lista incompleta de portas é um relatório incompleto. O que ficou de fora ninguém vai corrigir.",
+          "dicas": [
+            "O scan comum não vai mostrar as 4.",
+            "Uma opção do nmap testa todas as 65.535 portas.",
+            "Rode: nmap -p- {alvo}"
+          ],
+          "comando": "nmap -p- {alvo}",
+          "outros": [
+            "nmap -p- {alvo}",
+            "nmap -p 1-65535 --open {alvo}"
+          ],
+          "frase": "Você achou as 4: {ssh}, {site}, {correio} e {escondida}.",
+          "pede": [
+            "porta ssh",
+            "porta site",
+            "porta correio",
+            "porta escondida"
+          ],
+          "ainda": "Teste mais portas do endereço."
+        },
+        {
+          "titulo": "Onde está o SSH?",
+          "texto": "O nome que o nmap mostra ao lado da porta é um palpite pelo número. Descubra em qual porta o SSH está de verdade.",
+          "importa": "O número da porta não prova nada. Só a resposta do programa mostra o que está ali.",
+          "dicas": [
+            "Sem perguntar, o nmap só olha o número da porta em uma lista.",
+            "A opção -sV conversa com a porta e mostra o programa que respondeu.",
+            "Rode: nmap -sV -p {portas} {alvo}"
+          ],
+          "comando": "nmap -sV -p {portas} {alvo}",
+          "outros": [
+            "nmap -sV -p {portas} {alvo}",
+            "nmap -A -p {portas} {alvo}"
+          ],
+          "frase": "O SSH está na porta {ssh}: {programa_ssh}.",
+          "pede": [
+            "versao ssh"
+          ],
+          "ainda": "Este resultado não prova onde está o SSH. Peça a versão dos programas."
+        },
+        {
+          "titulo": "Um site fora do lugar",
+          "texto": "O site da escola responde em uma porta que costuma ser de outro serviço. Abra a página dele e descubra o título.",
+          "importa": "Um site em porta estranha costuma ficar fora da lista de quem cuida dele, e sem atualização.",
+          "dicas": [
+            "O último scan mostrou dois programas de site. Veja em que portas eles estão.",
+            "No curl, a porta vai depois do endereço: http://endereço:porta/",
+            "Rode: curl {url}/"
+          ],
+          "comando": "curl {url}/",
+          "outros": [
+            "curl {url}/",
+            "nmap -sV -p {site} --script http-title {alvo}"
+          ],
+          "frase": "O site está na porta {site} e se chama {titulo}.",
+          "pede": [
+            "titulo"
+          ],
+          "ainda": "Ainda não vi o título. Peça a página das portas em que há um programa de site."
+        },
+        {
+          "titulo": "E o que não é TCP?",
+          "texto": "Até aqui você só viu portas TCP. Existe outro tipo, o UDP. Ache a porta UDP aberta. Ela é uma destas: 53, 69, 123, 161 ou 500.",
+          "importa": "Quase todo mundo esquece o UDP. Serviços de nome, hora e gerência da rede costumam ficar nele.",
+          "dicas": [
+            "O nmap só testa UDP quando você pede.",
+            "A opção é -sU, e ela precisa do sudo. Escolha poucas portas, porque o UDP é lento.",
+            "Rode: sudo nmap -sU -p 53,69,123,161,500 {alvo}"
+          ],
+          "comando": "sudo nmap -sU -p 53,69,123,161,500 {alvo}",
+          "outros": [
+            "sudo nmap -sU -p 53,69,123,161,500 {alvo}",
+            "sudo nmap -sU --top-ports 20 {alvo}"
+          ],
+          "frase": "A porta 53 UDP está aberta. Ela é do DNS, que troca nomes por endereços.",
+          "pede": [
+            "porta dns"
+          ],
+          "ainda": "Este resultado não mostra uma porta UDP aberta. Peça ao nmap um scan de UDP."
+        },
+        {
+          "titulo": "Que DNS é esse?",
+          "texto": "Descubra o programa e a versão que respondem na porta 53 UDP.",
+          "importa": "O DNS também recebe correções. E ele pode ser configurado para não contar a versão.",
+          "dicas": [
+            "Junte as duas coisas que você já usou: UDP e versão.",
+            "Dá para usar -sU e -sV no mesmo comando.",
+            "Rode: sudo nmap -sU -sV -p 53 {alvo}"
+          ],
+          "comando": "sudo nmap -sU -sV -p 53 {alvo}",
+          "outros": [
+            "sudo nmap -sU -sV -p 53 {alvo}",
+            "sudo nmap -sU -p 53 --script dns-nsid {alvo}"
+          ],
+          "frase": "O DNS responde que usa o BIND {bind}.",
+          "pede": [
+            "bind"
+          ],
+          "ainda": "Este resultado não mostra a versão do DNS. Pergunte a versão à porta 53 UDP.",
+          "quase": {
+            "porta dns": "A porta está aberta, mas falta a versão. Peça ao scan de UDP para perguntar a versão."
+          }
+        }
+      ],
+      "aprendeu": [
+        "Não confiar no número da porta",
+        "Abrir um site em qualquer porta",
+        "Testar portas UDP",
+        "Pedir a versão em UDP"
+      ]
+    },
+    {
+      "titulo": "O caso completo",
+      "resumo": "6 missões, uns 30 minutos, dica só depois de tentar",
+      "dica_depois": true,
+      "servicos": [
+        {
+          "nome": "ssh",
+          "portas": [
+            2222,
+            8443,
+            8022
+          ]
+        },
+        {
+          "nome": "correio",
+          "portas": [
+            2525,
+            1025
+          ]
+        },
+        {
+          "nome": "site",
+          "faixa": [
+            41000,
+            43999
+          ],
+          "php": true,
+          "titulos": [
+            "Portal do aluno",
+            "Mural da escola"
+          ],
+          "pistas": true
+        },
+        {
+          "nome": "escondida",
+          "faixa": [
+            36000,
+            37999
+          ],
+          "titulos": [
+            "Painel antigo"
+          ]
+        },
+        {
+          "nome": "dns"
+        }
+      ],
+      "missoes": [
+        {
+          "titulo": "Tudo o que está aberto",
+          "texto": "A escola pediu uma revisão de {alvo}. Comece pela lista completa das portas TCP abertas.",
+          "importa": "Toda revisão começa pelo inventário. Não dá para proteger o que ninguém sabe que existe.",
+          "dicas": [
+            "As portas mais comuns não bastam aqui.",
+            "O nmap testa todas as portas com -p-.",
+            "Rode: nmap -p- {alvo}"
+          ],
+          "comando": "nmap -p- {alvo}",
+          "outros": [
+            "nmap -p- {alvo}",
+            "nmap -p 1-65535 --open {alvo}"
+          ],
+          "frase": "São 4 portas TCP: {ssh}, {correio}, {escondida} e {site}.",
+          "pede": [
+            "porta ssh",
+            "porta site",
+            "porta correio",
+            "porta escondida"
+          ],
+          "ainda": "Teste mais portas do endereço."
+        },
+        {
+          "titulo": "Quem responde em cada uma",
+          "texto": "Descubra a versão do SSH e a dos dois sites.",
+          "importa": "Com programa e versão na mão, dá para pesquisar falhas conhecidas e saber o que atualizar.",
+          "dicas": [
+            "O número da porta não prova qual programa está ali.",
+            "Use -sV e só as portas que você achou.",
+            "Rode: nmap -sV -p {portas} {alvo}"
+          ],
+          "comando": "nmap -sV -p {portas} {alvo}",
+          "outros": [
+            "nmap -sV -p {portas} {alvo}",
+            "nmap -A -p {portas} {alvo}"
+          ],
+          "frase": "Você viu {programa_ssh}, {programa_site} e {programa_escondida}.",
+          "pede": [
+            "versao ssh",
+            "versao site",
+            "versao escondida"
+          ],
+          "ainda": "Pergunte a versão às portas que você achou."
+        },
+        {
+          "titulo": "Qual é o PHP?",
+          "texto": "Um dos dois sites conta a versão do PHP. Descubra qual é.",
+          "importa": "Uma linha de configuração já evita que o site conte isso.",
+          "dicas": [
+            "Isso não aparece na página. Vem antes dela.",
+            "O curl com -I mostra os cabeçalhos de um site.",
+            "Rode: curl -I {url}/"
+          ],
+          "comando": "curl -I {url}/",
+          "outros": [
+            "curl -I {url}/",
+            "nmap -sV --script http-headers -p {site} {alvo}"
+          ],
+          "frase": "O site da porta {site} diz usar PHP {php}.",
+          "pede": [
+            "php"
+          ],
+          "ainda": "Este resultado não mostra o PHP. Olhe os cabeçalhos dos dois sites."
+        },
+        {
+          "titulo": "O arquivo esquecido",
+          "texto": "Alguém deixou um arquivo em uma pasta do site da porta {site}. Descubra o nome dele.",
+          "importa": "Arquivos esquecidos estão entre as descobertas mais comuns em sites. O certo é apagar.",
+          "dicas": [
+            "O próprio site conta qual pasta não quer ver na busca.",
+            "Leia o robots.txt e abra a pasta que ele mostra.",
+            "Leia este arquivo e depois abra a pasta que ele mostrar: curl {url}/robots.txt"
+          ],
+          "comando": "curl {url}/robots.txt",
+          "outros": [
+            "curl {url}{pasta}",
+            "curl -i {url}{pasta}"
+          ],
+          "frase": "O arquivo é {arquivo}, na pasta {pasta}.",
+          "pede": [
+            "arquivo"
+          ],
+          "ainda": "Este resultado não mostra o arquivo. Siga as pistas que o site dá aos buscadores.",
+          "quase": {
+            "pasta": "Você viu a pasta que o site quer esconder. Agora abra essa pasta."
+          }
+        },
+        {
+          "titulo": "E o UDP?",
+          "texto": "Falta um tipo de porta na sua lista. Ache a porta UDP aberta entre as mais comuns.",
+          "importa": "Um relatório que só fala de TCP deixa metade da história de fora.",
+          "dicas": [
+            "O nmap precisa do sudo para testar UDP.",
+            "Use -sU e peça só as portas mais comuns com --top-ports.",
+            "Rode: sudo nmap -sU --top-ports 20 {alvo}"
+          ],
+          "comando": "sudo nmap -sU --top-ports 20 {alvo}",
+          "outros": [
+            "sudo nmap -sU --top-ports 20 {alvo}",
+            "sudo nmap -sU -p 53,123,161 {alvo}"
+          ],
+          "frase": "A porta 53 UDP está aberta, com um DNS.",
+          "pede": [
+            "porta dns"
+          ],
+          "ainda": "Este resultado não mostra uma porta UDP aberta. Peça ao nmap um scan de UDP."
+        },
+        {
+          "titulo": "A quem você avisa?",
+          "texto": "Você achou problemas. Sites podem ter um arquivo que diz a quem avisar sobre segurança. Descubra o e-mail.",
+          "importa": "Achar é metade do trabalho. A outra metade é avisar a pessoa certa, do jeito que ela pediu.",
+          "dicas": [
+            "Esse arquivo também tem nome e lugar combinados, como o robots.txt.",
+            "O nome é security.txt, e ele fica na pasta .well-known do site.",
+            "Rode: curl {url}/.well-known/security.txt"
+          ],
+          "comando": "curl {url}/.well-known/security.txt",
+          "outros": [
+            "curl {url}/.well-known/security.txt",
+            "curl -i {url}/.well-known/security.txt"
+          ],
+          "frase": "O contato é {contato}.",
+          "pede": [
+            "contato"
+          ],
+          "ainda": "Este resultado não mostra o contato. Procure o arquivo de segurança do site."
+        }
+      ],
+      "aprendeu": [
+        "Fazer o inventário completo",
+        "Confirmar cada programa",
+        "Seguir as pistas de um site",
+        "Achar a quem avisar"
+      ]
+    }
   ]
 }

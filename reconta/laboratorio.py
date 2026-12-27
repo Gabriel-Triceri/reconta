@@ -14,18 +14,16 @@ import por_servico
 from comum import carregar
 from nmap import achar_versoes
 
-FASE = carregar("laboratorio.json")
+LAB = carregar("laboratorio.json")
+FASES = LAB["fases"]
 MAX_COMANDO = 200
-NECESSARIO = (  # o que cada missão pede que a pessoa tenha visto
-    ("porta ssh", "porta site"),
-    ("versao ssh", "versao site"),
-    ("porta escondida",),
-    ("php",),
-)
 CABECALHO = re.compile(r"^[ \t<|_]*(?:Server|X-Powered-By):.{0,200}", re.M | re.I)
 CONECTOU = re.compile(r"^\*[ \t]+(?:Connected to|Trying)[ \t]+([\w.-]{1,100})", re.M)
 RECUSOU = re.compile(r"curl: \(7\)")
 NAO_RESPONDEU = re.compile(r"Host seems down|curl: \(28\)")
+UDP_SEM_SUDO = re.compile(r"requires root privileges", re.I)
+NOTA_DO_PAINEL = re.compile(r"painel antigo continua ligado")
+COMANDO_NA_TELA = re.compile(r"^[^\n$#]{0,100}[$#] +((?:sudo +)?(?:curl|wget|nmap)\b.{1,300})", re.M)
 MASSCAN = re.compile(r"\bmasscan\b")
 PORTAS_PEDIDAS = re.compile(r"(?:^|\s)-p\s*([\d,-]{1,200})(?=\s|;|$)")
 ESCONDIDAS_PELO_NMAP = re.compile(r"^Not shown: (.{1,200})$", re.M)
@@ -39,6 +37,7 @@ PORTA_RECUSOU = (
     " rodou no terminal do laboratório."
 )
 SEM_MASSCAN = "O masscan não funciona dentro do laboratório. Use o nmap."
+SEM_REDE_UDP = "O scan de UDP precisa do sudo. Escreva sudo antes do comando."
 SEM_RESPOSTA = "A máquina não respondeu. Rode o comando no terminal do laboratório, aberto pelo Reconta."
 
 
@@ -51,31 +50,55 @@ class Conferencia:
     outro_alvo: bool = False
 
 
-def sortear(rng=random):
-    """Uma máquina de mentira, com portas e versões diferentes a cada vez."""
-    sistema = rng.choice(FASE["sistemas"])
-    do_site, do_outro = rng.sample(("apache", "nginx"), 2)
-    http = {"tipo": "http"}
-    return {
-        "endereco": FASE["endereco"],
-        "servicos": [
-            {"tipo": "ssh", "porta": rng.choice(FASE["portas_ssh"]), "versao": sistema["ssh"]},
-            {
-                **http,
-                "porta": rng.choice(FASE["portas_site"]),
-                "servidor": rng.choice(sistema[do_site]),
-                "php": rng.choice(sistema["php"]),
-                "titulo": FASE["titulo_site"],
-            },
-            {
-                **http,
-                "porta": rng.randint(*FASE["portas_escondidas"]),
-                "servidor": rng.choice(sistema[do_outro]),
-                "php": "",
-                "titulo": FASE["titulo_escondido"],
-            },
-        ],
+def _paginas(rng, titulo, porta_do_painel, contato):
+    """As páginas do site que tem pistas, e o que a pessoa vai procurar nelas."""
+    pasta, arquivo = rng.choice(LAB["pastas"]), rng.choice(LAB["arquivos"])
+    inicio = (
+        '<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>{0}</title></head>\n<body>\n<h1>{0}</h1>\n'
+    )
+    paginas = {
+        "/": inicio.format(titulo) + "<p>Site de treino do laboratório.</p>\n</body></html>\n",
+        "/robots.txt": f"User-agent: *\nDisallow: {pasta}\n",
+        pasta: inicio.format(f"Index of {pasta}") + f'<a href="{arquivo}">{arquivo}</a>\n</body></html>\n',
+        pasta + arquivo: "Mudamos o site e esta pasta deveria ter sido apagada.\n"
+        f"O painel antigo continua ligado na porta {porta_do_painel}. Lembrar de desligar.\n",
+        "/.well-known/security.txt": f"Contact: mailto:{contato}\nPreferred-Languages: pt\n",
     }
+    return paginas, {"pasta": pasta, "arquivo": arquivo, "contato": contato}
+
+
+def sortear(rng=random, fase=0):
+    """A máquina de uma fase, com portas, versões e nomes diferentes a cada vez."""
+    sistema, pedidos = rng.choice(LAB["sistemas"]), FASES[fase]["servicos"]
+    portas = {
+        p["nome"]: rng.randint(*p["faixa"]) if "faixa" in p else rng.choice(p["portas"])
+        for p in pedidos
+        if p["nome"] != "dns"
+    }
+    do_site, do_outro = rng.sample(("apache", "nginx"), 2)
+    programas = {"site": do_site, "escondida": do_outro}
+    segredos = {"maquina": rng.choice(LAB["maquinas"])}
+    servicos = []
+    for p in pedidos:
+        nome = p["nome"]
+        servico = {"nome": nome, "tipo": nome, "porta": portas.get(nome, 53)}
+        if nome == "ssh":
+            servico["versao"] = sistema["ssh"]
+        elif nome == "dns":
+            servico["versao"] = rng.choice(LAB["dns"])
+        elif nome == "correio":
+            servico["maquina"] = segredos["maquina"]
+        else:
+            servico["tipo"] = "http"
+            servico["servidor"] = rng.choice(sistema[programas[nome]])
+            servico["php"] = rng.choice(sistema["php"]) if p.get("php") else ""
+            servico["titulo"] = rng.choice(p["titulos"])
+        if p.get("pistas"):
+            contato = rng.choice(LAB["contatos"])
+            servico["paginas"], achar = _paginas(rng, servico["titulo"], portas["escondida"], contato)
+            segredos |= achar
+        servicos.append(servico)
+    return {"fase": fase, "endereco": LAB["endereco"], "servicos": servicos, "segredos": segredos}
 
 
 def _versao(texto):
@@ -86,11 +109,12 @@ def _versao(texto):
 
 def _comando(texto, r):
     """O comando que a pessoa selecionou, ou "" se não dá para saber."""
-    if not r or not r["blocos"]:
-        return ""
-    comando = investigacao.Item(datetime.datetime.now(), "", "", texto, r).comando
-    if "(comando não selecionado)" in comando or comando.startswith("código de "):
-        return ""
+    comando = ""
+    if r and r["blocos"]:
+        comando = investigacao.Item(datetime.datetime.now(), "", "", texto, r).comando
+    if not comando or "(comando não selecionado)" in comando or comando.startswith("código de "):
+        linha = COMANDO_NA_TELA.search(texto)  # uma página esconde o comando que a pediu
+        return linha[1].strip()[:MAX_COMANDO] if linha else ""
     partes = [p for p in comando.split("; ") if not p.startswith("Site: ")]
     return "; ".join(partes)[:MAX_COMANDO]
 
@@ -147,25 +171,30 @@ def _contadas(texto):
 class Jogo:
     """Uma partida: a máquina sorteada, a missão atual e o que a pessoa já descobriu."""
 
-    total = len(FASE["missoes"])
-
     def __init__(self, maquina):
         self.maquina, self.endereco, self.atual = maquina, maquina["endereco"], 0
-        self.aprendeu = list(FASE["aprendeu"])
-        ssh, site, escondido = maquina["servicos"]
-        self._portas = {"ssh": ssh["porta"], "site": site["porta"], "escondida": escondido["porta"]}
-        self._versoes = {
-            "ssh": _versao(ssh["versao"]),
-            "site": _versao(site["servidor"]),
-            "php": ("PHP", site["php"]),
-        }
+        self.fase = FASES[maquina.get("fase", 0)]
+        self.total, self.aprendeu = len(self.fase["missoes"]), list(self.fase["aprendeu"])
+        servicos = {s["nome"]: s for s in maquina["servicos"]}
+        self._bind = servicos.get("dns", {}).get("versao", "").partition("-")[0]
+        self._portas = {nome: s["porta"] for nome, s in servicos.items() if nome != "dns"}
+        self._versoes = {"ssh": _versao(servicos["ssh"]["versao"])}
+        for nome in ("site", "escondida"):
+            self._versoes[nome] = _versao(servicos[nome]["servidor"])
+        site = servicos["site"]
+        self._versoes["php"] = ("PHP", site["php"])
+        # Palavras que só aparecem em uma resposta da máquina: achá-las no texto é ter descoberto.
+        self._palavras = {**maquina.get("segredos", {}), "titulo": site["titulo"]}
+        if self._bind:
+            self._palavras["bind"] = self._bind
         porta = "" if site["porta"] == 80 else f":{site['porta']}"
         self._valores = {
             **self._portas,
+            **self._palavras,
+            **{f"programa_{nome}": " ".join(v) for nome, v in self._versoes.items()},
             "alvo": self.endereco,
             "url": f"http://{self.endereco}{porta}",
-            "programa_ssh": " ".join(self._versoes["ssh"]),
-            "programa_site": " ".join(self._versoes["site"]),
+            "portas": ",".join(str(p) for p in sorted(self._portas.values())),
             "php": site["php"],
         }
         self._vistos = {}  # o que a pessoa já mostrou: o comando que mostrou
@@ -181,14 +210,15 @@ class Jogo:
 
     def missao(self):
         """Os textos da missão atual, com o endereço e as portas desta máquina."""
-        m = FASE["missoes"][min(self.atual, self.total - 1)]
+        m = self.fase["missoes"][min(self.atual, self.total - 1)]
         return {
             **{chave: self._trocar(m[chave]) for chave in ("titulo", "texto", "importa", "comando")},
             "dicas": [self._trocar(d) for d in m["dicas"]],
+            "dica_depois": bool(self.fase.get("dica_depois")),
         }
 
     def _avancar(self, seu, marcada):
-        m = FASE["missoes"][self.atual]
+        m = self.fase["missoes"][self.atual]
         self._feitas.append({"seu": seu, "marcada": marcada})
         self.atual += 1
         frase, importa = self._trocar(m["frase"]), self._trocar(m["importa"])
@@ -209,7 +239,16 @@ class Jogo:
         for nome, versao in self._versoes.items():
             if versao in vistas:
                 achados.add("php" if nome == "php" else f"versao {nome}")
+        if confiar:
+            baixo = texto.lower()
+            achados |= {n for n, palavra in self._palavras.items() if palavra.lower() in baixo}
+            if NOTA_DO_PAINEL.search(texto) and str(self._portas["escondida"]) in texto:
+                achados.add("porta escondida")
         return achados
+
+    def _pede(self):
+        """O que a missão atual pede que a pessoa tenha visto."""
+        return self.fase["missoes"][self.atual]["pede"]
 
     def conferir(self, texto, r):
         """Confere um resultado. r é a resposta de motor.explicar(texto).
@@ -225,38 +264,66 @@ class Jogo:
             return Conferencia(aviso="As missões já foram cumpridas.")
         if investigacao.SEM_ALVO in maquinas and self.endereco not in enderecos:
             return Conferencia(aviso=SEM_MAQUINA)
+        testadas = maquinas.get(self.endereco, {})
         portas = {
             int(porta.split("/")[0]): b
-            for porta, b in maquinas.get(self.endereco, {}).items()
+            for porta, b in testadas.items()
             if porta.endswith("/tcp") and b["estado"] == "open"
         }
         achados = self._achados(texto, r, portas, enderecos <= {self.endereco})
+        if self._bind and "53/udp" in testadas and testadas["53/udp"]["estado"] == "open":
+            achados.add("porta dns")
         comando = _comando(texto, r)
         for achado in achados:
             self._vistos[achado] = comando
         cumpridas = []
-        while achados and not self.terminou and all(x in self._vistos for x in NECESSARIO[self.atual]):
-            usados = dict.fromkeys(self._vistos[x] for x in NECESSARIO[self.atual])
+        while achados and not self.terminou and all(x in self._vistos for x in self._pede()):
+            usados = dict.fromkeys(self._vistos[x] for x in self._pede())
             seu = "; ".join(c for c in usados if c)
             cumpridas.append(self._avancar(seu, False))
         if cumpridas:
             return Conferencia(cumpridas)
-        return Conferencia(aviso=self._aviso(texto, r, maquinas.get(self.endereco, {}), portas, comando))
+        return Conferencia(aviso=self._aviso(texto, r, testadas, portas, comando))
 
     def _aviso(self, texto, r, testadas, abertas, comando):
         """O que o resultado mostrou e para onde olhar na missão atual."""
         if MASSCAN.search(comando) and not testadas:
             return SEM_MASSCAN
+        if UDP_SEM_SUDO.search(texto):
+            return SEM_REDE_UDP
         if RECUSOU.search(texto):
             return PORTA_RECUSOU
         if NAO_RESPONDEU.search(texto):
             return SEM_RESPOSTA
         versoes = r["versoes"] or achar_versoes("\n".join(CABECALHO.findall(texto)))
         if not (testadas or versoes or r["resultado"]):
-            return SO_COMANDO if r["alvo"] else SEM_RESULTADO
-        return (self._falta_porta, self._falta_versao, self._falta_escondida, self._falta_php)[self.atual](
-            texto, versoes, abertas, comando
-        )
+            if r["alvo"] and "\n" not in texto.strip():
+                return SO_COMANDO
+            if not r["alvo"]:
+                return SEM_RESULTADO
+        missao = self.fase["missoes"][self.atual]
+        if "falta" in missao:
+            return getattr(self, f"_falta_{missao['falta']}")(texto, versoes, abertas, comando)
+        return self._falta(missao)
+
+    def _falta(self, missao):
+        """O que já apareceu e o que falta, sem contar a resposta."""
+        for visto, frase in missao.get("quase", {}).items():
+            if visto in self._vistos:
+                return self._trocar(frase)
+        pede = missao["pede"]
+        faltam = [x for x in pede if x not in self._vistos]
+        if len(faltam) == len(pede):
+            return self._trocar(missao["ainda"])
+        tipo = faltam[0].split()[0]
+        if tipo == "versao":
+            portas = sorted(self._portas[x.split()[1]] for x in faltam)
+            quais = " e ".join(str(p) for p in portas)
+            uma = len(portas) == 1
+            return f"Falta a versão da porta {quais}." if uma else f"Faltam as versões das portas {quais}."
+        quantas = "Falta 1 porta" if len(faltam) == 1 else f"Faltam {len(faltam)} portas"
+        ainda = self._trocar(missao["ainda"])
+        return f"Você já achou {len(pede) - len(faltam)} de {len(pede)}. {quantas}. {ainda}"
 
     def _falta_porta(self, texto, versoes, abertas, comando):
         achadas = [self._portas[n] for n in ("ssh", "site") if f"porta {n}" in self._vistos]
@@ -314,7 +381,7 @@ class Jogo:
     def resumo(self):
         """Por missão: o comando da pessoa, outro jeito possível e se foi ela que marcou."""
         linhas = []
-        for i, m in enumerate(FASE["missoes"]):
+        for i, m in enumerate(self.fase["missoes"]):
             feita = self._feitas[i] if i < len(self._feitas) else {"seu": "", "marcada": False}
             outros = [self._trocar(c) for c in m["outros"]]
             outro = next((c for c in outros if not _igual(c, feita["seu"])), outros[-1])

@@ -1,4 +1,4 @@
-# Reconta, versão 0.28
+# Reconta, versão 0.29
 
 **Entenda o que o nmap respondeu, em português.** Para quem está começando no Kali: selecione o resultado no terminal, clique no ícone e leia a explicação.
 
@@ -27,7 +27,16 @@ Ainda não tem um alvo seu? No balão, abra **Mais**, **Praticar no laboratório
 - A máquina de mentira some quando você clica em **Terminar** ou fecha o Reconta. Os arquivos são os seus de verdade: o que você salvar ali fica, e o que apagar some mesmo.
 - Se o sistema não deixar criar o espaço fechado, nada é ligado e o Reconta explica.
 
-Por enquanto há uma fase, **O servidor da escola**, com 4 missões: achar portas, ver programas e versões, achar uma porta escondida e ler os cabeçalhos do site. Você roda o comando, seleciona o resultado e clica no ícone para o Reconta conferir. Se travar, peça uma dica.
+São 4 laboratórios, do mais fácil ao mais difícil, sempre com o mesmo servidor de mentira. Portas, versões e nomes mudam a cada partida.
+
+| Laboratório | O que se pratica |
+|---|---|
+| **1. O servidor da escola** | Achar portas, ver versões, achar uma porta escondida e ler os cabeçalhos do site |
+| **2. O site esquecido** | Seguir as pistas do site: título, `robots.txt`, pasta aberta e um painel antigo |
+| **3. As portas que enganam** | Serviços em portas trocadas e portas UDP |
+| **4. O caso completo** | Junta tudo, e a dica só aparece depois da primeira tentativa |
+
+Você roda o comando, seleciona o resultado e clica no ícone para o Reconta conferir. Se travar, peça uma dica.
 
 ## Atualizar
 

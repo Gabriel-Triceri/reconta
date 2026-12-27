@@ -1,6 +1,8 @@
 """Peças comuns dos testes: caminho do código, rede de laboratório e um resultado de exemplo."""
 
 import ipaddress
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -27,3 +29,10 @@ def ver(texto):
     """Analisa o texto. Devolve (resposta, "tipo:título // tipo:título…")."""
     r = explicar(texto, LAB)
     return r, " // ".join(f"{b['tipo']}:{b['titulo']}" for b in r["blocos"])
+
+
+def nmap_roda():
+    """Diz se o nmap existe e roda: em alguns contêineres ele existe, mas o sistema o recusa."""
+    if not shutil.which("nmap"):
+        return False
+    return subprocess.run(["nmap", "--version"], capture_output=True).returncode == 0

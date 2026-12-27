@@ -25,6 +25,7 @@ MS_BIND, MS_REC = 4096, 16384
 DE_FABRICA = {"tunl0", "gre0", "gretap0", "erspan0", "sit0", "ip_vti0", "ip6_vti0", "ip6tnl0", "ip6gre0"}
 MAX_PEDIDO, PRAZO, MAX_CONEXOES = 8192, 5.0, 128
 MAX_SOBRA = 1 << 20  # fechar com dados por ler derruba a conexão e a resposta se perde
+VERSAO_DO_DNS = b"\x07version\x04bind\x00\x00\x10\x00\x03"  # pergunta TXT na classe CHAOS
 vagas = threading.BoundedSemaphore(MAX_CONEXOES)
 
 
@@ -98,13 +99,39 @@ def isolar_arquivos():
     isolar_etc()
 
 
-def responder_dns(s):
-    """Responde a toda pergunta que o nome não existe (NXDOMAIN)."""
+def resposta_dns(pedido, versao=""):
+    """A resposta a uma pergunta: nenhum nome existe (NXDOMAIN), fora a versão do programa, se houver.
+
+    Um pedido sem pergunta recebe só o cabeçalho com erro, para o nmap ver que a porta está aberta.
+    """
+    if len(pedido) < 12:
+        return b""
+    fim = pedido.find(b"\0", 12) + 5
+    if not 17 <= fim <= len(pedido):
+        return pedido[:2] + b"\x80\x01" + bytes(8)
+    pergunta = pedido[12:fim]
+    if versao and pergunta.lower() == VERSAO_DO_DNS:
+        texto = versao.encode()
+        dados = bytes([len(texto)]) + texto
+        registro = b"\xc0\x0c\x00\x10\x00\x03" + struct.pack(">IH", 0, len(dados)) + dados
+        return pedido[:2] + b"\x85\x80\x00\x01\x00\x01" + bytes(4) + pergunta + registro
+    return pedido[:2] + b"\x81\x83\x00\x01" + bytes(6) + pergunta
+
+
+def responder_dns(s, versao=""):
+    """Atende as perguntas que chegam ao socket."""
     while True:
         pedido, origem = s.recvfrom(512)
-        fim = pedido.find(b"\0", 12) + 5
-        if 17 <= fim <= len(pedido):
-            s.sendto(pedido[:2] + b"\x81\x83\x00\x01" + bytes(6) + pedido[12:fim], origem)
+        resposta = resposta_dns(pedido, versao)
+        if resposta:
+            s.sendto(resposta, origem)
+
+
+def ligar_dns(endereco, versao=""):
+    """Põe um DNS na porta 53 do endereço."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((endereco, 53))
+    threading.Thread(target=responder_dns, args=(s, versao), daemon=True).start()
 
 
 def escoar(c, limite):
@@ -145,6 +172,8 @@ def montar_resposta(pedido, servico):
     """A resposta HTTP para o pedido, em bytes."""
     partes = pedido.split(b"\n", 1)[0].split()
     metodo = partes[0] if len(partes) == 3 and partes[2].startswith(b"HTTP/1.") else b""
+    caminho = partes[1].split(b"?")[0].decode("latin-1") if metodo else ""
+    pagina = servico.get("paginas", {}).get(caminho)
     titulo = html.escape(servico["titulo"])
     extra, corpo = [], ""
     if not metodo:
@@ -155,14 +184,17 @@ def montar_resposta(pedido, servico):
     elif metodo == b"OPTIONS":
         estado = "200 OK"
         extra = ["Allow: GET, HEAD, OPTIONS"]
-    elif partes[1].split(b"?")[0] == b"/":
+    elif pagina:
+        estado = "200 OK"
+        corpo = pagina
+    elif caminho == "/":
         estado = "200 OK"
         corpo = f"<h1>{titulo}</h1>\n<p>Máquina de treino do laboratório.</p>\n"
     else:
         estado = "404 Not Found"
     if not corpo and metodo != b"OPTIONS":
         corpo = f"<h1>{estado}</h1>\n"
-    if corpo:
+    if corpo and not pagina:
         nome = titulo if estado == "200 OK" else estado
         corpo = f'<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>{nome}</title></head>\n' + (
             f"<body>\n{corpo}</body></html>\n"
@@ -174,7 +206,8 @@ def montar_resposta(pedido, servico):
     cookie = "PHPSESSID" if servico.get("php") else "sessao"
     cabecalho += [f"Set-Cookie: {cookie}={secrets.token_hex(13)}; path=/", *extra]
     cabecalho += [f"Content-Length: {len(conteudo)}", "Connection: close"]
-    cabecalho.append("Content-Type: text/html; charset=UTF-8")
+    formato = "plain" if caminho.endswith(".txt") and pagina else "html"
+    cabecalho.append(f"Content-Type: text/{formato}; charset=UTF-8")
     inicio = ("\r\n".join(cabecalho) + "\r\n\r\n").encode("latin-1", "replace")
     return inicio if metodo == b"HEAD" else inicio + conteudo
 
@@ -189,7 +222,39 @@ def atender_http(c, servico):
         escoar(c, limite)
 
 
-ATENDENTES = {"ssh": atender_ssh, "http": atender_http}
+def atender_correio(c, servico):
+    """Um servidor de e-mail que só se apresenta: não recebe nem envia mensagem."""
+    limite = time.monotonic() + PRAZO
+    nome = servico["maquina"]
+    c.sendall(f"220 {nome} ESMTP Postfix\r\n".encode())
+    respostas = {
+        b"EHLO": f"250-{nome}\r\n250-SIZE 10240000\r\n250 8BITMIME",
+        b"HELO": f"250 {nome}",
+        b"QUIT": "221 2.0.0 Bye",
+    }
+    while time.monotonic() < limite:
+        linha = ler_linha(c, limite)
+        if not linha:
+            return
+        verbo = linha[:4].upper()
+        c.sendall(respostas.get(verbo, "502 5.5.2 Error: command not recognized").encode() + b"\r\n")
+        if verbo == b"QUIT":
+            return
+
+
+def ler_linha(c, limite):
+    """Lê uma linha, com limite de tamanho e de tempo. Vazio se a outra ponta fechou."""
+    linha = b""
+    while len(linha) < 1024 and not linha.endswith(b"\n"):
+        c.settimeout(max(limite - time.monotonic(), 0.01))
+        parte = c.recv(1)
+        if not parte:
+            break
+        linha += parte
+    return linha
+
+
+ATENDENTES = {"ssh": atender_ssh, "http": atender_http, "correio": atender_correio}
 
 
 def atender(c, servico):
@@ -222,10 +287,11 @@ def ligar_maquina(maquina):
     """Prepara a rede e põe os serviços para responder, só no endereço da máquina."""
     ligar_rede(maquina["endereco"])
     isolar_arquivos()
-    dns = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    dns.bind(("127.0.0.1", 53))
-    threading.Thread(target=responder_dns, args=(dns,), daemon=True).start()
+    ligar_dns("127.0.0.1")
     for servico in maquina["servicos"]:
+        if servico["tipo"] == "dns":
+            ligar_dns(maquina["endereco"], servico["versao"])
+            continue
         if servico["tipo"] not in ATENDENTES:
             raise Recusa(f"tipo de serviço desconhecido: {servico['tipo']}")
         s = socket.create_server((maquina["endereco"], servico["porta"]), backlog=128)

@@ -55,6 +55,7 @@ class Fechado:
 class Jogo:
     """Quatro missões. O teste escolhe quantas o próximo resultado cumpre."""
 
+    dica_depois = False
     total, aprendeu = 4, ["Achar portas abertas", "Ler os cabeçalhos de um site"]
 
     def __init__(self, maquina):
@@ -73,6 +74,7 @@ class Jogo:
             "importa": f"Motivo {n}.",
             "dicas": [f"Ideia {n}", f"Opção {n}", f"Comando inteiro {n}"],
             "comando": f"nmap -p- {self.endereco}",
+            "dica_depois": self.dica_depois,
         }
 
     def conferir(self, texto, r):
@@ -116,7 +118,7 @@ class Base(unittest.TestCase):
             troca.start()
             self.addCleanup(troca.stop)
         if self.jogo:
-            troca = mock.patch.object(laboratorio, "sortear", lambda: MAQUINA)
+            troca = mock.patch.object(laboratorio, "sortear", lambda **_: MAQUINA)
             troca.start()
             self.addCleanup(troca.stop)
         self.b = Balao(mock.Mock(**{"altura_livre.return_value": 800}))
@@ -143,8 +145,15 @@ class Base(unittest.TestCase):
             Gtk.main_iteration_do(False)
             time.sleep(0.01)
 
-    def criar(self):
+    def abrir(self, fase="O servidor da escola"):
+        """Escolhe um laboratório da lista."""
         self.b.ver_laboratorio()
+        nome = f"Começar {fase}"
+        botao = next(x for x in self.pecas(Gtk.Button) if x.get_accessible().get_name() == nome)
+        botao.clicked()
+
+    def criar(self):
+        self.abrir()
         self.clicar("Criar laboratório")
         self.esperar(lambda: self.b.laboratorio)
         return self.b.laboratorio
@@ -162,15 +171,21 @@ class Telas(Base):
         self.b._mais_opcoes(self.b.saida)
         self.assertEqual(next(iter(self.botoes())), "Praticar no laboratório")
         self.clicar("Praticar no laboratório")
+        for fase in laboratorio.FASES:
+            self.assertIn(fase["titulo"], self.textos())
+        self.assertTrue(all(w.get_visible() for w in self.pecas(Gtk.Label) + self.pecas(Gtk.Button)))
+        self.abrir()
         textos = self.textos()
         for trecho in ("O servidor da escola", ENDERECO, "Nada é instalado.", "só chegam a esta máquina"):
             self.assertIn(trecho, textos)
         self.assertIsNone(self.b.laboratorio)
         self.clicar("Voltar")
+        self.assertIn("As portas que enganam", self.textos())
+        self.clicar("Voltar")
         self.assertIn("Entenda o que o terminal respondeu", self.textos())
 
     def test_criar_mostra_a_missao(self):
-        self.b.ver_laboratorio()
+        self.abrir()
         self.clicar("Criar laboratório")
         self.assertFalse(self.botoes()["Criando…"].get_sensitive())
         self.esperar(lambda: self.b.laboratorio)
@@ -183,7 +198,7 @@ class Telas(Base):
         self.assertIn("Missão 1 de 4", nomes)
 
     def test_clicar_no_icone_durante_a_criacao_nao_perde_o_laboratorio(self):
-        self.b.ver_laboratorio()
+        self.abrir()
         self.clicar("Criar laboratório")
         self.b.boas_vindas()
         self.assertIn("Criando…", self.botoes())
@@ -192,7 +207,7 @@ class Telas(Base):
 
     def test_falha_ao_ligar(self):
         with mock.patch.object(Fechado, "falha", "O sistema não deixou criar o espaço fechado."):
-            self.b.ver_laboratorio()
+            self.abrir()
             self.clicar("Criar laboratório")
             self.esperar(lambda: "não foi criado" in self.textos())
         self.assertIn("O sistema não deixou", self.textos())
@@ -301,6 +316,29 @@ class Telas(Base):
         self.assertEqual(textos.count("Marcada por você\n") >= 1, True)
         self.clicar("Jogar de novo")
         self.assertIn("Criar laboratório", self.botoes())
+
+    def test_dica_so_depois_de_tentar(self):
+        with mock.patch.object(Jogo, "dica_depois", True):
+            self.criar().jogo.cumpre = 0
+            self.assertNotIn("Dica", self.botoes())
+            self.assertIn("depois da primeira tentativa", self.textos())
+            self.conferir()
+            self.clicar("Dica")
+            self.assertIn("Ideia 1", self.textos())
+            self.b.ver_laboratorio()
+            self.assertIn("Dica", self.botoes())
+
+    def test_proximo_laboratorio(self):
+        for n, fase in enumerate(laboratorio.FASES):
+            self.abrir(fase["titulo"])
+            self.clicar("Criar laboratório")
+            self.esperar(lambda: self.b.laboratorio)
+            self.b.laboratorio.jogo.cumpre = 4
+            self.conferir()
+            self.assertEqual("Próximo" in self.botoes(), n + 1 < len(laboratorio.FASES))
+            if "Próximo" in self.botoes():
+                self.clicar("Próximo")
+                self.assertIn(laboratorio.FASES[n + 1]["titulo"], self.textos())
 
     def test_terminar_no_meio(self):
         lab = self.criar()

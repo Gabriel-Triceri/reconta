@@ -2,7 +2,6 @@
 
 import random
 import re
-import shutil
 import subprocess
 import time
 import unittest
@@ -14,8 +13,9 @@ import laboratorio
 MAQUINA = {
     "endereco": "192.0.2.5",
     "servicos": [
-        {"tipo": "ssh", "porta": 22, "versao": "OpenSSH_9.2p1 Debian-2+deb12u3"},
+        {"nome": "ssh", "tipo": "ssh", "porta": 22, "versao": "OpenSSH_9.2p1 Debian-2+deb12u3"},
         {
+            "nome": "site",
             "tipo": "http",
             "porta": 80,
             "servidor": "Apache/2.4.62 (Debian)",
@@ -23,6 +23,7 @@ MAQUINA = {
             "titulo": "Escola",
         },
         {
+            "nome": "escondida",
             "tipo": "http",
             "porta": 36812,
             "servidor": "nginx/1.18.0",
@@ -75,13 +76,6 @@ def jogo(missao=1):
     return j
 
 
-def _nmap_roda():
-    """Diz se o nmap existe e roda: em alguns contêineres ele existe, mas o sistema o recusa."""
-    if not shutil.which("nmap"):
-        return False
-    return subprocess.run(["nmap", "--version"], capture_output=True).returncode == 0
-
-
 def conferir(j, texto):
     """Explica o texto como o balão faz e confere."""
     return j.conferir(texto, base.explicar(texto))
@@ -95,7 +89,7 @@ def numeros(c):
 class Sorteio(unittest.TestCase):
     """A máquina sorteada."""
 
-    @unittest.skipUnless(_nmap_roda(), "precisa do nmap")
+    @unittest.skipUnless(base.nmap_roda(), "precisa do nmap")
     def test_portas_dentro_e_fora_das_comuns_do_nmap(self):
         comando = ["nmap", "-oG", "-", "-v", "--top-ports", "1000"]  # sem alvo: só mostra a lista
         saida = subprocess.run(comando, capture_output=True, text=True, timeout=60, check=True).stdout
@@ -103,10 +97,14 @@ class Sorteio(unittest.TestCase):
         for faixa in re.search(r"TCP\(1000;([\d,-]+)\)", saida)[1].split(","):
             inicio, _, fim = faixa.partition("-")
             comuns |= set(range(int(inicio), int(fim or inicio) + 1))
-        fase = laboratorio.FASE
-        self.assertTrue(set(fase["portas_ssh"] + fase["portas_site"]) <= comuns)
-        primeira, ultima = fase["portas_escondidas"]
-        self.assertFalse(comuns & set(range(primeira, ultima + 1)))
+        for n, fase in enumerate(laboratorio.FASES):
+            for servico in fase["servicos"]:
+                if "faixa" in servico:
+                    primeira, ultima = servico["faixa"]
+                    faixa = set(range(primeira, ultima + 1))
+                    self.assertLess(len(comuns & faixa), len(faixa) / 100, (n, servico))
+                elif n < 2 and "portas" in servico:  # o scan simples precisa bastar
+                    self.assertTrue(set(servico["portas"]) <= comuns, (n, servico))
 
     def test_portas_e_versoes(self):
         rng, vistas = random.Random(1), set()
@@ -313,11 +311,113 @@ class Revisao(unittest.TestCase):
         self.assertFalse(laboratorio._igual("curl -I http://192.0.2.5:8080", "curl -I http://192.0.2.5"))
 
 
+class FasesNovas(unittest.TestCase):
+    """As fases mais difíceis, com o que a máquina de cada uma responde."""
+
+    def pagina(self, j, caminho, *partes):
+        """O texto que o curl mostra ao pedir a página."""
+        site = next(s for s in j.maquina["servicos"] if s["nome"] == "site")
+        url = f"http://{j.endereco}:{site['porta']}{caminho}"
+        return f"aluno@laboratorio:~$ curl {url}\n" + (site["paginas"][caminho] if not partes else partes[0])
+
+    def scan(self, j, comando, *linhas):
+        topo = f"Nmap scan report for {j.endereco}\nHost is up.\nPORT STATE SERVICE VERSION\n"
+        return f"$ {comando} {j.endereco}\n{topo}" + "\n".join(linhas)
+
+    def test_site_esquecido(self):
+        for semente in range(30):
+            m = laboratorio.sortear(random.Random(semente), 1)
+            j, s = laboratorio.Jogo(m), m["segredos"]
+            nada = conferir(j, self.scan(j, "nmap", f"{j._portas['site']}/tcp open unknown"))
+            self.assertIn("Agora peça a página", nada.aviso)
+            for n, caminho in enumerate(("/", "/robots.txt", s["pasta"], s["pasta"] + s["arquivo"]), 1):
+                self.assertEqual(numeros(conferir(j, self.pagina(j, caminho))), [n], (semente, caminho))
+                self.assertTrue(j.resumo()[n - 1]["seu"].endswith(caminho), caminho)
+            painel = m["servicos"][2]
+            texto = f"$ curl -I http://{j.endereco}:{painel['porta']}/\nHTTP/1.1 200 OK\n"
+            self.assertEqual(numeros(conferir(j, texto + f"Server: {painel['servidor']}")), [5])
+            self.assertTrue(j.terminou)
+
+    def test_pagina_de_outro_endereco_nao_vale(self):
+        j = laboratorio.Jogo(laboratorio.sortear(random.Random(1), 1))
+        c = conferir(j, self.pagina(j, "/").replace(j.endereco, "10.0.0.7"))
+        self.assertEqual((c.outro_alvo, c.cumpridas), (True, []))
+
+    def test_portas_que_enganam(self):
+        m = laboratorio.sortear(random.Random(3), 2)
+        j = laboratorio.Jogo(m)
+        portas = {s["nome"]: s["porta"] for s in m["servicos"]}
+        tcp = [f"{portas[n]}/tcp open unknown" for n in ("ssh", "site", "correio", "escondida")]
+        c = conferir(j, self.scan(j, "nmap", *tcp[:2]))
+        self.assertIn("Você já achou 2 de 4. Faltam 2 portas.", c.aviso)
+        self.assertEqual(numeros(conferir(j, self.scan(j, "nmap -p-", *tcp))), [1])
+        self.assertIn("Peça a versão", conferir(j, self.scan(j, "nmap -p-", *tcp)).aviso)
+        ssh = m["servicos"][0]["versao"].replace("_", " ")
+        c = conferir(j, self.scan(j, "nmap -sV", f"{portas['ssh']}/tcp open ssh {ssh} (protocol 2.0)"))
+        self.assertEqual(numeros(c), [2])
+        titulo = m["servicos"][1]["titulo"]
+        self.assertEqual(numeros(conferir(j, self.pagina(j, "/", f"<title>{titulo}</title>"))), [3])
+        fechada = self.scan(j, "sudo nmap -sU", "53/udp open|filtered domain", "69/udp closed tftp")
+        self.assertIn("scan de UDP", conferir(j, fechada).aviso)
+        sem_sudo = (
+            f"$ nmap -sU {j.endereco}\nYou requested a scan type which requires root privileges.\nQUITTING!"
+        )
+        self.assertEqual(conferir(j, sem_sudo).aviso, laboratorio.SEM_REDE_UDP)
+        self.assertEqual(numeros(conferir(j, self.scan(j, "sudo nmap -sU", "53/udp open domain"))), [4])
+        self.assertIn(
+            "falta a versão", conferir(j, self.scan(j, "sudo nmap -sU", "53/udp open domain")).aviso
+        )
+        bind = m["servicos"][4]["versao"]
+        texto = self.scan(j, "sudo nmap -sU -sV", f"53/udp open domain ISC BIND {bind}")
+        self.assertEqual(numeros(conferir(j, texto)), [5])
+
+    def test_caso_completo(self):
+        m = laboratorio.sortear(random.Random(5), 3)
+        j, s = laboratorio.Jogo(m), m["segredos"]
+        self.assertTrue(j.missao()["dica_depois"])
+        j.aceitar()
+        ssh, _, site, painel = m["servicos"][:4]
+        linha = f"{ssh['porta']}/tcp open ssh {ssh['versao'].replace('_', ' ')}"
+        dois = sorted((site["porta"], painel["porta"]))
+        aviso = conferir(j, self.scan(j, "nmap -sV", linha)).aviso
+        self.assertEqual(aviso, f"Faltam as versões das portas {dois[0]} e {dois[1]}.")
+        j.aceitar()
+        self.assertEqual(numeros(conferir(j, f"X-Powered-By: PHP/{site['php']}")), [3])
+        self.assertIn("abra essa pasta", conferir(j, self.pagina(j, "/robots.txt")).aviso)
+        self.assertEqual(numeros(conferir(j, self.pagina(j, s["pasta"]))), [4])
+        self.assertEqual(numeros(conferir(j, self.scan(j, "sudo nmap -sU", "53/udp open domain"))), [5])
+        self.assertEqual(numeros(conferir(j, self.pagina(j, "/.well-known/security.txt"))), [6])
+        self.assertTrue(j.terminou)
+
+    def test_textos_de_todas_as_fases(self):
+        for n, fase in enumerate(laboratorio.FASES):
+            m = laboratorio.sortear(random.Random(n), n)
+            j = laboratorio.Jogo(m)
+            self.assertEqual(j.total, len(fase["missoes"]))
+            self.assertIn(f"{j.total} missões", fase["resumo"])
+            descobertas = set()
+            for bruta in fase["missoes"]:
+                missao = j.missao()
+                self.assertIn(missao["comando"], missao["dicas"][2])
+                self.assertNotRegex(" ".join([missao["texto"], *missao["dicas"]]), r"[{}]")
+                antes = " ".join([missao["titulo"], missao["texto"], *missao["dicas"][:2]])
+                for nome in ("titulo", "pasta", "arquivo", "contato", "bind"):
+                    palavra = j._palavras.get(nome)
+                    if nome in bruta["pede"] and palavra:
+                        self.assertNotIn(palavra, antes + missao["comando"], (n, nome))
+                descobertas |= set(bruta["pede"])
+                j.aceitar()
+            self.assertTrue(descobertas)
+            for linha in j.resumo():
+                self.assertNotRegex(linha["outro"], r"[{}]")
+
+
 class DicasEResumo(unittest.TestCase):
     """Textos da missão, o botão de aceitar e a tela final."""
 
     def test_missoes_com_endereco_e_portas(self):
-        maquina = laboratorio.sortear(random.Random(0))
+        sorteadas = (laboratorio.sortear(random.Random(n)) for n in range(50))
+        maquina = next(m for m in sorteadas if m["servicos"][1]["porta"] != 80)  # a 80 não aparece na URL
         ssh, site, escondida = (s["porta"] for s in maquina["servicos"])
         j = laboratorio.Jogo(maquina)
         for n in range(4):

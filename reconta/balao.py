@@ -367,7 +367,7 @@ class Balao(
         if isinstance(r, str):
             self.limpar()
             self.caixa("Algo deu errado aqui", f"Este é um defeito do Reconta. Detalhe: {r}", "erro")
-        elif self.laboratorio and r["resultado"]:
+        elif self.laboratorio and (r["resultado"] or "\n" in texto.strip()):
             self.conferir_laboratorio(texto, r, escondidos)
         elif not r["blocos"] and not r["versoes"]:
             self.boas_vindas()
@@ -380,7 +380,7 @@ class Balao(
         def pronto(texto, r, escondidos):
             if not isinstance(r, str) and r["blocos"] and not any(b["tipo"] == "vazio" for b in r["blocos"]):
                 self.escrever(texto)
-                if self.laboratorio and r["resultado"]:
+                if self.laboratorio and (r["resultado"] or "\n" in texto.strip()):
                     self.conferir_laboratorio(texto, r, escondidos)
                 else:
                     self.mostrar(texto, r, escondidos)

@@ -14,7 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 # isort: split
-import base  # noqa: F401  (põe o código no caminho)
+import base  # põe o código no caminho
 import lab_fechado
 import lab_servidor
 import lab_terminal
@@ -32,6 +32,15 @@ MAQUINA = {
             "titulo": "Escola",
         },
         {"tipo": "http", "porta": 36812, "servidor": "nginx/1.18.0", "php": "", "titulo": "<Painel>"},
+        {
+            "tipo": "http",
+            "porta": 42000,
+            "servidor": "nginx/1.18.0",
+            "titulo": "Mural",
+            "paginas": {"/robots.txt": "Disallow: /velho/\n", "/velho/": "<a>leia-me.txt</a>\n"},
+        },
+        {"tipo": "correio", "porta": 2525, "maquina": "correio.escola.example"},
+        {"tipo": "dns", "porta": 53, "versao": "9.18.28-1~deb12u2-Debian"},
     ],
 }
 
@@ -163,6 +172,29 @@ class Ligado(unittest.TestCase):
         ):
             self.assertIn(estado, self.pedir(80, pedido), pedido[:30])
 
+    def test_paginas(self):
+        robots = self.pedir(42000, b"GET /robots.txt HTTP/1.1\r\n\r\n")
+        self.assertIn("text/plain", robots)
+        self.assertIn("Disallow: /velho/", robots)
+        self.assertIn("leia-me.txt", self.pedir(42000, b"GET /velho/?a=1 HTTP/1.1\r\n\r\n"))
+        self.assertNotIn("leia-me", self.pedir(42000, b"HEAD /velho/ HTTP/1.1\r\n\r\n"))
+        for caminho in (b"/velho", b"/velho/../robots.txt", b"/etc/passwd"):
+            self.assertIn("404", self.pedir(42000, b"GET " + caminho + b" HTTP/1.1\r\n\r\n"), caminho)
+        self.assertIn("405", self.pedir(42000, b"POST /velho/ HTTP/1.1\r\n\r\n"))
+
+    def test_correio_so_se_apresenta(self):
+        conversa = b"EHLO x\r\nMAIL FROM:<a@b>\r\nRCPT TO:<c@d>\r\nDATA\r\nQUIT\r\n"
+        resposta = self.pedir(2525, conversa)
+        self.assertTrue(resposta.startswith("220 correio.escola.example ESMTP Postfix"))
+        self.assertEqual(resposta.count("502 "), 3)
+        self.assertIn("221 ", resposta)
+
+    @unittest.skipUnless(base.nmap_roda(), "precisa do nmap")
+    def test_nmap_ve_o_dns_em_udp(self):
+        saida = self.dentro("nmap", "-sU", "-sV", "-p", "53,69,123", IP).stdout
+        self.assertIn("ISC BIND 9.18.28", saida)
+        self.assertRegex(saida, r"69/udp\s+closed")
+
     def test_sem_caminho_para_fora(self):
         codigo = (
             "import socket\n"
@@ -174,7 +206,7 @@ class Ligado(unittest.TestCase):
         )
         self.assertEqual(self.dentro(sys.executable, "-c", codigo).stdout, "101\n101\n101\nsem nome\n")
 
-    @unittest.skipUnless(shutil.which("nmap"), "precisa do nmap")
+    @unittest.skipUnless(base.nmap_roda(), "precisa do nmap")
     def test_nmap_reconhece_programa_e_versao(self):
         saida = self.dentro("nmap", "-sV", "-sC", "-p", "22,80,36812", IP).stdout
         for trecho in ("OpenSSH 9.2p1 Debian", "Apache httpd 2.4.62 ((Debian))", "nginx 1.18.0"):
@@ -216,6 +248,21 @@ class Ligado(unittest.TestCase):
         self.assertEqual(saida.stderr.count("Aqui o sudo não aceita opções."), 3)
         self.assertNotIn("command not found", saida.stderr)
         self.assertIn("ok\n", saida.stdout)
+
+
+class Dns(unittest.TestCase):
+    """As respostas do DNS, sem ligar nada."""
+
+    def test_respostas(self):
+        cabeca = b"\x12\x34\x01\x00\x00\x01" + bytes(6)
+        versao = cabeca + lab_servidor.VERSAO_DO_DNS
+        self.assertIn(b"9.18.28", lab_servidor.resposta_dns(versao, "9.18.28"))
+        self.assertEqual(lab_servidor.resposta_dns(versao)[:4], b"\x12\x34\x81\x83")  # não existe
+        nome = cabeca + b"\x04casa\x00\x00\x01\x00\x01"
+        self.assertEqual(lab_servidor.resposta_dns(nome, "9.18.28")[:4], b"\x12\x34\x81\x83")
+        self.assertEqual(len(lab_servidor.resposta_dns(cabeca)), 12)
+        for ruim in (b"", b"abc", b"\0" * 11):
+            self.assertEqual(lab_servidor.resposta_dns(ruim), b"")
 
 
 @unittest.skipUnless(TEM_ESPACO, "o sistema não deixa criar o espaço fechado")
