@@ -17,7 +17,7 @@ TERMINAL = SERVIDOR.with_name("lab_terminal.py")
 PRAZO_LIGAR = 10.0
 PRAZO_JANELA = 0.5
 TITULO = "Laboratório do Reconta"
-XTERM = ("-fa", "Monospace", "-fs", "11", "-T", TITULO, "-e")
+XTERM = ("-fa", "Monospace", "-fs", "11", "-geometry", "90x28", "-T", TITULO, "-e")
 # Programas de terminal, na ordem de preferência, com o que vem antes do comando a rodar.
 TERMINAIS = (
     ("xfce4-terminal", "--disable-server", f"--title={TITULO}", "-x"),

@@ -457,7 +457,7 @@ class Terminal(unittest.TestCase):
         for nome in ("xterm", "x-terminal-emulator"):
             achados = {nome: "/usr/bin/xterm"}
             _, (linha,) = self.abrir(achados, subprocess.TimeoutExpired("x", 1))
-            self.assertEqual(linha[1:8], list(lab_fechado.XTERM))
+            self.assertEqual(linha[1 : 1 + len(lab_fechado.XTERM)], list(lab_fechado.XTERM))
             self.assertIn("Laboratório do Reconta", linha)
             self.assertIn("Monospace", linha)
 

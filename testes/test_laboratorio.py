@@ -75,6 +75,13 @@ def jogo(missao=1):
     return j
 
 
+def _nmap_roda():
+    """Diz se o nmap existe e roda: em alguns contêineres ele existe, mas o sistema o recusa."""
+    if not shutil.which("nmap"):
+        return False
+    return subprocess.run(["nmap", "--version"], capture_output=True).returncode == 0
+
+
 def conferir(j, texto):
     """Explica o texto como o balão faz e confere."""
     return j.conferir(texto, base.explicar(texto))
@@ -88,7 +95,7 @@ def numeros(c):
 class Sorteio(unittest.TestCase):
     """A máquina sorteada."""
 
-    @unittest.skipUnless(shutil.which("nmap"), "precisa do nmap")
+    @unittest.skipUnless(_nmap_roda(), "precisa do nmap")
     def test_portas_dentro_e_fora_das_comuns_do_nmap(self):
         comando = ["nmap", "-oG", "-", "-v", "--top-ports", "1000"]  # sem alvo: só mostra a lista
         saida = subprocess.run(comando, capture_output=True, text=True, timeout=60, check=True).stdout
