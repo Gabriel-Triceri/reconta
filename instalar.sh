@@ -21,6 +21,7 @@ copiar_programa() {
   mkdir -p "$DESTINO/dados" "$APPS"
   cp reconta/*.py reconta/icone.svg "$DESTINO/"
   cp reconta/dados/*.json "$DESTINO/dados/"
+  cp -r reconta/dados/site_escola "$DESTINO/dados/"
   pwd > "$DESTINO/origem.txt"   # para o aviso de versão nova mostrar o comando certo
   cat > "$APPS/reconta.desktop" <<FIM
 [Desktop Entry]

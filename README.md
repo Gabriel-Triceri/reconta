@@ -234,6 +234,7 @@ Se a IA citar um trecho do manual, o Reconta confere se ele existe mesmo na ajud
 | `lab_fechado.py`, `lab_servidor.py` | Cria o espaço fechado e liga, dentro dele, a máquina de mentira |
 | `lab_terminal.py` | Terminal que entra no laboratório |
 | `painel_laboratorio.py` | Telas do laboratório |
+| `dados/site_escola/` | O site de mentira do laboratório, igual em todas as fases |
 | `dados/*.json` | Todos os textos em português, separados do código |
 
 O GitHub roda os testes sozinho a cada envio, dentro de um Kali Linux. Nenhum teste acessa a internet nem escaneia nada.

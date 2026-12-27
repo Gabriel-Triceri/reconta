@@ -1,0 +1,31 @@
+/* Site de mentira do laboratório. Fica fora das páginas para o curl mostrar pouco código. */
+* { box-sizing: border-box; }
+body { margin: 0; color: #17233b; background: #fff; font: 17px/1.55 "Trebuchet MS", "Lato", "DejaVu Sans", sans-serif; }
+a { color: #1b4fa8; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 40px; padding: 18px max(24px, calc(50vw - 480px)); background: #1b4fa8; }
+.marca { display: flex; align-items: center; gap: 12px; margin-right: auto; color: #fff; font-size: 22px; font-weight: bold; text-decoration: none; }
+.marca img { width: 44px; height: 44px; }
+nav { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+nav a { padding: 4px 0; color: #fff; text-decoration: none; border-bottom: 3px solid transparent; }
+nav a:hover, nav .aqui { border-color: #ffc533; }
+main { max-width: 1008px; min-height: 420px; margin: 0 auto; padding: 44px 24px 56px; }
+h1 { margin: 0; font-size: 42px; line-height: 1.15; }
+h2 { margin: 48px 0 0; font-size: 24px; }
+.abre { margin: 8px 0 28px; color: #4a5875; }
+.semana { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0; padding: 0; list-style: none; border: 2px solid #17233b; }
+.semana li { min-height: 168px; padding: 0 14px 14px; background: repeating-linear-gradient(#fff 0 27px, #cfdcf2 27px 28px); line-height: 28px; }
+.semana li + li { border-left: 2px solid #17233b; }
+.semana b { display: block; margin: 0 -14px 28px; padding: 0 14px; background: #ffc533; }
+.avisos { max-width: 680px; margin: 18px 0 0; padding: 0; list-style: none; }
+.avisos li { padding: 16px 0; border-top: 1px solid #cfdcf2; }
+.avisos a, .avisos b { display: block; font-weight: bold; }
+table { margin-top: 24px; border-collapse: collapse; }
+th, td { padding: 12px 40px 12px 0; border-top: 1px solid #cfdcf2; text-align: left; vertical-align: top; }
+footer { padding: 20px max(24px, calc(50vw - 480px)); color: #4a5875; background: #eef3fb; font-size: 15px; }
+@media (max-width: 720px) {
+  h1 { font-size: 32px; }
+  .semana { grid-template-columns: 1fr; }
+  .semana li { min-height: 0; background: none; }
+  .semana li + li { border-left: 0; border-top: 2px solid #17233b; }
+  .semana b { margin-bottom: 8px; }
+}

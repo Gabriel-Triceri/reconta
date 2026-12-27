@@ -389,6 +389,23 @@ class FasesNovas(unittest.TestCase):
         self.assertEqual(numeros(conferir(j, self.pagina(j, "/.well-known/security.txt"))), [6])
         self.assertTrue(j.terminou)
 
+    def test_site_da_escola(self):
+        for n in range(len(laboratorio.FASES)):
+            for semente in range(12):
+                m = laboratorio.sortear(random.Random(semente), n)
+                site = next(s for s in m["servicos"] if s["nome"] == "site")
+                paginas = site["paginas"]
+                self.assertIn(f"<title>{site['titulo']}</title>", paginas["/"])
+                for caminho, conteudo in paginas.items():
+                    self.assertNotRegex(conteudo, r"\[(titulo|pasta|arquivo)\]", caminho)
+                    self.assertNotIn("http", conteudo.replace("http://www.w3.org/2000/svg", ""), caminho)
+                    for alvo in re.findall(r'(?:href|src)="(/[^"]*)"', conteudo):
+                        self.assertIn(alvo, paginas, caminho)
+                comuns = " ".join(v for c, v in paginas.items() if c.endswith((".html", ".css", ".svg")))
+                for resposta in [site["titulo"], *m["segredos"].values()]:
+                    self.assertNotIn(resposta.lower(), comuns.lower(), "a resposta apareceu sem procurar")
+                self.assertLess(len(paginas["/"].splitlines()), 50)
+
     def test_textos_de_todas_as_fases(self):
         for n, fase in enumerate(laboratorio.FASES):
             m = laboratorio.sortear(random.Random(n), n)

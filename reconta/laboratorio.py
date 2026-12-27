@@ -11,11 +11,12 @@ from dataclasses import dataclass, field
 import investigacao
 import motor
 import por_servico
-from comum import carregar
+from comum import DADOS, carregar
 from nmap import achar_versoes
 
 LAB = carregar("laboratorio.json")
 FASES = LAB["fases"]
+SITE = DADOS / "site_escola"
 MAX_COMANDO = 200
 CABECALHO = re.compile(r"^[ \t<|_]*(?:Server|X-Powered-By):.{0,200}", re.M | re.I)
 CONECTOU = re.compile(r"^\*[ \t]+(?:Connected to|Trying)[ \t]+([\w.-]{1,100})", re.M)
@@ -50,16 +51,29 @@ class Conferencia:
     outro_alvo: bool = False
 
 
-def _paginas(rng, titulo, porta_do_painel, contato):
-    """As páginas do site que tem pistas, e o que a pessoa vai procurar nelas."""
-    pasta, arquivo = rng.choice(LAB["pastas"]), rng.choice(LAB["arquivos"])
-    inicio = (
-        '<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>{0}</title></head>\n<body>\n<h1>{0}</h1>\n'
-    )
+def _arquivo_do_site(nome, **trocas):
+    """O conteúdo de um arquivo do site da escola, com o que está entre colchetes trocado."""
+    conteudo = (SITE / nome).read_text(encoding="utf-8")
+    for chave, valor in trocas.items():
+        conteudo = conteudo.replace(f"[{chave}]", valor)
+    return conteudo
+
+
+def _site_da_escola(titulo):
+    """As páginas do site da escola, iguais em todas as fases: {caminho: conteúdo}."""
+    outras = ("avisos.html", "calendario.html", "contato.html", "estilo.css", "sol.svg")
+    return {
+        "/": _arquivo_do_site("inicio.html", titulo=titulo),
+        **{f"/{nome}": _arquivo_do_site(nome) for nome in outras},
+    }
+
+
+def _pistas(rng, porta_do_painel):
+    """As páginas com as pistas, e o que a pessoa vai procurar nelas."""
+    pasta, arquivo, contato = (rng.choice(LAB[lista]) for lista in ("pastas", "arquivos", "contatos"))
     paginas = {
-        "/": inicio.format(titulo) + "<p>Site de treino do laboratório.</p>\n</body></html>\n",
         "/robots.txt": f"User-agent: *\nDisallow: {pasta}\n",
-        pasta: inicio.format(f"Index of {pasta}") + f'<a href="{arquivo}">{arquivo}</a>\n</body></html>\n',
+        pasta: _arquivo_do_site("pasta.html", pasta=pasta, arquivo=arquivo),
         pasta + arquivo: "Mudamos o site e esta pasta deveria ter sido apagada.\n"
         f"O painel antigo continua ligado na porta {porta_do_painel}. Lembrar de desligar.\n",
         "/.well-known/security.txt": f"Contact: mailto:{contato}\nPreferred-Languages: pt\n",
@@ -93,9 +107,13 @@ def sortear(rng=random, fase=0):
             servico["servidor"] = rng.choice(sistema[programas[nome]])
             servico["php"] = rng.choice(sistema["php"]) if p.get("php") else ""
             servico["titulo"] = rng.choice(p["titulos"])
+            if nome == "site":
+                servico["paginas"] = _site_da_escola(servico["titulo"])
+            else:
+                servico["paginas"] = {"/": _arquivo_do_site("painel.html")}
         if p.get("pistas"):
-            contato = rng.choice(LAB["contatos"])
-            servico["paginas"], achar = _paginas(rng, servico["titulo"], portas["escondida"], contato)
+            paginas, achar = _pistas(rng, portas["escondida"])
+            servico["paginas"] |= paginas
             segredos |= achar
         servicos.append(servico)
     return {"fase": fase, "endereco": LAB["endereco"], "servicos": servicos, "segredos": segredos}

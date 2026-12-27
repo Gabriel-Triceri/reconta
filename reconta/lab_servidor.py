@@ -23,6 +23,7 @@ SIOCSIFFLAGS, SIOCSIFADDR, SIOCSIFNETMASK = 0x8914, 0x8916, 0x891C
 MS_BIND, MS_REC = 4096, 16384
 # Interfaces que o Linux pode criar sozinho em um espaço novo. Nascem desligadas e sem endereço.
 DE_FABRICA = {"tunl0", "gre0", "gretap0", "erspan0", "sit0", "ip_vti0", "ip6_vti0", "ip6tnl0", "ip6gre0"}
+FORMATOS = {".txt": "text/plain", ".css": "text/css", ".svg": "image/svg+xml"}
 MAX_PEDIDO, PRAZO, MAX_CONEXOES = 8192, 5.0, 128
 MAX_SOBRA = 1 << 20  # fechar com dados por ler derruba a conexão e a resposta se perde
 VERSAO_DO_DNS = b"\x07version\x04bind\x00\x00\x10\x00\x03"  # pergunta TXT na classe CHAOS
@@ -206,8 +207,8 @@ def montar_resposta(pedido, servico):
     cookie = "PHPSESSID" if servico.get("php") else "sessao"
     cabecalho += [f"Set-Cookie: {cookie}={secrets.token_hex(13)}; path=/", *extra]
     cabecalho += [f"Content-Length: {len(conteudo)}", "Connection: close"]
-    formato = "plain" if caminho.endswith(".txt") and pagina else "html"
-    cabecalho.append(f"Content-Type: text/{formato}; charset=UTF-8")
+    formato = FORMATOS.get(os.path.splitext(caminho)[1], "text/html") if pagina else "text/html"
+    cabecalho.append(f"Content-Type: {formato}; charset=UTF-8")
     inicio = ("\r\n".join(cabecalho) + "\r\n\r\n").encode("latin-1", "replace")
     return inicio if metodo == b"HEAD" else inicio + conteudo
 
